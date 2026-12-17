@@ -2860,5 +2860,14 @@
   "封面": "Cover",
   "導覽地標": "Landmarks",
   "閱讀模式": "Reading mode",
-  "註記": "Notes"
+  "註記": "Notes",
+  "公開 PDF": "Open Access PDF",
+  "找到以下可能相符的論文，請選擇要匯入的版本。": "Found possible matching papers. Choose one to import.",
+  "找到了《{title}》，但沒有找到公開的 PDF。可開啟論文頁取得，或直接拖入 PDF。": "Found “{title}”, but no public PDF was found. Open the paper page to download it or drop a PDF here.",
+  "未找到可自動下載的 PDF，可開啟下列候選頁面確認或手動提供連結。": "No auto-downloadable PDF was found. Check the candidate pages below or provide a link or PDF.",
+  "沒有公開的 PDF 連結": "No public PDF link found",
+  "無公開 PDF": "No public PDF",
+  "選擇並入庫": "Select & import",
+  "選擇並翻譯": "Select & translate",
+  "開啟論文頁": "Open paper page"
 }

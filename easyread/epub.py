@@ -1937,77 +1937,118 @@ class _EpubBuilder:
         from PIL import Image, ImageDraw
 
         width, height = 1200, 1600
-        img = Image.new("RGB", (width, height), (250, 247, 242))
+        cream = (250, 247, 242)
+        img = Image.new("RGB", (width, height), cream)
         draw = ImageDraw.Draw(img)
 
-        # 外框與左上角 PaperRead 品牌標誌
-        draw.rectangle((48, 48, width - 48, height - 48), outline=(226, 219, 208), width=2)
+        # 8 組低飽和出版級配色
+        palettes = (
+            (38, 65, 86),    # #264156
+            (47, 84, 71),    # #2F5447
+            (158, 110, 46),  # #9E6E2E
+            (148, 72, 59),   # #94483B
+            (45, 93, 99),    # #2D5D63
+            (91, 68, 90),    # #5B445A
+            (106, 82, 67),   # #6A5243
+            (73, 84, 94),    # #49545E
+        )
+
+        tags = [str(t).strip() for t in (self.item.get("tags") or []) if str(t).strip()]
+        color_key = tags[0] if tags else self.ws.id
+        seed = sum((idx + 1) * b for idx, b in enumerate(color_key.encode("utf-8")))
+        band_color = palettes[seed % len(palettes)]
+        pill_color = tuple(min(255, int(c * 1.18 + 14)) for c in band_color)
+
+        # 頂部留白頁眉 + PaperRead 標誌
+        margin_x = 92
+        max_w = width - margin_x * 2
         logo_path = Path(__file__).resolve().parent / "web" / "paperread-mark.png"
         has_logo = False
         if logo_path.is_file():
             try:
                 resample = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.LANCZOS)
-                logo = Image.open(logo_path).convert("RGBA").resize((64, 64), resample)
-                img.paste(logo, (108, 108), logo)
+                logo = Image.open(logo_path).convert("RGBA").resize((72, 72), resample)
+                img.paste(logo, (margin_x, 58), logo)
                 has_logo = True
             except Exception:  # noqa: BLE001
                 has_logo = False
 
-        if has_logo:
-            kicker_font = self._load_cover_font(32, bold=True)
-            draw.text((186, 122), "PaperRead", fill=(24, 24, 27), font=kicker_font)
-            draw.rectangle((108, 192, 212, 200), fill=(154, 52, 18))
-            y = 252
+        brand_font = self._load_cover_font(34, bold=True)
+        draw.text((margin_x + (88 if has_logo else 0), 74), "PaperRead", fill=(24, 24, 27), font=brand_font)
+
+        # 中上滿版英文原文標題橫幅色塊
+        banner_top, banner_bottom = 186, 570
+        draw.rectangle((0, banner_top, width, banner_bottom), fill=band_color)
+
+        banner_text = (title_en or title or "PaperRead Monograph").strip()
+        if len(banner_text) <= 32:
+            banner_size = 52
+        elif len(banner_text) <= 68:
+            banner_size = 44
+        elif len(banner_text) <= 105:
+            banner_size = 38
         else:
-            draw.rectangle((108, 124, 212, 134), fill=(154, 52, 18))
-            kicker_font = self._load_cover_font(28, bold=True)
-            draw.text((108, 154), "PaperRead", fill=(154, 52, 18), font=kicker_font)
-            y = 260
+            banner_size = 34
+        banner_font = self._load_cover_font(banner_size, bold=True)
+        banner_lines = self._wrap_cover_text(draw, banner_text, banner_font, max_w, max_lines=4)
+        top_pad = 78 if len(banner_lines) == 1 else (58 if len(banner_lines) == 2 else 44)
+        by = banner_top + top_pad
+        b_step = int(banner_size * 1.32)
+        for ln in banner_lines:
+            draw.text((margin_x, by), ln, fill=(255, 255, 255), font=banner_font)
+            by += b_step
 
-        title_size = 64 if len(title) <= 36 else (54 if len(title) <= 72 else 46)
-        title_font = self._load_cover_font(title_size, bold=True)
-        max_w = width - 216
-        title_lines = self._wrap_cover_text(draw, title, title_font, max_w, max_lines=6)
+        year_m = re.search(r"(19|20)\d{2}", date_val or "")
+        pill_text = f"PAPERREAD LIBRARY · {year_m.group(0)}" if year_m else "PAPERREAD LIBRARY"
+        pill_font = self._load_cover_font(22, bold=True)
+        pill_w = int(draw.textlength(pill_text, font=pill_font)) + 48
+        pill_y = min(by + 24, banner_bottom - 80)
+        draw.rounded_rectangle((margin_x, pill_y, margin_x + pill_w, pill_y + 52), radius=12, fill=pill_color)
+        draw.text((margin_x + 24, pill_y + 13), pill_text, fill=(244, 244, 245), font=pill_font)
 
-        line_step = int(title_size * 1.38)
-        for ln in title_lines:
-            draw.text((108, y), ln, fill=(24, 24, 27), font=title_font)
-            y += line_step
-
-        if title_en and title_en != title:
-            en_size = 34 if len(title_en) <= 100 else 30
-            en_font = self._load_cover_font(en_size, bold=False)
-            en_lines = self._wrap_cover_text(draw, title_en, en_font, max_w, max_lines=4)
-            y += 28
-            en_step = int(en_size * 1.42)
-            for ln in en_lines:
-                draw.text((108, y), ln, fill=(75, 85, 99), font=en_font)
-                y += en_step
-
-        divider_y = max(y + 54, 1140)
-        if divider_y > 1280:
-            divider_y = min(y + 36, 1320)
-        draw.line((108, divider_y, width - 108, divider_y), fill=(214, 207, 194), width=2)
-
-        meta_y = divider_y + 36
-        if authors:
-            author_font = self._load_cover_font(30, bold=False)
-            author_lines = self._wrap_cover_text(draw, authors, author_font, max_w, max_lines=4)
-            for ln in author_lines:
-                if meta_y > height - 180:
+        # 下半部正文標題（譯文標題）
+        if title and title.strip() != banner_text:
+            title_size = 58 if len(title) <= 36 else (50 if len(title) <= 72 else 44)
+            title_font = self._load_cover_font(title_size, bold=True)
+            title_lines = self._wrap_cover_text(draw, title, title_font, max_w, max_lines=5)
+            y = banner_bottom + 72
+            line_step = int(title_size * 1.38)
+            for ln in title_lines:
+                if y + line_step > 1160:
                     break
-                draw.text((108, meta_y), ln, fill=(55, 65, 81), font=author_font)
-                meta_y += 42
+                draw.text((margin_x, y), ln, fill=(24, 24, 27), font=title_font)
+                y += line_step
+        elif tags:
+            tag_label = " / ".join(tags[:3])
+            tag_font = self._load_cover_font(32, bold=False)
+            draw.text((margin_x, banner_bottom + 72), tag_label, fill=(82, 82, 91), font=tag_font)
+
+        # 底部兩道細分隔線：作者與出版資訊
+        rule_color = (223, 219, 210)
+        draw.line((margin_x, 1200, width - margin_x, 1200), fill=rule_color, width=2)
+
+        if authors:
+            author_font = self._load_cover_font(28, bold=False)
+            author_lines = self._wrap_cover_text(draw, authors, author_font, max_w, max_lines=3)
+            ay = 1230
+            for ln in author_lines:
+                if ay > 1365:
+                    break
+                draw.text((margin_x, ay), ln, fill=(63, 63, 70), font=author_font)
+                ay += 40
+
+        draw.line((margin_x, 1396, width - margin_x, 1396), fill=rule_color, width=2)
 
         footer_parts = [p for p in (venue, date_val) if p]
         if footer_parts:
             footer_font = self._load_cover_font(26, bold=False)
             footer_text = " · ".join(footer_parts)
-            footer_lines = self._wrap_cover_text(draw, footer_text, footer_font, max_w, max_lines=2)
-            fy = height - 135 - max(0, len(footer_lines) - 1) * 34
-            for ln in footer_lines:
-                draw.text((108, fy), ln, fill=(107, 114, 128), font=footer_font)
-                fy += 34
+            footer_lines = self._wrap_cover_text(draw, footer_text, footer_font, max_w, max_lines=1)
+            if footer_lines:
+                draw.text((margin_x, 1428), footer_lines[0], fill=(82, 82, 91), font=footer_font)
+
+        edition_font = self._load_cover_font(22, bold=True)
+        draw.text((margin_x, 1478), "PAPERREAD EPUB EDITION", fill=(113, 113, 122), font=edition_font)
 
         buf = io.BytesIO()
         img.save(buf, format="PNG", optimize=True)

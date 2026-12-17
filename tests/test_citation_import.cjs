@@ -80,3 +80,76 @@ test('a slow first selection cannot replace the newer reference', async () => {
   await first;
   assert.deepEqual(imports, ['second choice']);
 });
+
+test('needs_choice renders candidate cards and picking a candidate imports it', async () => {
+  const ui = setup({});
+  const candBox = { innerHTML: '', hidden: true };
+  let pickBtn = null;
+  const listeners = {};
+  const classes = new Set();
+  const nodes = {
+    '[data-ci-ref]': { value: '', focus() {} },
+    '[data-ci-status]': { textContent: '', after() {} },
+    '[data-ci-candidates]': candBox,
+    '[data-ci-add]': { disabled: false },
+    '[data-ci-file]': { disabled: false, click() {} },
+    '[data-ci-pdf]': { value: '' },
+  };
+  let callCount = 0;
+  const dialog = {
+    innerHTML: '',
+    className: '',
+    classList: { add: x => classes.add(x), remove: x => classes.delete(x), contains: x => classes.has(x) },
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    querySelector: sel => nodes[sel],
+    querySelectorAll: () => (pickBtn ? [pickBtn] : []),
+  };
+  const ctx = {
+    PR: {
+      esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
+      t: (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k]) : s),
+      api: async (path, opts) => {
+        ui.calls.push({ path, opts });
+        if (!opts) return { references: [{ id: '17', text: 'Antonelli et al. 2022', fingerprint: 'fp1' }] };
+        callCount++;
+        if (callCount === 1) {
+          return {
+            needs_choice: true,
+            message: '請選擇版本',
+            candidates: [{
+              title: 'Few-Shot Object Detection: A Survey',
+              authors: 'Simone Antonelli',
+              year: '2021',
+              venue: 'arXiv',
+              source: 'arXiv',
+              pdf_kind: 'arxiv',
+              has_pdf: true,
+              pdf_ref: 'arXiv:2104.00001',
+              page_url: 'https://arxiv.org/abs/2104.00001',
+            }],
+          };
+        }
+        return { id: 'paperC', new: true };
+      },
+      canAsk: () => true,
+      confirm: async () => true,
+      refreshCitations() { this.refreshed = true; },
+      toast(message, action) { ctx.PR.message = message; ctx.PR.action = action; },
+      citationNav: { go() {} },
+    },
+    document: { body: { appendChild() {} }, createElement: tag => (tag === 'div' ? dialog : { dataset: {} }) },
+    encodeURIComponent,
+  };
+  vm.runInNewContext(source, { window: { PR: ctx.PR }, document: ctx.document, encodeURIComponent });
+  await ctx.PR.importCitation('paperA', '17');
+  assert.ok(classes.has('open'));
+  assert.equal(candBox.hidden, false);
+  assert.match(candBox.innerHTML, /Few-Shot Object Detection: A Survey/);
+  assert.match(candBox.innerHTML, /data-ci-pick/);
+  pickBtn = { dataset: { ref: 'arXiv:2104.00001' } };
+  listeners.click({ target: { closest: sel => (sel === '[data-ci-pick]' ? pickBtn : null) } });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(ui.calls[2].opts.body.ref, 'arXiv:2104.00001');
+  assert.ok(!classes.has('open'));
+  assert.ok(ctx.PR.refreshed);
+});

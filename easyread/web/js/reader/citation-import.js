@@ -5,7 +5,41 @@
   const $ = selector => dialog.querySelector(selector);
   const openPaper = id => PR.citationNav.go('/read/' + encodeURIComponent(id));
 
-  function retryDialog(job, message, ref) {
+  function badgeText(kind) {
+    if (kind === 'arxiv') return PR.t('arXiv PDF');
+    if (kind === 'oa') return PR.t('公開 PDF');
+    return PR.t('無公開 PDF');
+  }
+
+  function renderCandidates(box, candidates, translate) {
+    if (!box) return;
+    if (!Array.isArray(candidates) || !candidates.length) {
+      box.innerHTML = '';
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = candidates.map(c => {
+      const meta = [c.authors, c.year, c.venue].filter(Boolean).join(' · ');
+      const kind = c.pdf_kind || (c.has_pdf ? 'oa' : 'none');
+      const pickBtn = c.has_pdf && c.pdf_ref
+        ? '<button type="button" class="btn sm accent" data-ci-pick data-ref="' + PR.esc(c.pdf_ref) + '">' +
+          (translate ? PR.t('選擇並翻譯') : PR.t('選擇並入庫')) + '</button>'
+        : '';
+      const pageLink = c.page_url
+        ? '<a class="btn sm line" href="' + PR.esc(c.page_url) + '" target="_blank" rel="noopener noreferrer">' + PR.t('開啟論文頁') + '</a>'
+        : '';
+      return '<div class="ci-cand">' +
+        '<div class="ci-cand-head"><strong class="ci-cand-title">' + PR.esc(c.title || '') + '</strong>' +
+        '<span class="ci-badge ci-badge-' + PR.esc(kind) + '">' + PR.esc(badgeText(kind)) + '</span></div>' +
+        (meta ? '<div class="ci-cand-meta">' + PR.esc(meta) + '</div>' : '') +
+        (c.source ? '<div class="ci-cand-source">' + PR.esc(c.source) + '</div>' : '') +
+        (pickBtn || pageLink ? '<div class="ci-cand-actions">' + pickBtn + pageLink + '</div>' : '') +
+        '</div>';
+    }).join('');
+  }
+
+  function retryDialog(job, message, ref, candidates) {
     if (!dialog) {
       dialog = document.createElement('div');
       dialog.className = 'dialog-backdrop';
@@ -13,6 +47,8 @@
       dialog.addEventListener('click', e => {
         if (e.target === dialog || e.target.closest('[data-ci-close]')) dialog.classList.remove('open');
         if (e.target.closest('[data-ci-file]')) $('[data-ci-pdf]').click();
+        const pick = e.target.closest('[data-ci-pick]');
+        if (pick) start(current, pick.dataset.ref || '');
       });
       dialog.addEventListener('submit', e => {
         e.preventDefault();
@@ -28,6 +64,7 @@
     dialog.innerHTML = '<form class="dialog citation-import" role="dialog" aria-modal="true" aria-labelledby="citationImportTitle">' +
       '<h2 id="citationImportTitle">' + PR.t('加入文獻庫') + '</h2>' +
       '<p class="hint" role="status" data-ci-status></p>' +
+      '<div class="ci-candidates" data-ci-candidates hidden></div>' +
       '<label class="field"><span>' + PR.t('論文連結、DOI 或 arXiv 編號') +
       '</span><input class="input" data-ci-ref required></label>' +
       '<input type="file" accept="application/pdf,.pdf" data-ci-pdf hidden>' +
@@ -42,7 +79,8 @@
     search.textContent = PR.t('搜尋論文');
     $('[data-ci-status]').after(search);
     $('[data-ci-status]').textContent = message;
-    $('[data-ci-ref]').value = ref;
+    renderCandidates($('[data-ci-candidates]'), candidates, job.translate);
+    $('[data-ci-ref]').value = ref || '';
     dialog.classList.add('open');
     $('[data-ci-ref]').focus();
   }
@@ -57,6 +95,7 @@
       $('[data-ci-status]').textContent = progress;
       $('[data-ci-add]').disabled = true;
       $('[data-ci-file]').disabled = true;
+      if (dialog.querySelectorAll) dialog.querySelectorAll('[data-ci-pick]').forEach(b => { b.disabled = true; });
     } else PR.toast(progress);
     try {
       const imported = file
@@ -64,6 +103,10 @@
             '&translate=' + (job.translate ? '1' : '0') + '&ref_id=' + encodeURIComponent(ref_id) + '&fingerprint=' + encodeURIComponent(fingerprint), {method: 'POST', body: file})
         : await PR.api(base + 'citation-import', {method: 'POST', body: {ref_id, fingerprint, translate: job.translate,
               ...(ref ? {ref} : {citation_text: text})}});
+      if (imported && imported.needs_choice) {
+        retryDialog(job, imported.message || PR.t('找到以下可能相符的論文，請選擇要匯入的版本。'), ref, imported.candidates || []);
+        return;
+      }
       dialog?.classList.remove('open');
       PR.refreshCitations();
       let message = imported.citation_error

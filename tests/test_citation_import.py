@@ -4,10 +4,11 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 
 from pypdf import PdfWriter
+from easyread import citation_resolve, sources
 from easyread.citations import graph_for
 from easyread.library import Library
 from easyread.server import Handler
@@ -81,6 +82,101 @@ class CitationImportTest(unittest.TestCase):
         self.assertIn('citation_error', later)
         self.assertIsNotNone(self.lib.ws(later['id']))
         self.assertIsNone(graph_for(self.lib, self.origin.id)['references'][0]['target'])
+
+    def test_parse_citation_text_extracts_ids_title_author_and_year(self):
+        acm = (
+            "[1] Simone Antonelli, Danilo Avola, Luigi Cinque, Donato Crisostomi, Gian Luca Foresti. "
+            "2022. Few-\nshot object detection: A survey. ACM Computing Surveys (CSUR) 54, 11s (2022), 1-37."
+        )
+        p1 = citation_resolve.parse_citation_text(acm)
+        self.assertEqual(p1["year"], "2022")
+        self.assertEqual(p1["first_author"], "antonelli")
+        self.assertEqual(p1["title"], "Few-shot object detection: A survey")
+
+        ieee = 'K. He, X. Zhang, S. Ren, and J. Sun, "Deep Residual Learning for Image Recognition," in CVPR, 2016.'
+        p2 = citation_resolve.parse_citation_text(ieee)
+        self.assertEqual(p2["title"], "Deep Residual Learning for Image Recognition")
+        self.assertEqual(p2["year"], "2016")
+
+        arx = "Alexey Bochkovskiy, Chien-Yao Wang. 2020. Yolov4: Optimal speed and accuracy. arXiv:2004.10934 (2020)."
+        p3 = citation_resolve.parse_citation_text(arx)
+        self.assertEqual(p3["arxiv"], "2004.10934")
+        self.assertEqual(p3["year"], "2020")
+
+    def test_explicit_arxiv_id_fetches_directly_without_search(self):
+        text = "Alexey Bochkovskiy, Chien-Yao Wang. 2020. Yolov4: Optimal speed. arXiv:2004.10934 (2020)."
+        with patch.object(sources, "fetch", return_value=(pdf(80), "2004.10934.pdf", {"arxiv": "arXiv:2004.10934"})) as fetch_mock, \
+                patch.object(citation_resolve, "search_candidates") as search_mock:
+            res = citation_resolve.resolve_citation(text)
+        self.assertEqual(res["status"], "fetched")
+        fetch_mock.assert_called_once_with("arXiv:2004.10934")
+        search_mock.assert_not_called()
+
+    def test_crossref_plus_arxiv_resolves_paywalled_acm_when_s2_fails(self):
+        text = (
+            "Simone Antonelli, Danilo Avola, Luigi Cinque. 2022. "
+            "Few-shot object detection: A survey. ACM Computing Surveys 54, 11s (2022), 1-37."
+        )
+        cr_hit = [{
+            "title": "Few-Shot Object Detection: A Survey",
+            "authors": "Simone Antonelli, Danilo Avola, Luigi Cinque",
+            "year": "2022",
+            "venue": "ACM Computing Surveys",
+            "doi": "10.1145/3519022",
+            "arxiv": "",
+            "pdf_url": "",
+            "page_url": "https://doi.org/10.1145/3519022",
+            "source": "Crossref",
+        }]
+        arx_hit = [{
+            "title": "Few-Shot Object Detection: A Survey",
+            "authors": "Simone Antonelli, Danilo Avola, Luigi Cinque",
+            "year": "2021",
+            "venue": "arXiv",
+            "doi": "",
+            "arxiv": "2104.00001",
+            "pdf_url": "https://arxiv.org/pdf/2104.00001",
+            "page_url": "https://arxiv.org/abs/2104.00001",
+            "source": "arXiv",
+        }]
+        with patch.object(citation_resolve, "_search_crossref", return_value=cr_hit), \
+                patch.object(citation_resolve, "_lookup_openalex_doi", return_value=None), \
+                patch.object(citation_resolve, "_search_openalex", return_value=[]), \
+                patch.object(citation_resolve, "_search_arxiv_title", return_value=arx_hit), \
+                patch.object(sources, "s2_lookup", return_value=None), \
+                patch.object(sources, "s2_search_title", return_value=None), \
+                patch.object(sources, "fetch", return_value=(pdf(82), "2104.00001.pdf", {"arxiv": "arXiv:2104.00001"})):
+            body = json.dumps({"citation_text": text, "ref_id": "1", "fingerprint": self.fingerprint}).encode()
+            status, result = self.request("citation-import", body)
+        self.assertEqual(status, 200)
+        self.assertTrue(result["new"])
+        self.assertEqual(graph_for(self.lib, self.origin.id)["references"][0]["target"], result["id"])
+
+    def test_ambiguous_or_paywalled_candidates_return_needs_choice(self):
+        text = "Some Author. 2023. Paywalled Paper Title Only. Journal 2023."
+        oa_hit = [{
+            "title": "Paywalled Paper Title Only",
+            "authors": "Some Author",
+            "year": "2023",
+            "venue": "Some Journal",
+            "doi": "10.1000/paywall",
+            "arxiv": "",
+            "pdf_url": "",
+            "page_url": "https://doi.org/10.1000/paywall",
+            "source": "OpenAlex",
+        }]
+        with patch.object(citation_resolve, "_search_crossref", return_value=[]), \
+                patch.object(citation_resolve, "_search_openalex", return_value=oa_hit), \
+                patch.object(citation_resolve, "_search_arxiv_title", return_value=[]), \
+                patch.object(sources, "s2_lookup", return_value=None), \
+                patch.object(sources, "s2_search_title", return_value=None):
+            body = json.dumps({"citation_text": text, "ref_id": "1", "fingerprint": self.fingerprint}).encode()
+            status, result = self.request("citation-import", body)
+        self.assertEqual(status, 200)
+        self.assertTrue(result["needs_choice"])
+        self.assertEqual(len(result["candidates"]), 1)
+        self.assertFalse(result["candidates"][0]["has_pdf"])
+        self.assertIn("Paywalled Paper Title Only", result["message"])
 
 
 if __name__ == '__main__':

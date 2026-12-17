@@ -1,7 +1,7 @@
 """Import one cited paper and link it to its bibliography entry."""
 import json
 
-from . import sources
+from . import citation_resolve
 from .paperdata import translation_state
 
 
@@ -20,6 +20,13 @@ def handle(handler, ws, action, query):
         if body.get("ref") or not body.get("citation_text"):
             data, name, meta = lib.fetch(body.get("ref", ""))
         else:
-            data, name, meta = sources.fetch_cited_text(body["citation_text"][:2000])
+            resolved = citation_resolve.resolve_citation(body["citation_text"][:2000])
+            if resolved["status"] == "candidates":
+                return handler._json(200, {
+                    "needs_choice": True,
+                    "message": resolved["message"],
+                    "candidates": resolved["candidates"],
+                })
+            data, name, meta = resolved["result"]
     imported, fresh = lib.create_from_pdf(data, name, meta)
     return handler._import_result(imported, fresh, translate, None, citation=(ws, ref_id, fingerprint))

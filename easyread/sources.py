@@ -147,13 +147,13 @@ def s2_search_title(title: str) -> dict | None:
 
 
 def fetch_cited_text(text: str) -> tuple[bytes, str, dict]:
-    """Accept a catalog match only when its title occurs in the bibliography entry."""
-    entry = " " + " ".join(re.findall(r"[^\W_]+", text.casefold())) + " "
-    paper = s2_search_title(text)
-    title = " ".join(re.findall(r"[^\W_]+", ((paper or {}).get("title") or "").casefold()))
-    if len(title) < 10 or f" {title} " not in entry:
-        raise SourceError(tr("未找到可確認的論文，請提供連結或 PDF。"))
-    return _from_s2(paper, title)
+    """Resolve a bibliography string cleanly across direct identifiers and academic catalogs."""
+    from . import citation_resolve
+
+    resolved = citation_resolve.resolve_citation(text)
+    if resolved["status"] == "fetched":
+        return resolved["result"]
+    raise SourceError(resolved["message"])
 
 
 def _from_s2(p: dict | None, what: str) -> tuple[bytes, str, dict]:

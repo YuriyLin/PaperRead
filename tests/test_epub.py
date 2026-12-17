@@ -383,9 +383,15 @@ class EpubExportTest(unittest.TestCase):
         from PIL import Image
 
         with Image.open(io.BytesIO(files["OEBPS/cover.png"])) as cover_img:
-            logo_crop = cover_img.crop((108, 108, 172, 172))
+            logo_crop = cover_img.crop((92, 58, 164, 130))
             min_luma = min(sum(px[:3]) for px in logo_crop.getdata())
             self.assertLess(min_luma, 120)
+            # 確認中上滿版領域橫幅色塊存在且屬於 8 組低飽和出版級配色
+            band_px = cover_img.getpixel((1100, 220))
+            self.assertIn(band_px, {
+                (38, 65, 86), (47, 84, 71), (158, 110, 46), (148, 72, 59),
+                (45, 93, 99), (91, 68, 90), (106, 82, 67), (73, 84, 94),
+            })
 
         self.assertIn("OEBPS/cover.xhtml", files)
         cover_xhtml = files["OEBPS/cover.xhtml"].decode("utf-8")

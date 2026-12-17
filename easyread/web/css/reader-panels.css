@@ -483,3 +483,14 @@ body.pv-open .blk.pv-pair::before { background: rgba(214, 160, 40, .8); opacity:
 .cite-unmatched > div { font: 12px var(--ui); margin-top: 3px; }
 .cite-unmatched .linkish { font-size: inherit; color: var(--accent); }
 .citation-import .field { display: grid; gap: 6px; }
+.ci-candidates { display: grid; gap: 8px; margin: 10px 0 12px; max-height: 260px; overflow-y: auto; }
+.ci-candidates[hidden] { display: none; }
+.ci-cand { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface-2, var(--bg)); }
+.ci-cand-head { display: flex; align-items: flex-start; gap: 8px; justify-content: space-between; }
+.ci-cand-title { font-size: 13px; line-height: 1.45; color: var(--ink); }
+.ci-cand-meta { font-size: 12px; line-height: 1.45; color: var(--ink-2); }
+.ci-cand-source { font-size: 11px; color: var(--ink-3); }
+.ci-cand-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.ci-badge { flex-shrink: 0; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--rule); color: var(--ink-2); }
+.ci-badge-arxiv, .ci-badge-oa { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.ci-badge-none { background: var(--surface); color: var(--ink-3); }
