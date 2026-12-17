@@ -5,8 +5,9 @@
 body.drawer-open #drawer { transform: none; }
 #scrim { position: fixed; inset: 0; z-index: 65; background: rgba(20, 18, 15, .18); opacity: 0; pointer-events: none; transition: opacity .25s; }
 body.drawer-open #scrim { opacity: 1; pointer-events: auto; }
-.drawer-tabs { display: flex; gap: 2px; padding: 12px 12px 0; border-bottom: 1px solid var(--rule); overflow-x: auto; flex-shrink: 0; }
-.drawer-tabs button { padding: 8px 10px 9px; font-size: 13px; color: var(--ink-3); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.drawer-tabs { display: flex; gap: 2px; padding: 12px 12px 0; border-bottom: 1px solid var(--rule); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex-shrink: 0; }
+.drawer-tabs::-webkit-scrollbar { display: none; }
+.drawer-tabs button { padding: 8px 10px 9px; font-size: 13px; color: var(--ink-3); border-bottom: 2px solid transparent; margin-bottom: 0; white-space: nowrap; }
 .drawer-tabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
 .drawer-body { flex: 1; overflow-y: auto; padding: 14px 18px 40px; font-size: 13.5px; }
 :root {

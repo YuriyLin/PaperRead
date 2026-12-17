@@ -2,6 +2,7 @@
 (function (PR) {
   "use strict";
   const S = PR.state, API = "/api/research/v2";
+  let renderSeq = 0;
   PR.researchOpen = () => (PR.dockVisible ? PR.dockVisible("research") : PR.side === "research");
   PR.toggleResearch = function (force) {
     const wasOpen = PR.researchOpen();
@@ -9,7 +10,7 @@
     if (open) PR.openSide("research");
     else if (PR.closeDockTab) PR.closeDockTab("research");
     else PR.openSide(null);
-    if (open && (!wasOpen || !PR.$("#researchpanel")?.children.length)) render();
+    if (open && !PR.$("#researchpanel")?.children.length) render();
   };
 
   function paperTitle() { return S.paper?.meta?.title_zh || S.paper?.meta?.title_en || PR.t("這篇論文"); }
@@ -294,6 +295,7 @@
   }
 
   async function render() {
+    const seq = ++renderSeq;
     const box = PR.$("#researchpanel"), id = PR.pid, item = S.item || {};
     const title = paperTitle();
     const openalexId = S.paper?.meta?.openalex_id || S.item?.openalex_id || "";
@@ -330,10 +332,17 @@
     renderDeepAnalysis(box);
     try {
       const data = await PR.api(API);
+      if (seq !== renderSeq) return;
       const options = box.querySelector("#rp-status-options"), statuses = (data.statuses || []).filter((x) => x.id !== "paused");
+      if (!options) return;
+      options.textContent = "";
       options.style.setProperty("--rp-status-count", String(Math.max(statuses.length, 1)));
       for (const status of statuses) { const button = document.createElement("button"); button.type = "button"; button.dataset.rpStatus = status.id; button.textContent = status.label; button.classList.toggle("on", (item.status || "unread") === status.id); button.setAttribute("aria-pressed", String((item.status || "unread") === status.id)); options.append(button); }
-    } catch (error) { box.querySelector("#rp-status-options").textContent = PR.t("無法載入狀態"); }
+    } catch (error) {
+      if (seq !== renderSeq) return;
+      const options = box.querySelector("#rp-status-options");
+      if (options) options.textContent = PR.t("無法載入狀態");
+    }
     box.querySelector("#rp-map-generate").onclick = () => renderMindmap(box, true);
     box.querySelector("#rp-deep-generate").onclick = () => renderDeepAnalysis(box, true);
     const deepExpandBtn = box.querySelector("#rp-deep-expand");

@@ -22,7 +22,7 @@
       if (cat.configured_reasoning) return cat.configured_reasoning;
       if (m.engine === "openai" && m.preset === "ollama") return "none";
       if (m.engine === "codex") { const hit = (cat.models || []).find((x) => x.id === (m.model || cat.default)); return (hit && hit.default_reasoning) || ""; }
-      if (m.engine === "antigravity") return ["low", "medium", "high", "xhigh", "max"];
+      if (m.engine === "antigravity") return "";
       if (m.engine !== "claude") return "";
       const hit = (cat.models || []).find((x) => x.id === m.model);
       const actual = (hit && hit.actual) || (m.model ? "" : cat.default) || m.label || "";
@@ -31,8 +31,9 @@
     effective(st, m) { return this.value(st, m) || this.fallback(st, m); },
     /* 模型按鈕上的字尾：顯示實際生效的檔位 */
     suffix(st, m) {
-      const v = this.levels(m, st.catalog).length ? this.effective(st, m) : "";
-      return v ? '<span class="ch-model-effort"> · ' + PR.esc(name(v)) + "</span>" : "";
+      if (!this.levels(m, st.catalog).length) return "";
+      const v = this.effective(st, m);
+      return '<span class="ch-model-effort"> · ' + PR.esc(v ? name(v) : PR.t("預設")) + "</span>";
     },
     /* 模型選單最下面的一段 */
     section(st, m) {

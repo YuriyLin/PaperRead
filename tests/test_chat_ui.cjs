@@ -384,7 +384,12 @@ test("thinking effort lives in the model menu and shows on the model button once
   await r.click("menu");
   assert.ok(r.panel.innerHTML.includes('class="ch-effort-sec"'));
   assert.ok(!r.panel.innerHTML.includes("ch-effort-pop"));
-  assert.ok(!r.panel.innerHTML.includes("ch-model-effort"));
+  assert.match(r.panel.innerHTML, /ch-model-effort"> · 預設/);
+  assert.equal(r.PR.chatEffort.fallback({ catalog: {} }, { engine: "antigravity", model: "claude-sonnet" }), "");
+  assert.match(
+    r.PR.chatEffort.suffix({ catalog: {}, chatOptions: {} }, { engine: "antigravity", model: "claude-sonnet" }),
+    /ch-model-effort"> · 預設/,
+  );
   const b = { dataset: { c: "effort-level", effort: "high" }, closest: (sel) => sel === "[data-c]" ? b : sel === "#chatpanel" ? r.panel : null };
   await r.dispatch("click", b);
   assert.ok(r.panel.innerHTML.includes('class="ch-effort-sec"'), "menu stays open");
