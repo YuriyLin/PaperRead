@@ -11,7 +11,7 @@ from .store import Workspace
 # Match standalone section headings for bibliography sections (avoiding TOC lines with trailing page numbers).
 _REF_HEADING_RE = re.compile(
     r"^\s*(?:(?:\d+(?:\.\d+)*\.?\s*|[IVXLC]+\.\s*))?"
-    r"(?:references?|bibliography|works?\s+cited|literature\s+cited|參考文獻|参考文献)\s*$",  # i18n-ok
+    r"(?:references?|bibliography|works?\s+cited|literature\s+cited|参考文献|參考文獻)\s*$",  # i18n-ok
     re.I | re.M,
 )
 
@@ -22,7 +22,7 @@ _APPENDIX_HEADING_RE = re.compile(
     r"appendices(?:\s*[:.\-–—]\s*\S.*)?|"
     r"supplementary(?:\s+(?:material|materials|information|appendix|section|notes))+(?:\s*[:.\-–—]\s*\S.*)?|"
     r"supporting\s+information(?:\s*[:.\-–—]\s*\S.*)?|"
-    r"附[錄录](?:\s*[A-Z0-9]+)?(?:\s*[:.\-–—]\s*\S.*)?"  # i18n-ok
+    r"附[录錄](?:\s*[A-Z0-9]+)?(?:\s*[:：.\-–—]\s*\S.*)?"  # i18n-ok
     r")\s*$",
     re.I | re.M,
 )
@@ -306,7 +306,7 @@ def _references_heading_zh(target: str) -> str:
     if target == "zh-TW":
         return "參考文獻"  # i18n-ok
     if target == "zh":
-        return "参考文献"  # i18n-ok
+        return "參考文獻"  # i18n-ok
     return "References"
 
 

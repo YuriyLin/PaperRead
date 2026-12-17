@@ -1,7 +1,7 @@
-// 用与阅读页同一份 KaTeX 批量预渲染 LaTeX 公式为静态 HTML
-// 命令行参数：process.argv[2] 为 katex.min.js 的绝对路径
-// 输入（stdin）：JSON 数组，格式为 [{"key": "D0", "tex": "...", "display": true}, ...]
-// 输出（stdout）：JSON 对象，格式为 {"D0": "<span class=\"katex-display\">...</span>", ...}
+// 用與閱讀頁同一份 KaTeX 批次預渲染 LaTeX 公式為靜態 HTML
+// 命令列引數：process.argv[2] 為 katex.min.js 的絕對路徑
+// 輸入（stdin）：JSON 陣列，格式為 [{"key": "D0", "tex": "...", "display": true}, ...]
+// 輸出（stdout）：JSON 物件，格式為 {"D0": "<span class=\"katex-display\">...</span>", ...}
 const path = require("path");
 const katex = require(path.resolve(process.argv[2]));
 

@@ -32,15 +32,15 @@ _POLL_INTERVAL = 2.0
 _CACHE_FILE = "mineru_pages.json"
 
 _NUM_HEAD_RE = re.compile(r"^\s*((?:[A-Z]\.)?\d+(?:\.\d+)*|[IVXLC]+\.)\s+(.+)$")
-_CAP_NUM_RE = re.compile(r"^\s*(?:\*{0,2})(?:(?:Table|Figure|Fig\.?|Tab\.?)\s+|(?:表|圖|图)\s*)([A-Za-z]?\d+(?:\.[A-Za-z0-9]+)?)\b", re.I)  # i18n-ok
-_FIG_CAP_RE = re.compile(r"^\s*(?:\*{0,2})(?:Fig\.?|Figure|圖|图)\s*(?:[A-Za-z]?\d+(?:\.\d+)*)(?:\s*[.:：]|$)", re.I)  # i18n-ok
+_CAP_NUM_RE = re.compile(r"^\s*(?:\*{0,2})(?:(?:Table|Figure|Fig\.?|Tab\.?)\s+|(?:表|图|圖)\s*)([A-Za-z]?\d+(?:\.[A-Za-z0-9]+)?)\b", re.I)  # i18n-ok
+_FIG_CAP_RE = re.compile(r"^\s*(?:\*{0,2})(?:Fig\.?|Figure|图|圖)\s*(?:[A-Za-z]?\d+(?:\.\d+)*)(?:\s*[.:：]|$)", re.I)  # i18n-ok
 _TAB_CAP_RE = re.compile(r"^\s*(?:\*{0,2})(?:Tab\.?|Table|表)\s*(?:[A-Za-z]?\d+(?:\.\d+)*)(?:\s*[.:：]|$)", re.I)  # i18n-ok
 _FOOT_NUM_RE = re.compile(r"^\s*(?:\[(\d{1,3})\]|\^?(\d{1,3}|[*†‡§¶])(?:[.)\s]+|$))(.*)$")
 _EQ_TAG_RE = re.compile(r"(?:\\tag\{([^}]+)\}|\((\d+(?:\.\d+)?)\))\s*$")
 _LIST_ORDERED_RE = re.compile(r"^\s*(?:\d+[.)]|\(\d+\)|[a-zA-Z]\))\s+")
 _LIST_BULLET_RE = re.compile(r"^\s*(?:[•·▪◦\-–—*]|\d+[.)]|\(\d+\))\s+")
 _CODE_ROLE_RE = re.compile(r"\b(Algorithm|Listing)\s+([A-Za-z0-9]+(?:\.[A-Za-z0-9]+)?)\b", re.I)
-_QUOTA_ERR_RE = re.compile(r"quota|limit|balance|credit|insufficient|exceeded|429|401|402|unauthorized|额度|余额|上限", re.I)  # i18n-ok
+_QUOTA_ERR_RE = re.compile(r"quota|limit|balance|credit|insufficient|exceeded|429|401|402|unauthorized|額度|餘額|额度|余额|上限", re.I)  # i18n-ok
 
 _SUP_MAP = str.maketrans("0123456789+-=()", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾")
 _SUB_MAP = str.maketrans("0123456789+-=()", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎")
@@ -138,7 +138,7 @@ def mode_label(cfg: dict) -> str:
 def _validate_url(url: str) -> None:
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise MinerUError(tr("MinerU 服务地址格式不对（需要 http:// 或 https://）"))
+        raise MinerUError(tr("MinerU 服務地址格式不對（需要 http:// 或 https://）"))
 
 
 def _compat_ssl_context() -> ssl.SSLContext:
@@ -180,8 +180,10 @@ def _http_request(url: str, method: str = "GET", data: bytes | None = None,
             raise MinerUError(msg) from exc
         except TimeoutError as exc:
             last_exc = exc
-            if attempt == 2:
-                raise MinerUError(f"Timeout: {exc}") from exc
+            if attempt < 2:
+                time.sleep(0.5 * (attempt + 1))
+                continue
+            raise MinerUError(f"Timeout: {exc}") from exc
         except urllib.error.URLError as exc:
             last_exc = exc
             if _is_transient_ssl_or_conn(exc) and attempt < 2:
@@ -228,6 +230,10 @@ def _put_presigned(url: str, data: bytes, timeout: int = 120) -> None:
             raise MinerUError(msg)
         except TimeoutError as exc:
             last_exc = exc
+            if attempt < 2:
+                time.sleep(0.5 * (attempt + 1))
+                continue
+            raise MinerUError(f"Timeout: {exc}") from exc
         except (ssl.SSLError, http_client.HTTPException, OSError) as exc:
             last_exc = exc
             if attempt < 2:
@@ -285,7 +291,7 @@ def test_connection(mcfg: dict, smoke: bool = False) -> dict:
     mc = config_of({"mineru": mcfg})
     if mc["mode"] == "cloud":
         if not mc["token"]:
-            return {"ok": False, "message": tr("请先填写 MinerU API Token")}
+            return {"ok": False, "message": tr("請先填寫 MinerU API Token")}
         headers = {"Authorization": f"Bearer {mc['token']}", "Accept": "*/*"}
         try:
             status, raw = _http_request(f"{CLOUD_BASE}/api/v4/extract-results/batch/0", headers=headers, timeout=20)
@@ -293,22 +299,22 @@ def test_connection(mcfg: dict, smoke: bool = False) -> dict:
             code = info.get("code")
             msg = str(info.get("msg") or "")
             if code in (401, -10001, -10002) or _QUOTA_ERR_RE.search(msg):
-                return {"ok": False, "message": tr("MinerU Token 验证失败：{msg}", msg=msg or f"code {code}")}
-            conn_res = {"ok": True, "message": tr("MinerU Cloud 连线成功（{model}）", model=mc["model_version"])}
+                return {"ok": False, "message": tr("MinerU Token 驗證失敗：{msg}", msg=msg or f"code {code}")}
+            conn_res = {"ok": True, "message": tr("MinerU Cloud 連線成功（{model}）", model=mc["model_version"])}
         except MinerUQuotaError as exc:
-            return {"ok": False, "message": tr("MinerU Token 验证失败：{msg}", msg=str(exc)[:180])}
+            return {"ok": False, "message": tr("MinerU Token 驗證失敗：{msg}", msg=str(exc)[:180])}
         except MinerUError as exc:
             # HTTP 404 on dummy batch_id after passing gateway auth also confirms reachable + authed.
             if "HTTP 404" in str(exc):
-                conn_res = {"ok": True, "message": tr("MinerU Cloud 连线成功（{model}）", model=mc["model_version"])}
+                conn_res = {"ok": True, "message": tr("MinerU Cloud 連線成功（{model}）", model=mc["model_version"])}
             else:
-                return {"ok": False, "message": tr("MinerU 连线失败：{msg}", msg=str(exc)[:180])}
+                return {"ok": False, "message": tr("MinerU 連線失敗：{msg}", msg=str(exc)[:180])}
         except ValueError:
-            return {"ok": False, "message": tr("MinerU 回应格式异常")}
+            return {"ok": False, "message": tr("MinerU 回應格式異常")}
         return _smoke_parse(mc) if smoke else conn_res
 
     if not mc["base_url"]:
-        return {"ok": False, "message": tr("请先填写本机 MinerU 服务地址")}
+        return {"ok": False, "message": tr("請先填寫本機 MinerU 服務地址")}
     try:
         _validate_url(mc["base_url"])
     except MinerUError as exc:
@@ -326,23 +332,23 @@ def test_connection(mcfg: dict, smoke: bool = False) -> dict:
                         if "/v1/tasks" in paths:
                             info_str = _probe_local_v1_health(mc["base_url"], headers)
                             label = f"{info_str} /v1/tasks".strip()
-                            conn_res = {"ok": True, "message": tr("本机 MinerU 服务连线成功（{label}）", label=label)}
+                            conn_res = {"ok": True, "message": tr("本機 MinerU 服務連線成功（{label}）", label=label)}
                             break
                         if "/file_parse" in paths:
-                            conn_res = {"ok": True, "message": tr("本机 MinerU 服务连线成功")}
+                            conn_res = {"ok": True, "message": tr("本機 MinerU 服務連線成功")}
                             break
-                        conn_res = {"ok": True, "message": tr("已连上服务，但未找到 /v1/tasks 或 /file_parse")}
+                        conn_res = {"ok": True, "message": tr("已連上服務，但未找到 /v1/tasks 或 /file_parse")}
                         break
                     except ValueError:
                         pass
-                conn_res = {"ok": True, "message": tr("本机 MinerU 服务连线成功")}
+                conn_res = {"ok": True, "message": tr("本機 MinerU 服務連線成功")}
                 break
         except MinerUQuotaError as exc:
-            return {"ok": False, "message": tr("本机 MinerU 认证失败：{msg}", msg=str(exc)[:180])}
+            return {"ok": False, "message": tr("本機 MinerU 認證失敗：{msg}", msg=str(exc)[:180])}
         except MinerUError:
             continue
     if not conn_res:
-        return {"ok": False, "message": tr("无法连上本机 MinerU 服务，请确认服务已启动")}
+        return {"ok": False, "message": tr("無法連上本機 MinerU 服務，請確認服務已啟動")}
     return _smoke_parse(mc) if smoke else conn_res
 
 
@@ -677,7 +683,7 @@ def _extract_zip_content_list(zip_bytes: bytes) -> list[dict]:
             raw = zf.read(names[0]).decode("utf-8", errors="replace")
             data = json.loads(raw)
             if not isinstance(data, list):
-                raise MinerUError(tr("MinerU content_list.json 格式异常"))
+                raise MinerUError(tr("MinerU content_list.json 格式異常"))
             return data
         for candidate in ("structured_content.json", "middle_json.json"):
             hit = next((n for n in znames if n.endswith(candidate)), None)
@@ -687,12 +693,12 @@ def _extract_zip_content_list(zip_bytes: bytes) -> list[dict]:
                     return _structured_content_to_content_list(payload)
                 if isinstance(payload, dict) and isinstance(payload.get("pdf_info"), list):
                     return _middle_json_to_content_list(payload)
-        raise MinerUError(tr("MinerU 压缩包内找不到 content_list.json"))
+        raise MinerUError(tr("MinerU 壓縮包內找不到 content_list.json"))
 
 
 def _parse_cloud(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> list[dict]:
     if not mc["token"]:
-        raise MinerUQuotaError(tr("MinerU API Token 未填写"))
+        raise MinerUQuotaError(tr("MinerU API Token 未填寫"))
     auth_headers = {
         "Authorization": f"Bearer {mc['token']}",
         "Content-Type": "application/json",
@@ -722,7 +728,7 @@ def _parse_cloud(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> list[dict
     batch_id = data.get("batch_id")
     file_urls = data.get("file_urls") or []
     if not batch_id or not file_urls:
-        raise MinerUError(tr("MinerU 未返回上传链接"))
+        raise MinerUError(tr("MinerU 未返回上傳連結"))
 
     # Pre-signed OSS URL must NOT receive extra Content-Type or Authorization headers (otherwise 403).
     _put_presigned(file_urls[0], pdf_bytes, timeout=max(60, mc["timeout"] // 2))
@@ -750,7 +756,7 @@ def _parse_cloud(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> list[dict
             if state == "done":
                 zip_url = item.get("full_zip_url")
                 if not zip_url:
-                    raise MinerUError(tr("MinerU 解析完成但缺少下载链接"))
+                    raise MinerUError(tr("MinerU 解析完成但缺少下載連結"))
                 _, zip_bytes = _http_request(zip_url, timeout=60)
                 return _extract_zip_content_list(zip_bytes)
             if state == "failed":
@@ -759,7 +765,7 @@ def _parse_cloud(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> list[dict
                     raise MinerUQuotaError(err)
                 raise MinerUError(err)
         time.sleep(_POLL_INTERVAL)
-    raise MinerUError(tr("MinerU 云端解析超时"))
+    raise MinerUError(tr("MinerU 雲端解析超時"))
 
 
 def _encode_multipart(fields: dict[str, str], files: list[tuple[str, str, bytes, str]]) -> tuple[bytes, str]:
@@ -928,7 +934,7 @@ def _extract_local_content_list(resp: object) -> list[dict]:
     if isinstance(resp, list):
         return resp
     if not isinstance(resp, dict):
-        raise MinerUError(tr("本机 MinerU 返回格式异常"))
+        raise MinerUError(tr("本機 MinerU 返回格式異常"))
     if isinstance(resp.get("pages"), list):
         return _structured_content_to_content_list(resp)
     if isinstance(resp.get("pdf_info"), list):
@@ -950,7 +956,7 @@ def _extract_local_content_list(resp: object) -> list[dict]:
                 return item_cl
             if isinstance(val.get("middle_json"), dict) and isinstance(val["middle_json"].get("pdf_info"), list):
                 return _middle_json_to_content_list(val["middle_json"])
-    raise MinerUError(tr("本机 MinerU 返回中找不到 content_list"))
+    raise MinerUError(tr("本機 MinerU 返回中找不到 content_list"))
 
 
 def _local_api_flavor(base_url: str, headers: dict[str, str]) -> str:
@@ -985,11 +991,11 @@ def _parse_local_v1_tasks(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> 
     task_id = created.get("task_id")
     files = created.get("files") or []
     if not task_id or not files:
-        raise MinerUError(tr("本机 MinerU 未返回任务或上传信息"))
+        raise MinerUError(tr("本機 MinerU 未返回任務或上傳資訊"))
     up = files[0].get("upload") or {}
     up_url = urllib.parse.urljoin(mc["base_url"] + "/", str(up.get("url") or ""))
     if not up_url:
-        raise MinerUError(tr("本机 MinerU 未返回上传链接"))
+        raise MinerUError(tr("本機 MinerU 未返回上傳連結"))
     up_headers = dict(up.get("headers") or {"Content-Type": "application/octet-stream"})
     if mc["token"]:
         up_headers.setdefault("Authorization", f"Bearer {mc['token']}")
@@ -1009,7 +1015,7 @@ def _parse_local_v1_tasks(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> 
         if status in ("completed", "partial") or f_detail.get("status") == "completed":
             rurl = f_detail.get("result_url")
             if not rurl:
-                raise MinerUError(tr("本机 MinerU 解析完成但缺少结果链接"))
+                raise MinerUError(tr("本機 MinerU 解析完成但缺少結果連結"))
             full_rurl = urllib.parse.urljoin(mc["base_url"] + "/", str(rurl))
             _, res_bytes = _http_request(full_rurl, headers=poll_headers, timeout=60)
             if res_bytes[:2] == b"PK":
@@ -1022,7 +1028,7 @@ def _parse_local_v1_tasks(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> 
                 raise MinerUQuotaError(msg)
             raise MinerUError(msg)
         time.sleep(_POLL_INTERVAL)
-    raise MinerUError(tr("本机 MinerU 解析超时"))
+    raise MinerUError(tr("本機 MinerU 解析超時"))
 
 
 def _parse_local(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> list[dict]:

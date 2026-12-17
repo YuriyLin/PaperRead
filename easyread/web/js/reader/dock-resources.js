@@ -180,7 +180,7 @@
 
   const lastFigure = new WeakMap();
   function drawFigure(block, node, lazy = false) {
-    if (!block) { lastFigure.delete(node); node.textContent = PR.t("图表已变化或移除"); return; }
+    if (!block) { lastFigure.delete(node); node.textContent = PR.t("圖表已變化或移除"); return; }
     const mode = PR.readingView(), translated = mode !== "original" && PR.hasTranslatedFigure?.(block) ? PR.imageUrl(block.translated_image.src) : "";
     const markup = PR.media.html(PR.media.reference(block));
     const zh = PR.textFor(block.id + "#caption") || block.caption_zh, en = block.caption_en;
@@ -193,7 +193,7 @@
     const original = shell.querySelector("img");
     if (original && lazy) original.loading = "lazy";
     if (original && translated) {
-      const image = original.cloneNode(); image.src = translated; image.alt = PR.t("译图");
+      const image = original.cloneNode(); image.src = translated; image.alt = PR.t("譯圖");
       if (mode === "translation") original.replaceWith(image);
       else if (PR.originalFirst()) original.after(image); else original.before(image);
     }
@@ -204,7 +204,7 @@
   function drawGallery(node) {
     const blocks = PR.media.blocks();
     if (!blocks.length) {
-      const hint = document.createElement("p"); hint.className = "hint"; hint.textContent = PR.t("没有找到图表");
+      const hint = document.createElement("p"); hint.className = "hint"; hint.textContent = PR.t("沒有找到圖表");
       node.replaceChildren(hint); return;
     }
     const existing = new Map(Array.from(node.children, child => [child.dataset.id, child]));

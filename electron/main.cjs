@@ -152,7 +152,7 @@ async function stopBackendGracefully() {
   if (!child) return;
   const info = await backendJson("/api/library");
   await backendJson("/api/shutdown", info.token);
-  // 後端清掉佔用標記、關閉 HTTP 服務後才啟動新程序。
+  // 後端清掉佔用標記、關閉 HTTP 服務後才啟動新程式。
   if (backend !== child) return;
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => { child.removeListener("exit", exited); reject(new Error(isZh() ? "後端尚未退出，請稍後重試" : "The backend has not exited yet. Try again later.")); }, 8000);
@@ -161,7 +161,7 @@ async function stopBackendGracefully() {
   });
 }
 
-/* 退出前先让页面把没落盘的东西写回去再停后端；页面没应就照常退出 */
+/* 退出前先讓頁面把尚未寫入磁碟的資料寫回去，再停止後端；若頁面沒有回應，仍照常退出。 */
 function savePageState() {
   const windows = [mainWindow, ...detachedWindows].filter(w => w && !w.isDestroyed() && w.webContents && !w.webContents.isDestroyed());
   if (!windows.length) return Promise.resolve();

@@ -82,7 +82,7 @@ class Issue9And10PythonTest(unittest.TestCase):
             "engine": "openai",
             "batch_pages": 1,
             "concurrency": 1,
-            "custom_prompt": "請使用台灣法律用語",
+            "custom_prompt": "請使用臺灣法律用語",
             "openai": {"preset": "ollama", "vision": False},
         }
         with mock.patch.object(translate.pdfwork, "locate", lambda root: None), \
@@ -90,8 +90,8 @@ class Issue9And10PythonTest(unittest.TestCase):
             failed = translate.translate_pages(self.ws, cfg, [1], threading.Event(), lambda *a: None)
         self.assertEqual(failed, {})
         self.assertEqual(len(calls), 3)
-        self.assertNotIn("請使用台灣法律用語", calls[1])
-        self.assertIn("請使用台灣法律用語", calls[2])
+        self.assertNotIn("請使用臺灣法律用語", calls[1])
+        self.assertIn("請使用臺灣法律用語", calls[2])
         paper = self.ws.load("paper")
         self.assertEqual(paper["blocks"][0]["zh"], "短句。")
         self.assertEqual(paper["translation"]["en_pages"], [])
@@ -117,7 +117,7 @@ class Issue9And10PythonTest(unittest.TestCase):
              mock.patch.object(engines, "run", fake_run):
             failed1 = translate.translate_pages(self.ws, cfg, [1], threading.Event(), lambda *a: None)
             self.assertIn(1, failed1)
-            self.assertNotIn("每次交给模型的页数", failed1[1])
+            self.assertNotIn("每次交給模型的頁數", failed1[1])
             self.assertEqual(self.ws.load("paper")["translation"]["en_pages"], [1])
 
             failed2 = translate.translate_pages(self.ws, cfg, [1], threading.Event(), lambda *a: None)
@@ -244,13 +244,13 @@ class Issue9And10PythonTest(unittest.TestCase):
         modes = []
 
         def fake_run(cfg_, prompt, root, images, cancel, meter, **kwargs):
-            is_struct = "整理要求（不翻譯）" in prompt or "整理要求（不翻译）" in prompt
-            is_fill = "原文已經整理成塊" in prompt or "原文已经整理成块" in prompt
+            is_struct = "整理要求（不翻譯）" in prompt or "整理要求（不翻譯）" in prompt
+            is_fill = "原文已經整理成塊" in prompt or "原文已經整理成塊" in prompt
             modes.append("struct" if is_struct else "fill" if is_fill else "single")
             if len(modes) == 1:
                 raise engines.OutputLimitReached("truncated")
             if is_struct:
-                pg = 1 if ("只處理第 1 頁" in prompt or "只处理第 1 页" in prompt) else 2
+                pg = 1 if ("只處理第 1 頁" in prompt or "只處理第 1 頁" in prompt) else 2
                 return json.dumps({"blocks": [{"id": f"p{pg}-1", "type": "para", "page": pg, "en": f"Page {pg}."}]})
             pg = 1 if "p1-1" in prompt else 2
             return json.dumps({"zh": {f"p{pg}-1": f"第{pg}頁。"}})
@@ -283,8 +283,8 @@ class Issue9And10PythonTest(unittest.TestCase):
 
         def fake_run(cfg_, prompt, root, images, cancel, meter, **kwargs):
             calls.append(prompt)
-            is_struct = "整理要求（不翻譯）" in prompt or "整理要求（不翻译）" in prompt
-            if not is_struct and "原文已經整理成塊" not in prompt and "原文已经整理成块" not in prompt:
+            is_struct = "整理要求（不翻譯）" in prompt or "整理要求（不翻譯）" in prompt
+            if not is_struct and "原文已經整理成塊" not in prompt and "原文已經整理成塊" not in prompt:
                 raise engines.OutputLimitReached("single stage truncated")
             if is_struct:
                 if "Para one." in prompt and "Para four." in prompt:

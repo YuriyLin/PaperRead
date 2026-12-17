@@ -1,4 +1,4 @@
-"""翻译方对 paper.json / discussion.json 的写入：并入译文块、追加讨论。都在锁内完成。"""
+"""翻譯方對 paper.json / discussion.json 的寫入：併入譯文塊、追加討論。都在鎖內完成。"""
 from __future__ import annotations
 
 import copy
@@ -21,7 +21,7 @@ def _is_matrix(value) -> bool:
 
 
 def _align_table_head(head: list, rows: list) -> list:
-    """模型偶尔在多列表头最前面多加一个空字符串 ""，导致表头整体右移一列；列数刚好是数据列 +1 且首格为空时裁掉。"""
+    """模型偶爾在多列表頭最前面多加一個空字串 ""，導致表頭整體右移一列；列數剛好是資料列 +1 且首格為空時裁掉。"""
     if not _is_matrix(head) or not _is_matrix(rows) or not rows or not rows[0]:
         return head
     col_n = len(rows[0])
@@ -37,14 +37,14 @@ def _align_table_head(head: list, rows: list) -> list:
 def block_shape_problem(block: dict) -> str | None:
     """Return a user-facing problem for block shapes that renderers cannot safely consume."""
     if not isinstance(block, dict):
-        return tr("块必须是对象")
+        return tr("塊必須是物件")
     bid = block.get("id")
     if block.get("type") != "table":
         return None
     for field in ("head", "rows"):
         value = block.get(field, [])
         if not _is_matrix(value):
-            return tr("{id}：table.{field} 必须是二维数组", id=bid, field=field)
+            return tr("{id}：table.{field} 必須是二維陣列", id=bid, field=field)
     return None
 
 
@@ -61,11 +61,12 @@ def parse_pages(spec) -> list[int]:
     return out
 
 
-def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_only: bool = False, drop_ids=None) -> dict:
-    """并入一批块。同 id 整块替换；新块按 _after 或页码顺序插入。
-    replace_pages：先删掉这些页上已有的块（重新翻译某几页时用）。
-    en_only：这批是“只读原文”整理出来的、只有英文的块，done 的页记进 translation.en_pages；否则从 en_pages 里去掉。
-    drop_ids：顺便删掉这几个别的页上的块（全文只留一个参考文献块时用），和合并在同一次写入里。"""
+def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_only: bool = False, drop_ids=None,
+                 check_boundaries=False) -> dict:
+    """併入一批塊。同 id 整塊替換；新塊按 _after 或頁碼順序插入。
+    replace_pages：先刪掉這些頁上已有的塊（重新翻譯某幾頁時用）。
+    en_only：這批是“只讀原文”整理出來的、只有英文的塊，done 的頁記進 translation.en_pages；否則從 en_pages 裡去掉。
+    drop_ids：順便刪掉這幾個別的頁上的塊（全文只留一個參考文獻塊時用），和合併在同一次寫入裡。"""
     if isinstance(data, list):
         data = {"blocks": data}
     from . import langs, traditional
@@ -74,13 +75,13 @@ def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_on
     # strings as rows and accidentally turn it into a matrix.
     for b in data.get("blocks", []):
         if not isinstance(b, dict) or not b.get("id") or b.get("type") not in BLOCK_TYPES:
-            raise ValueError(tr("块缺 id 或类型不对：{block}", block=str(b)[:120]))
+            raise ValueError(tr("塊缺 id 或型別不對：{block}", block=str(b)[:120]))
         problem = block_shape_problem(b)
         if problem:
             raise ValueError(problem)
     if not en_only and langs.of_paper((ws.load("paper") or {}).get("meta")) == "zh-TW":
         traditional.normalize(data)
-    sentences.attach(data.get("blocks"))  # 去掉句子分界 ‖，记成 sents
+    sentences.attach(data.get("blocks"))  # 去掉句子分界 ‖，記成 sents
 
     def apply(paper):
         blocks = paper.setdefault("blocks", [])
@@ -100,7 +101,7 @@ def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_on
         if drop_ids:
             blocks[:] = [b for b in blocks if b.get("id") not in set(drop_ids)]
         n_new = n_upd = 0
-        last = None  # 同一批的新块保持给定顺序，接在上一个新块后面
+        last = None  # 同一批的新塊保持給定順序，接在上一個新塊後面
         for b in data.get("blocks", []):
             b = dict(b)
             if b.get("type") == "table" and b.get("head") and b.get("rows"):
@@ -115,7 +116,7 @@ def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_on
                 pos = index[after] + 1
             elif last is not None:
                 pos = index[last] + 1
-            else:  # 这批第一个新块按页码放：插在第一个页码更大的块之前
+            else:  # 這批第一個新塊按頁碼放：插在第一個頁碼更大的塊之前
                 pos = next((i for i, x in enumerate(blocks) if (x.get("page") or 0) > (b.get("page") or 0)), len(blocks))
             blocks.insert(pos, b)
             last = b["id"]
@@ -135,6 +136,15 @@ def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_on
             pages = set(parse_pages(done))
             _record_page_saves(tr, pages)
             tr["done_pages"] = sorted(set(tr.get("done_pages", [])) | pages)
+            if check_boundaries:
+                saved = set(tr["done_pages"])
+                pending = set(tr.get("boundary_pending", []))
+                edges = {n for p in pages for n in (p, p + 1) if n in saved and n - 1 in saved}
+                starts = set(tr.get("boundary_starts", [])) - edges
+                starts.update(n for n in edges if n not in pages or n - 1 not in pages)
+                pending.update(edges)
+                tr["boundary_pending"] = sorted(pending)
+                tr["boundary_starts"] = sorted(starts)
             en = set(tr.get("en_pages", []))
             tr["en_pages"] = sorted(en | pages if en_only else en - pages)
             _scope(paper)
@@ -152,7 +162,7 @@ def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_on
 
 
 def snapshot_page(ws: Workspace, page: int) -> dict:
-    """记下一页的块和完成状态，重译失败时用 restore_page 原样放回。"""
+    """記下一頁的塊和完成狀態，重譯失敗時用 restore_page 原樣放回。"""
     paper = ws.load("paper")
     translation = paper.get("translation") or {}
     return {"page": page,
@@ -162,7 +172,7 @@ def snapshot_page(ws: Workspace, page: int) -> dict:
 
 
 def restore_page(ws: Workspace, snap: dict) -> None:
-    """把 snapshot_page 记下的一页放回原位：先删掉这页现在的块，再按页码顺序插回旧块，完成状态一并还原。"""
+    """把 snapshot_page 記下的一頁放回原位：先刪掉這頁現在的塊，再按頁碼順序插回舊塊，完成狀態一併還原。"""
     page = snap["page"]
 
     def toggle(values, on: bool) -> list[int]:
@@ -194,13 +204,13 @@ def _scope(paper: dict) -> None:
     tr = paper.setdefault("translation", {})
     total = paper.get("meta", {}).get("page_count") or 0
     n = len(set(tr.get("done_pages", [])) - set(tr.get("en_pages", [])))
-    tr["scope"] = "全文" if total and n >= total else f"已译 {n} / {total} 页"  # i18n-ok 存进 paper.json
+    tr["scope"] = "全文" if total and n >= total else f"已譯 {n} / {total} 頁"  # i18n-ok 存進 paper.json
 
 
 def fill_zh(ws: Workspace, data: dict, pages: list[int], keys: set[str], sents: dict | None = None) -> list[str]:
-    """给只读原文整理出来的块就地补译文（块 id 不变，笔记还挂得住）。
-    data 是模型的输出 {"zh": {键: 译文}, "meta", "glossary"}；keys 是这次要译的键；sents：段落和列表项的句子对齐 {键: sents}。
-    返回漏译的键；这几页的键都译齐了，才把页从 en_pages 去掉。"""
+    """給只讀原文整理出來的塊就地補譯文（塊 id 不變，筆記還掛得住）。
+    data 是模型的輸出 {"zh": {鍵: 譯文}, "meta", "glossary"}；keys 是這次要譯的鍵；sents：段落和列表項的句子對齊 {鍵: sents}。
+    返回漏譯的鍵；這幾頁的鍵都譯齊了，才把頁從 en_pages 去掉。"""
     from . import langs, traditional
     if langs.of_paper((ws.load("paper") or {}).get("meta")) == "zh-TW":
         original = dict(data.get("zh") or {})
@@ -226,7 +236,7 @@ def fill_zh(ws: Workspace, data: dict, pages: list[int], keys: set[str], sents: 
                 b["image_zh"] = str(zh)
             elif field == "head":
                 if not _is_matrix(zh):
-                    raise ValueError(tr("{id}：译文 table.head 必须是二维数组", id=bid))
+                    raise ValueError(tr("{id}：譯文 table.head 必須是二維陣列", id=bid))
                 aligned = _align_table_head(zh, b.get("rows") or [])
                 if len(aligned) == len(b.get("head", [])):
                     b["head"] = aligned
@@ -241,7 +251,7 @@ def fill_zh(ws: Workspace, data: dict, pages: list[int], keys: set[str], sents: 
             if (data.get("meta") or {}).get(k):
                 meta[k] = data["meta"][k]
         merge_glossary(paper, data.get("glossary"))
-        missing = [k for k in keys if k not in got and not k.endswith("#head")]  # 表头没译不算漏
+        missing = [k for k in keys if k not in got and not k.endswith("#head")]  # 表頭沒譯不算漏
         left = {by_id[k.partition("#")[0]].get("page") for k in missing if k.partition("#")[0] in by_id}
         translation = paper.setdefault("translation", {})
         completed = set(pages) - left
@@ -268,11 +278,11 @@ def add_discussion(ws: Workspace, items) -> tuple[int, int]:
         if it.get("kind", "explain") not in DISCUSSION_KINDS:
             raise ValueError(tr("kind 只能是 {kinds}", kinds=sorted(DISCUSSION_KINDS)))
         if it.get("anchor") and it["anchor"] not in block_ids:
-            raise ValueError(tr("锚点块不存在：{anchor}", anchor=it["anchor"]))
+            raise ValueError(tr("錨點塊不存在：{anchor}", anchor=it["anchor"]))
         if it.get("reply_to") and it["reply_to"] not in notes:
-            raise ValueError(tr("要回复的用户笔记不存在：{note}", note=it["reply_to"]))
+            raise ValueError(tr("要回復的使用者筆記不存在：{note}", note=it["reply_to"]))
         if not (it.get("body") or "").strip():
-            raise ValueError(tr("body 不能为空"))
+            raise ValueError(tr("body 不能為空"))
 
     def merge(disc):
         entries = disc.setdefault("entries", [])
@@ -308,11 +318,11 @@ def _set_sents(obj: dict, sents) -> None:
     if sents:
         obj["sents"] = sents
     else:
-        obj.pop("sents", None)  # 译文换了、没有新的对齐：旧的作废，页面按整段对应
+        obj.pop("sents", None)  # 譯文換了、沒有新的對齊：舊的作廢，頁面按整段對應
 
 
 def set_block_text(ws: Workspace, key: str, zh: str, sents=None) -> None:
-    """重译一段后写回译者稿。key 同页面：块 id、id#caption、id#image、id#序号。sents：新译文的句子对齐。"""
+    """重譯一段後寫回譯者稿。key 同頁面：塊 id、id#caption、id#image、id#序號。sents：新譯文的句子對齊。"""
     bid, _, field = key.partition("#")
 
     def apply(paper):
@@ -391,6 +401,17 @@ def set_table_block(ws: Workspace, bid: str, table: dict) -> None:
         refresh_after_translation(ws, {bid})
     except Exception:  # noqa: BLE001 —— 標註同步失敗不阻斷既有翻譯
         log.exception("智慧標註來源同步失敗 %s", ws.id)
+
+
+def translation_state(paper: dict, job: dict) -> str:
+    if (job or {}).get("state") in ("queued", "running", "confirm"):
+        return "active" if job.get("type") == "translate" else "busy"
+    pages = (paper.get("meta") or {}).get("pages") or []
+    progress = paper.get("translation") or {}
+    translated = set(progress.get("done_pages", [])) - set(progress.get("en_pages", []))
+    if pages and all(page["n"] in translated for page in pages):
+        return "complete"
+    return "queued"
 
 
 def dumps(obj) -> str:

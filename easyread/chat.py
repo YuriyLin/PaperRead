@@ -1,11 +1,11 @@
-"""阅读页右侧的“问 AI”：提示词和流式输出（回答一个字一个字流出来）。
+"""閱讀頁右側的“問 AI”：提示詞和流式輸出（回答一個字一個字流出來）。
 
-- 用哪个模型：chat_models.py（设置里的一张短名单）。
-- 对话记录：chat_store.py（每篇论文可以有多个对话）。
-- 上下文：论文标题、摘要、读者指着的段落和前后几段、读者引用的几处原文、术语表。
-  读者的标记（按颜色分好的划线、笔记、问题）只在问题提到“标红的”“划线”“笔记”时才带上，
-  提到具体颜色就只带那种颜色，所以可以问“我标红的那些公式之间有什么联系”。
-  Claude Code 还能自己 Read paper.json、reader.json 看全文和全部标记。
+- 用哪個模型：chat_models.py（設定裡的一張短名單）。
+- 對話記錄：chat_store.py（每篇論文可以有多個對話）。
+- 上下文：論文標題、摘要、讀者指著的段落和前後幾段、讀者引用的幾處原文、術語表。
+  讀者的標記（按顏色分好的劃線、筆記、問題）只在問題提到“標紅的”“劃線”“筆記”時才帶上，
+  提到具體顏色就只帶那種顏色，所以可以問“我標紅的那些公式之間有什麼聯絡”。
+  Claude Code 還能自己 Read paper.json、reader.json 看全文和全部標記。
 """
 from __future__ import annotations
 
@@ -25,13 +25,13 @@ from .log import log
 from .prompts import _block_text
 from .store import Workspace
 
-HISTORY = 12  # 带上最近几轮对话
+HISTORY = 12  # 帶上最近幾輪對話
 COLOR_NAMES = {"yellow": "黃", "green": "綠", "blue": "藍", "pink": "紅"}  # i18n-ok
-MARKS_BUDGET = 9000  # 标记部分最多带多少字
-PAPER_BUDGET = 30000  # 简明／精读问答带上正文，长论文各段取节选，保留后面的结果和结论
+MARKS_BUDGET = 9000  # 標記部分最多帶多少字
+PAPER_BUDGET = 30000  # 簡明／精讀問答帶上正文，長論文各段取節選，保留後面的結果和結論
 
 
-# ---------- 提示词 ----------
+# ---------- 提示詞 ----------
 def _context(ws: Workspace, anchor: str | None, quote: str, refs: list[dict] | None = None) -> str:
     paper = ws.load("paper")
     meta = paper.get("meta", {})
@@ -69,7 +69,7 @@ def _context(ws: Workspace, anchor: str | None, quote: str, refs: list[dict] | N
 
 
 def _paper_context(ws: Workspace) -> str:
-    """跨段或全文问题也能读到后面的结果；明确标出未提供的内容。"""
+    """跨段或全文問題也能讀到後面的結果；明確標出未提供的內容。"""
     paper = ws.load("paper")
     blocks = paper.get("blocks", [])
     parts = []
@@ -107,7 +107,7 @@ def _paper_context(ws: Workspace) -> str:
 
 
 def _marks(ws: Workspace, colors: set[str] | None = None) -> str:
-    """读者的全部标记，按颜色分组；每处带上所在段落的译文（含 $TeX$），这样问“红色那些公式”也答得上。"""
+    """讀者的全部標記，按顏色分組；每處帶上所在段落的譯文（含 $TeX$），這樣問“紅色那些公式”也答得上。"""
     paper = ws.load("paper")
     blocks = {b.get("id"): b for b in paper.get("blocks", [])}
     order = {b.get("id"): i for i, b in enumerate(paper.get("blocks", []))}
@@ -125,7 +125,7 @@ def _marks(ws: Workspace, colors: set[str] | None = None) -> str:
         b = blocks.get(n.get("anchor")) or {}
         line = f"- [{n.get('anchor')}] {kinds.get(n.get('kind'), '筆記')}"  # i18n-ok
         if n.get("quote"):
-            line += f"：「{n['quote']}」" + ("（英文原文）" if n.get("side") == "en" else "")  # i18n-ok 发给模型的上下文
+            line += f"：「{n['quote']}」" + ("（英文原文）" if n.get("side") == "en" else "")  # i18n-ok 發給模型的上下文
         if n.get("body"):
             line += f"；讀者寫道：{n['body'][:300]}"  # i18n-ok
         if b and b.get("id") not in shown:
@@ -142,22 +142,22 @@ def _marks(ws: Workspace, colors: set[str] | None = None) -> str:
             parts.append(line)
             used += len(line)
     return ("讀者在譯文上做的標記（按顏色分組，讀者說「紅的」「黃色那些」就是指這裡；每處附所在段落譯文，行內公式是 $TeX$）：\n"  # i18n-ok
-            + "\n".join(parts) + ("\n（標記太多，只列出一部分；Claude Code 可以 Read reader.json 查看全部）" if used > MARKS_BUDGET else ""))  # i18n-ok
+            + "\n".join(parts) + ("\n（標記太多，只列出一部分；Claude Code 可以 Read reader.json 檢視全部）" if used > MARKS_BUDGET else ""))  # i18n-ok
 
 
-MARK_WORDS = re.compile(r"[標标][紅红黃黄綠绿藍蓝記记了過过的出注]|劃線|划线|劃過|划过|劃的|划的|畫線|画线|高亮|塗|涂|顏色|颜色|[紅红黃黄綠绿藍蓝][色的]|筆記|笔记|批註|批注|標記|标记|我的問題|我的问题|highlight", re.I)  # i18n-ok
+MARK_WORDS = re.compile(r"[标標][红紅黄黃绿綠蓝藍记記了过過的出注]|划线|劃線|划过|劃過|划的|劃的|画线|畫線|高亮|涂|塗|颜色|顏色|[红紅黄黃绿綠蓝藍][色的]|笔记|筆記|批注|批註|标记|標記|我的问题|我的問題|highlight", re.I)  # i18n-ok
 
 
 def wants_marks(text: str) -> tuple[bool, set[str] | None]:
-    """问题里提到“标红的”“划线”“我的笔记”这类词，才把读者的标记带上；提到具体颜色就只带那几种。"""
+    """問題裡提到“標紅的”“劃線”“我的筆記”這類詞，才把讀者的標記帶上；提到具體顏色就只帶那幾種。"""
     if not MARK_WORDS.search(text or ""):
         return False, None
     colors = set()
-    color_pairs = {"紅": "紅", "红": "紅", "黃": "黃", "黄": "黃", "綠": "綠", "绿": "綠", "藍": "藍", "蓝": "藍"}  # i18n-ok
+    color_pairs = {"红": "紅", "紅": "紅", "黄": "黃", "黃": "黃", "绿": "綠", "綠": "綠", "蓝": "藍", "藍": "藍"}  # i18n-ok
     for source, output in color_pairs.items():
-        if re.search(source + "[色的]|[標标]" + source, text):  # i18n-ok
+        if re.search(source + "[色的]|[标標]" + source, text):  # i18n-ok
             colors.add(output)
-    return True, (colors | {"無顏色"} if colors and re.search(r"筆記|笔记|問題|问题|批註|批注", text) else colors or None)  # i18n-ok
+    return True, (colors | {"無顏色"} if colors and re.search(r"笔记|筆記|问题|問題|批注|批註", text) else colors or None)  # i18n-ok
 
 
 def _marks_summary(ws: Workspace) -> str:
@@ -172,22 +172,34 @@ def _marks_summary(ws: Workspace) -> str:
 
 
 def prompt(ws: Workspace, messages: list[dict], anchor: str | None, quote: str, engine: str, refs: list[dict] | None = None,
-           answer_style: str = answer_styles.DEFAULT) -> str:
+           answer_style: str = answer_styles.DEFAULT, context_scope: str = "paper", evidence: str | None = None,
+           custom_prompt: str = "") -> str:
     answer_style = answer_styles.parse(answer_style)
     history = messages[-HISTORY:]
     convo = "\n\n".join(("讀者" if m["role"] == "user" else "你") + "：" + m["content"] for m in history[:-1])  # i18n-ok
     ask = history[-1]["content"] if history else ""
-    tool = ("需要查看全文時，使用 Read 工具讀取目前目錄的 paper.json（blocks 裡是譯文和原文）；讀者的全部標記在 reader.json 的 notes 裡。\n"  # i18n-ok
-            if engine == "claude" else "")
+    tool = ("需要檢視全文時，使用 Read 工具讀取目前目錄的 paper.json（blocks 裡是譯文和原文）；讀者的全部標記在 reader.json 的 notes 裡。\n"  # i18n-ok
+            if engine == "claude"
+            else "需要核對原文細節時，可使用只讀命令（如 rg 或 jq）檢視目前論文目錄的 `paper.json` 與 `extract/page-*.txt`；不可修改檔案或執行其他用途的命令。\n"  # i18n-ok
+            if engine == "codex"
+            else "")
+    meta = ws.load("paper").get("meta") or {}
+    if custom_prompt:
+        style = "本次按讀者設定的回答要求作答：\n" + custom_prompt + "\n\n"  # i18n-ok
+    else:
+        style = answer_styles.builtin_prompt(answer_style, meta)
+    if evidence is not None:
+        focus = _context(ws, anchor, quote, refs) if anchor or refs else ""
+        return "\n\n".join(filter(None, (style, evidence, focus, convo, ask)))
+    if context_scope not in ("paper", "selection"):
+        raise ValueError("Invalid paper context scope")
     want, colors = wants_marks(ask)
     marks = _marks(ws, colors) if want else _marks_summary(ws)
-    meta = ws.load("paper").get("meta") or {}
-    style = (answer_styles.ste100_instructions(meta) if answer_style == answer_styles.STE100
-             else langs.reply_language_rule(meta) + "，直接、具體，能舉例就舉例。\n")  # i18n-ok
-    if answer_style == answer_styles.XRAY:
-        style += answer_styles.XRAY_INSTRUCTIONS
-    whole = _paper_context(ws) if answer_style in answer_styles.WHOLE_PAPER else ""
+    focused = context_scope == "selection" and (anchor or refs)
+    whole = _paper_context(ws) if (not focused and (answer_style in answer_styles.WHOLE_PAPER or custom_prompt)) else ""
+    focus_note = "本輪參考引用段落及相鄰內容。其餘正文未附入。只依據已提供或已核對的材料回答。\n" if focused else ""  # i18n-ok
     return ("你正在陪讀者閱讀一篇學術論文，回答他邊讀邊產生的問題。\n" + style  # i18n-ok
+            + focus_note
             + "區分「論文裡寫了什麼」和「你的補充解釋」，論文裡沒有的內容不要說成是論文說的。"  # i18n-ok
             "行內公式只使用 $TeX$，行間公式只使用 $$TeX$$。"  # i18n-ok
             r"不要使用 \(\) 或 \[\]，不要把公式放進反引號或程式碼區塊。"  # i18n-ok
@@ -202,45 +214,45 @@ def prompt(ws: Workspace, messages: list[dict], anchor: str | None, quote: str, 
             + f"\n\n讀者目前的問題：{ask}")  # i18n-ok
 
 
-# ---------- 流式输出 ----------
+# ---------- 流式輸出 ----------
 def receive_images(ws: Workspace, images, ecfg: dict) -> list[str]:
     """Validate clipboard images before persisting PNGs under this paper only."""
     if images is None:
         return []
     if not isinstance(images, list) or len(images) > 4:
-        raise ValueError(tr("每次最多粘贴 4 张图片"))
+        raise ValueError(tr("每次最多貼上 4 張圖片"))
     if images and ecfg.get("engine") != "openai" and engines.image_mode(ecfg) == "text":
-        raise ValueError(tr("当前模型未启用看图，请选择支持图片的模型"))
+        raise ValueError(tr("當前模型未啟用看圖，請選擇支援圖片的模型"))
     from PIL import Image
     prepared, total = [], 0
     for data in images:
         if not isinstance(data, str) or len(data) > 12 * 1024 * 1024:
-            raise ValueError(tr("图片过大，单张最多 8 MB"))
+            raise ValueError(tr("圖片過大，單張最多 8 MB"))
         match = re.fullmatch(r"data:image/(?:png|jpeg|webp);base64,([A-Za-z0-9+/=]+)", data)
         if not match:
-            raise ValueError(tr("仅支持 PNG、JPEG 或 WebP 图片"))
+            raise ValueError(tr("僅支援 PNG、JPEG 或 WebP 圖片"))
         raw = base64.b64decode(match[1], validate=True)
         total += len(raw)
         if len(raw) > 8 * 1024 * 1024 or total > 20 * 1024 * 1024:
-            raise ValueError(tr("单张图片最多 8 MB，合计最多 20 MB"))
+            raise ValueError(tr("單張圖片最多 8 MB，合計最多 20 MB"))
         try:
             with Image.open(io.BytesIO(raw)) as image:
                 if image.format not in ("PNG", "JPEG", "WEBP") or image.width * image.height > 16000000:
-                    raise ValueError(tr("图片格式不支持或尺寸过大"))
+                    raise ValueError(tr("圖片格式不支援或尺寸過大"))
                 image.load()
                 out = io.BytesIO()
                 image.convert("RGBA" if "A" in image.getbands() else "RGB").save(out, "PNG")
                 if out.tell() > 8 * 1024 * 1024 or sum(map(len, prepared)) + out.tell() > 20 * 1024 * 1024:
-                    raise ValueError(tr("图片转存后过大，请缩小图片后重新粘贴"))
+                    raise ValueError(tr("圖片轉存後過大，請縮小圖片後重新貼上"))
                 prepared.append(out.getvalue())
         except (OSError, Image.DecompressionBombError) as error:
-            raise ValueError(tr("图片无法读取，请重新复制后粘贴")) from error
+            raise ValueError(tr("圖片無法讀取，請重新複製後貼上")) from error
     names = []
     if prepared:
         folder = ws.root / "chat-media"
         folder.mkdir(exist_ok=True)
         if not folder.resolve().is_relative_to(ws.root.resolve()):
-            raise ValueError(tr("图片目录无效"))
+            raise ValueError(tr("圖片目錄無效"))
         for raw in prepared:
             name = "chat-media/" + uuid4().hex + ".png"
             with (ws.root / name).open("xb") as file:
@@ -260,8 +272,8 @@ def image_paths(ws: Workspace, messages: list[dict]) -> list[Path]:
     return paths[-4:]
 
 
-def stream(ecfg: dict, text: str, cwd: Path, cancel: threading.Event, on_model=None, meter=None, images: list[Path] | None = None) -> Iterator[str]:
-    """on_model(实际模型名)：Claude Code 开头会报它实际用的模型。meter：传了就记下这次回答的 token 用量。"""
+def stream(ecfg: dict, text: str, cwd: Path, cancel: threading.Event, on_model=None, meter=None, images: list[Path] | None = None, *, library_scope=False) -> Iterator[str]:
+    """on_model(實際模型名)：Claude Code 開頭會報它實際用的模型。meter：傳了就記下這次回答的 token 用量。"""
     e = ecfg.get("engine")
     bad = netcheck.problem(ecfg)
     if bad:
@@ -270,26 +282,30 @@ def stream(ecfg: dict, text: str, cwd: Path, cancel: threading.Event, on_model=N
     if images and e == "openai":
         ecfg["openai"]["vision"] = True  # Explicit attachments enable multimodal payloads for this request only.
     if images and engines.image_mode(ecfg) == "text":
-        raise engines.EngineError(tr("当前模型未启用看图，请选择支持图片的模型"))
+        raise engines.EngineError(tr("當前模型未啟用看圖，請選擇支援圖片的模型"))
     if images and engines.image_mode(ecfg) == "claude":
-        text += "\n\n读者附上的图片，请用读图工具查看这些本地文件：\n" + "\n".join(str(path) for path in images)  # i18n-ok
+        text += "\n\n讀者附上的圖片，請用讀圖工具檢視這些本地檔案：\n" + "\n".join(str(path) for path in images)  # i18n-ok
     try:
+        if library_scope and e != "openai":
+            ecfg.setdefault(e, {})["lean"] = True
+            yield engines.run(ecfg, text, cwd, images, cancel, meter)
+            return
         if e == "claude":
             yield from _stream_claude(ecfg["claude"], text, cwd, cancel, on_model, meter)
         elif e == "openai":
             yield from openai_api.stream(ecfg["openai"], text, cancel, meter, images=images)
-        else:  # codex 没有逐字输出，整段给；不拉起用户的 MCP 和用不到的功能（见 codex_lean）
+        else:  # codex 沒有逐字輸出，整段給；不拉起使用者的 MCP 和用不到的功能（見 codex_lean）
             yield engines.run(engines.for_translation(ecfg), text, cwd, images, cancel, meter)
     except engines.EngineError as err:
         raise engines.EngineError(netcheck.explain(ecfg, str(err))) from None
 
 
 def _stream_claude(c: dict, text: str, cwd: Path, cancel, on_model=None, meter=None) -> Iterator[str]:
-    """只给 Read 一个工具（--tools Read）：其余内置工具的定义每问一次都要发，约 2.7 万 token。
-    这版 Claude Code 不认 --tools、还没输出任何字时，去掉它再问一次。"""
+    """只給 Read 一個工具（--tools Read）：其餘內建工具的定義每問一次都要發，約 2.7 萬 token。
+    這版 Claude Code 不認 --tools、還沒輸出任何字時，去掉它再問一次。"""
     exe = engines.claude_path(c)
     if not exe:
-        raise engines.EngineError(tr("找不到 Claude Code 命令（先装好并登录 Claude Code）"))
+        raise engines.EngineError(tr("找不到 Claude Code 命令（先裝好並登入 Claude Code）"))
     args = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
             "--allowedTools", "Read", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"]
     if c.get("model"):
@@ -304,7 +320,7 @@ def _stream_claude(c: dict, text: str, cwd: Path, cancel, on_model=None, meter=N
     except engines.EngineError as e:
         if said or not engines.option_unknown(e):
             raise
-        log.warning("Claude Code 不认 --tools，照旧调用：%s", str(e)[-300:])
+        log.warning("Claude Code 不認 --tools，照舊呼叫：%s", str(e)[-300:])
         yield from _stream_once(args, text, cwd, cancel, on_model, meter)
 
 
@@ -345,14 +361,14 @@ def _stream_once(args: list[str], text: str, cwd: Path, cancel, on_model=None, m
                 if meter is not None:
                     meter.add(**usage.from_claude(ev, rate))
                 if ev.get("is_error"):
-                    raise engines.EngineError(tr("Claude Code 出错：{detail}", detail=str(ev.get("result") or ev.get("subtype"))))
+                    raise engines.EngineError(tr("Claude Code 出錯：{detail}", detail=str(ev.get("result") or ev.get("subtype"))))
                 if not got and ev.get("result"):
                     yield ev["result"]
                 return
         err = proc.stderr.read()[-400:]
         if not got:
-            raise engines.EngineError(err or tr("Claude Code 没有输出"))
+            raise engines.EngineError(err or tr("Claude Code 沒有輸出"))
     finally:
         if proc.poll() is None:
             proc.kill()
-        done.set()  # 让 kill_on_cancel 线程退出
+        done.set()  # 讓 kill_on_cancel 執行緒退出

@@ -19,7 +19,7 @@ test("pickFolder uses desktop picker when in Electron", async () => {
   vm.runInNewContext(source("common/pick-folder.js"), context);
 
   assert.equal(typeof PR.pickFolder, "function");
-  const result = await PR.pickFolder({ title: "选择文件夹" });
+  const result = await PR.pickFolder({ title: "選擇資料夾" });
   assert.equal(result, "/selected/desktop/folder");
 });
 
@@ -40,11 +40,11 @@ test("pickFolder calls backend /api/library/pick-folder in browser mode", async 
   };
   vm.runInNewContext(source("common/pick-folder.js"), context);
 
-  const result = await PR.pickFolder({ title: "选择文件夹" });
+  const result = await PR.pickFolder({ title: "選擇資料夾" });
   assert.equal(result, "/selected/browser/folder");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "/api/library/pick-folder");
-  assert.equal(calls[0].opts.body.title, "选择文件夹");
+  assert.equal(calls[0].opts.body.title, "選擇資料夾");
 });
 
 test("pickFolder falls back to promptText if system picker not supported", async () => {
@@ -62,9 +62,9 @@ test("pickFolder falls back to promptText if system picker not supported", async
   };
   vm.runInNewContext(source("common/pick-folder.js"), context);
 
-  const result = await PR.pickFolder({ title: "输入文件夹" });
+  const result = await PR.pickFolder({ title: "輸入資料夾" });
   assert.equal(result, "/manually/entered/folder");
-  assert.equal(promptArgs.title, "输入文件夹");
+  assert.equal(promptArgs.title, "輸入資料夾");
 });
 
 test("openFolderImport launches folder pick and scans selected directory", async () => {
@@ -176,4 +176,38 @@ test("Zotero sync setup, review and results use English translations", async () 
   assert.match(box.innerHTML, /Sync complete/);
   assert.match(box.innerHTML, /already present, skipped/);
   assert.doesNotMatch(box.innerHTML, /[\u3400-\u9fff]/);
+});
+
+test("Zotero sync with from_backup and no deleted papers skips empty review and allows changing folder", async () => {
+  const handlers = {}, calls = [], box = { innerHTML: "", querySelectorAll: () => [] };
+  let open = false, started = false;
+  const dlg = {
+    classList: { add() { open = true; }, remove() { open = false; }, contains() { return open; } },
+    querySelector: () => box,
+    addEventListener(name, fn) { handlers[name] = fn; },
+  };
+  const PR = {
+    $: () => dlg, esc: s => String(s), t: s => s, toast() {},
+    lib: { useServerSide() {}, load() {} }, loadPrefs: async () => ({}),
+    api: async (url, opts) => {
+      calls.push({ url, opts });
+      if (url === "/api/migrate/status") return started ? { state: "done", source: "zotero", sync: true, from_backup: true, imported: 0, existing: 2, skipped: [], failed: [] } : { state: "idle" };
+      if (url === "/api/zotero/detect") return { candidates: [{ path: "/zotero-new", base: "" }] };
+      if (url === "/api/zotero/sync-config") return { config: { path: "/zotero" } };
+      if (url === "/api/zotero/sync-preview") return { deleted: [], from_backup: true, library_token: "library" };
+      if (url === "/api/zotero/sync") { started = true; return { state: "running", source: "zotero", sync: true }; }
+      return {};
+    },
+  };
+  vm.runInNewContext(source("library/bulk-import.js"), { window: { PR }, setTimeout() {}, clearTimeout() {} });
+  await PR.openZoteroSync();
+  assert.equal(calls.some(x => x.url === "/api/zotero/sync"), true);
+  assert.doesNotMatch(box.innerHTML, /勾選要重新匯入/);
+  assert.match(box.innerHTML, /換個資料夾/);
+
+  started = false;
+  await handlers.click({ target: { closest: () => ({ disabled: false, dataset: { z: "change-path" } }) } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.some(x => x.url === "/api/zotero/detect"), true);
+  assert.match(box.innerHTML, /\/zotero-new/);
 });

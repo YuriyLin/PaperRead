@@ -1,4 +1,4 @@
-"""检查 paper.json / discussion.json：块 id、引用号、锚点、被 JSON 吃掉的反斜杠、全部 TeX 能否渲染。"""
+"""檢查 paper.json / discussion.json：塊 id、引用號、錨點、被 JSON 吃掉的反斜槓、全部 TeX 能否渲染。"""
 from __future__ import annotations
 
 import json
@@ -64,16 +64,16 @@ def block_problems(blocks: list[dict], refs: set[str] | None = None) -> tuple[li
     ids = set()
     for b in blocks:
         if not isinstance(b, dict):
-            problems.append(f"块必须是对象：{str(b)[:80]}")  # i18n-ok
+            problems.append(f"塊必須是物件：{str(b)[:80]}")  # i18n-ok
             continue
         bid = b.get("id")
         if not bid:
-            problems.append(f"缺 id：{str(b)[:80]}")  # i18n-ok 交给模型修正的问题清单
+            problems.append(f"缺 id：{str(b)[:80]}")  # i18n-ok 交給模型修正的問題清單
         elif bid in ids:
-            problems.append(f"id 重复：{bid}")  # i18n-ok
+            problems.append(f"id 重複：{bid}")  # i18n-ok
         ids.add(bid)
         if b.get("type") not in BLOCK_TYPES:
-            problems.append(f"{bid}：未知类型 {b.get('type')}")  # i18n-ok
+            problems.append(f"{bid}：未知型別 {b.get('type')}")  # i18n-ok
         shape_problem = block_shape_problem(b)
         if shape_problem:
             problems.append(shape_problem)
@@ -81,24 +81,24 @@ def block_problems(blocks: list[dict], refs: set[str] | None = None) -> tuple[li
             tex.append((bid, b.get("tex", ""), True))
         for t in list(texts(b)) + [b.get("tex", "")]:
             if _CTRL.search(prose(t or "")):
-                problems.append(f"{bid}：含控制字符，多半是 JSON 里 TeX 命令（frac、text、bar、nu 这类）前的反斜杠只写了一个")  # i18n-ok
+                problems.append(f"{bid}：含控制字元，多半是 JSON 裡 TeX 命令（frac、text、bar、nu 這類）前的反斜槓只寫了一個")  # i18n-ok
         for t in texts(b):
             t = prose(t)
             outside = MATH_SPANS.sub(" ", t)
             if len(re.findall(r"(?<!\\)\$(?![0-9])", outside)) % 2:
-                problems.append(f"{bid}：$ 不成对")  # i18n-ok
+                problems.append(f"{bid}：$ 不成對")  # i18n-ok
             bare = _BARE_TEX.search(outside)
             if bare and bare.group() in (r"\textbf", r"\quad", r"\qquad") and (
                     b.get("type") == "list" or b.get("role") == "algorithm"):
-                problems.append(f"{bid}：伪代码排版命令 {bare.group()} 出现在正文里，请在原块逐行保留关键字、缩进和已有公式，用可读的文字或 Markdown 表示粗体，不要用 TeX 命令模拟缩进")  # i18n-ok
+                problems.append(f"{bid}：虛擬碼排版命令 {bare.group()} 出現在正文裡，請在原塊逐行保留關鍵字、縮排和已有公式，用可讀的文字或 Markdown 表示粗體，不要用 TeX 命令模擬縮排")  # i18n-ok
             elif bare:
-                problems.append(f"{bid}：公式定界符外出现 TeX（{bare.group()[:60]}），请把完整行内公式放进 $TeX$，独立公式用 math 块；保留公式内容，不要把整句正文包进去")  # i18n-ok
+                problems.append(f"{bid}：公式定界符外出現 TeX（{bare.group()[:60]}），請把完整行內公式放進 $TeX$，獨立公式用 math 塊；保留公式內容，不要把整句正文包進去")  # i18n-ok
             tex += _math_items(bid, t)
             if refs:
                 for m in _CITE.finditer(outside):
                     for n in re.split(r"\s*[,–-]\s*", m.group(1)):
                         if n not in refs:
-                            problems.append(f"{bid}：引用 [{n}] 不在参考文献里")  # i18n-ok
+                            problems.append(f"{bid}：引用 [{n}] 不在參考文獻裡")  # i18n-ok
     return problems, tex
 
 
@@ -109,7 +109,7 @@ def tex_problems(items: list) -> list[str]:
     proc = subprocess.run([node, str(CHECK_TEX), str(KATEX)], input=json.dumps(items, ensure_ascii=False),
                           capture_output=True, text=True, encoding="utf-8")
     if proc.returncode not in (0, 1):
-        return [f"TeX 检查没跑起来：{proc.stderr.strip()[:300]}"]  # i18n-ok
+        return [f"TeX 檢查沒跑起來：{proc.stderr.strip()[:300]}"]  # i18n-ok
     return [line for line in proc.stdout.splitlines() if line.strip()]
 
 
@@ -120,7 +120,7 @@ def check(ws: Workspace) -> dict:
     ids = {b.get("id") for b in paper.get("blocks", [])}
     for e in disc.get("entries", []):
         if e.get("anchor") and e["anchor"] not in ids:
-            problems.append(f"讨论 {e['id']} 的锚点不存在：{e['anchor']}")  # i18n-ok
+            problems.append(f"討論 {e['id']} 的錨點不存在：{e['anchor']}")  # i18n-ok
         for t in (e.get("body", ""), e.get("q", "")):
             tex += _math_items(e["id"], prose(t))
     problems += tex_problems(tex)

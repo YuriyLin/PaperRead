@@ -1,5 +1,5 @@
-/* PaperRead · 共用的设计变量与基础组件（文献库页和阅读页都用） */
-[hidden] { display: none !important; }  /* 元素设了 hidden 就一定藏起来，别被自己的 display 盖掉 */
+/* PaperRead · 共用的設計變數與基礎元件（文獻庫頁和閱讀頁都用） */
+[hidden] { display: none !important; }  /* 元素設了 hidden 就一定藏起來，別被自己的 display 蓋掉 */
 :root {
   color-scheme: light;
   scrollbar-color: var(--rule-2) transparent;
@@ -36,7 +36,7 @@
   --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
   --bar-h: 50px;
 }
-/* 英文界面：西文字体排前面，否则中文字体会把弯引号、撇号画成全角 */
+/* 英文介面：西文字型排前面，否則中文字型會把彎引號、撇號畫成全形 */
 html[lang="en"] {
   --ui: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
   --serif-zh: "Source Serif 4", "Source Serif Pro", Charter, "Iowan Old Style", Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, serif;
@@ -47,7 +47,7 @@ html[lang="zh-TW"] {
   --sans-zh: "Noto Sans TC", "Source Han Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC", sans-serif;
   --ui: "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC", system-ui, sans-serif;
 }
-/* 译文不是中文时换正文字体（变量名沿用 -zh，指“译文”） */
+/* 譯文不是中文時換正文字型（變數名沿用 -zh，指“譯文”） */
 html[data-target="ja"] { --serif-zh: "Noto Serif JP", "Source Han Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif; --sans-zh: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; }
 html[data-target="ko"] { --serif-zh: "Noto Serif KR", "Source Han Serif KR", AppleMyungjo, Batang, serif; --sans-zh: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
 html[data-target="es"], html[data-target="fr"], html[data-target="de"] { --serif-zh: "Source Serif 4", "Source Serif Pro", Charter, "Iowan Old Style", Georgia, serif; --sans-zh: "Source Sans 3", "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
@@ -81,7 +81,7 @@ html[data-target="es"], html[data-target="fr"], html[data-target="de"] { --serif
   --shadow-lg: 0 2px 6px rgba(0, 0, 0, .3), 0 24px 60px rgba(0, 0, 0, .55);
 }
 
-/* 自訂現代簡約滾動條：適配淺色與深色模式，消除 Windows 亮白色軌道底色與箭頭按鈕 */
+/* 自訂現代簡約捲軸：適配淺色與深色模式，消除 Windows 亮白色軌道底色與箭頭按鈕 */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -130,7 +130,7 @@ a { color: inherit; }
 svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 svg.i.sm { width: 15px; height: 15px; }
 
-/* 顶栏：常驻 */
+/* 頂欄：常駐 */
 .topbar {
   position: fixed; inset: 0 0 auto 0; height: var(--bar-h); z-index: 50;
   display: flex; align-items: center; gap: 12px; padding: 0 14px;
@@ -148,7 +148,7 @@ img.mark { max-width: 26px; max-height: 26px; }
 .brand small { font: 400 12.5px/1 var(--ui); color: var(--ink-3); letter-spacing: .02em; margin-left: 2px; }
 html[data-theme="dark"] img.mark[src*="paperread-mark.png"] { filter: invert(1); }
 
-/* 按钮 */
+/* 按鈕 */
 .btn {
   height: 32px; padding: 0 12px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px;
   font-size: 13.5px; color: var(--ink-2); white-space: nowrap; text-decoration: none;
@@ -195,15 +195,15 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; line-height:
 .spin { width: 11px; height: 11px; border-radius: 50%; border: 1.6px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; display: inline-block; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* 浮层 */
-.menu, .popover {  /* 菜单要能盖住设置对话框（.dialog-backdrop 是 90） */
+/* 浮層 */
+.menu, .popover {  /* 選單要能蓋住設定對話方塊（.dialog-backdrop 是 90） */
   position: fixed; z-index: 100; background: var(--surface); color: var(--ink);
   box-shadow: 0 0 0 1px var(--rule), var(--shadow); border-radius: 10px;
   opacity: 0; pointer-events: none; transform: translateY(4px); transition: opacity .14s, transform .14s;
 }
 .menu.open, .popover.open { opacity: 1; pointer-events: auto; transform: none; }
 .menu-list { padding: 5px; min-width: 190px; }
-/* 页面内确认框（js/common/confirm.js） */
+/* 頁面內確認框（js/common/confirm.js） */
 .confirm { z-index: 120; width: min(320px, calc(100vw - 16px)); padding: 14px 14px 12px; box-sizing: border-box; }
 .confirm .cf-title { font-size: 14px; font-weight: 600; line-height: 1.45; }
 .confirm .cf-body { margin-top: 5px; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
@@ -236,5 +236,15 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; line-height:
 
 kbd { font: 11px var(--mono); padding: 1px 5px; border-radius: 4px; box-shadow: inset 0 -1px 0 var(--rule-2), inset 0 0 0 1px var(--rule); color: var(--ink-2); }
 input[type=range] { accent-color: var(--accent); }
+.type-slider { display: grid; grid-template-columns: auto 24px minmax(0, 1fr) 24px auto; align-items: center; gap: 4px; margin-bottom: 12px; color: var(--ink-2); font-size: 12.5px; }
+.type-slider > label:first-child { color: var(--ink-3); margin-right: 4px; }
+.type-slider button { height: 24px; border-radius: 4px; font-size: 16px; line-height: 1; }
+.type-slider button:hover:enabled, .type-value:hover { background: var(--accent-soft); }
+.type-slider button:disabled { opacity: .4; cursor: default; }
+.type-slider input[type=range] { width: 100%; min-width: 0; margin: 0; }
+.type-value { display: inline-flex; align-items: center; padding: 3px; border-radius: 4px; font-variant-numeric: tabular-nums; cursor: text; }
+.type-value:focus-within { outline: 1px solid var(--accent); }
+.type-value input { width: 3ch; padding: 0; border: 0; outline: 0; background: transparent; text-align: right; appearance: textfield; }
+.type-value input::-webkit-inner-spin-button, .type-value input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-.btn.icon.lang-btn { font: 600 12.5px/1 var(--ui); letter-spacing: .02em; }  /* 顶栏的 中 / EN */
+.btn.icon.lang-btn { font: 600 12.5px/1 var(--ui); letter-spacing: .02em; }  /* 頂欄的 中 / EN */

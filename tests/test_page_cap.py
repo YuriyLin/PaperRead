@@ -1,4 +1,4 @@
-"""整篇任务超过页数上限先确认；假引擎保留真实的翻译调度和落盘路径。"""
+"""整篇任務超過頁數上限先確認；假引擎保留真實的翻譯排程和落盤路徑。"""
 import json
 import re
 import tempfile
@@ -42,14 +42,14 @@ class PageCapTest(unittest.TestCase):
         return ws
 
     def fake_engine(self, cfg, prompt, cwd, images=None, cancel=None, meter=None, json_mode=False):
-        match = re.search(r"(?:這次只(?:處理|翻譯)第|这次只(?:处理|翻译)第) ([\d, ]+) (?:頁|页)", prompt)
+        match = re.search(r"(?:這次只(?:處理|翻譯)第|這次只(?:處理|翻譯)第) ([\d, ]+) (?:頁|頁)", prompt)
         pages = [int(n) for n in match[1].split(",")]
         self.calls.append({"pages": pages, "cfg": cfg, "root": str(cwd)})
-        marker = next((m for m in ("要翻譯的內容（鍵 → 英文）：\n", "要翻译的内容（键 → 英文）：\n") if m in prompt), None)
+        marker = next((m for m in ("要翻譯的內容（鍵 → 英文）：\n", "要翻譯的內容（鍵 → 英文）：\n") if m in prompt), None)
         if marker:
             items = json.loads(prompt.split(marker, 1)[1])
-            return json.dumps({"zh": {key: "译文" for key in items}})
-        return json.dumps({"blocks": [{"id": f"p{n}-1", "type": "para", "page": n, "en": "Original text", "zh": "译文"} for n in pages]})
+            return json.dumps({"zh": {key: "譯文" for key in items}})
+        return json.dumps({"blocks": [{"id": f"p{n}-1", "type": "para", "page": n, "en": "Original text", "zh": "譯文"} for n in pages]})
 
     def structured(self, ws, pages):
         def apply(paper):
@@ -77,7 +77,7 @@ class PageCapTest(unittest.TestCase):
         job = ws.load("job")
         self.assertEqual((job["state"], job["total"], job["page_cap"]), ("confirm", 80, 60))
         self.assertEqual(job["usage"], {})
-        self.assertIn("要译 80 页", job["message"])
+        self.assertIn("要譯 80 頁", job["message"])
         self.assertFalse(self.jobs.busy())
         self.assertNotIn(ws.id, self.jobs.cancels)
 
@@ -145,7 +145,7 @@ class PageCapTest(unittest.TestCase):
         summary = self.lib.summary(ws)["job"]
         self.assertEqual((summary["pages"], summary["cap_check"]), (pages, True))
         self.assertEqual(self.calls, [])
-        # 等确认时后来又整理了页，确认的仍是最初计划，不能扩大到整篇。
+        # 等確認時後來又整理了頁，確認的仍是最初計劃，不能擴大到整篇。
         ws.update("paper", lambda p: p["translation"].update(done_pages=list(range(1, 91)), en_pages=list(range(1, 91))))
         translate_api.enqueue(self.jobs, ws, {"confirmed": True})
         self.drain()
@@ -209,7 +209,7 @@ class PageCapTest(unittest.TestCase):
         self.jobs.enqueue(ws, read=True, scope="body", model="selected-model", target="fr")
         self.drain()
         job = self.lib.summary(ws)["job"]
-        self.assertIn("要整理 80 页", job["message"])
+        self.assertIn("要整理 80 頁", job["message"])
         self.assertEqual((job["read"], job["model"], job["target"], job["page_cap"]), (True, "selected-model", "fr", 60))
         self.cfg.update(page_cap=30, target="de")
         translate_api.enqueue(self.jobs, ws, {"scope": "range:1-" + str(job["page_cap"])})
@@ -239,7 +239,7 @@ class PageCapTest(unittest.TestCase):
             self.jobs.cancel(ws.id)
             after = ws.load("job")
             self.assertEqual(after["state"], "done")
-            self.assertEqual(after["message"], "已导入，未整理" if read else "已导入，未翻译")
+            self.assertEqual(after["message"], "已匯入，未整理" if read else "已匯入，未翻譯")
             for key in ("scope", "read", "model", "target", "page_cap"):
                 self.assertEqual(after[key], before[key])
         self.assertEqual(self.calls, [])
@@ -280,7 +280,7 @@ class PageCapTest(unittest.TestCase):
         self.assertEqual(config.DEFAULTS["page_cap"], 60)
         for invalid in (-1, True, False, 60.5, "60", None, [], {}):
             with self.subTest(value=invalid), patch.object(settings_api.config, "save") as save:
-                with self.assertRaisesRegex(ValueError, "非负整数"):
+                with self.assertRaisesRegex(ValueError, "非負整數"):
                     settings_api.save_config({"page_cap": invalid})
                 save.assert_not_called()
         for cap in (0, 30, 60, 100, 200):

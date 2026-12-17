@@ -13,7 +13,7 @@ from tests.test_translate import make_ws
 
 class MathDelimiterTest(unittest.TestCase):
     def test_bare_tex_is_reported_in_every_rendered_field(self):
-        for text in (r"取 \alpha = \frac{1}{n}。", r"参数x_{i}。", r"误差\sigma。"):
+        for text in (r"取 \alpha = \frac{1}{n}。", r"引數x_{i}。", r"誤差\sigma。"):
             for fields in ({"en": text}, {"zh": text}, {"caption_en": text},
                            {"caption_zh": text}, {"image_en": text}, {"image_zh": text},
                            {"items": [{"en": text, "zh": text}]},
@@ -25,17 +25,17 @@ class MathDelimiterTest(unittest.TestCase):
     def test_valid_math_code_and_literal_text_are_not_flagged(self):
         for text in (r"取 $\alpha = \frac{1}{n}$。", r"取 \(\alpha\)。",
                      r"$$\frac{1}{n}$$", r"\[\frac{1}{n}\]",
-                     r"`\alpha` 与 `x_{i}`", '```tex\n\\frac{1}{n}\n```',
+                     r"`\alpha` 與 `x_{i}`", '```tex\n\\frac{1}{n}\n```',
                      "````md\n`\\alpha`\n````",
-                     r"价格 \$5 和 \$10。", r"C:\alpha\file.txt, file_name.txt, https://x.test/a_b",
-                     "模型 BERT_base 的准确率为 95%。"):
+                     r"價格 \$5 和 \$10。", r"C:\alpha\file.txt, file_name.txt, https://x.test/a_b",
+                     "模型 BERT_base 的準確率為 95%。"):
             with self.subTest(text=text):
                 problems, _ = checks.block_problems([{"id": "p1", "type": "para", "zh": text}])
                 self.assertEqual(problems, [])
 
     def test_bare_tex_next_to_valid_math_is_still_reported(self):
         problems, tex = checks.block_problems([
-            {"id": "p1", "type": "para", "zh": r"$x$ 的误差为 \sigma。"}])
+            {"id": "p1", "type": "para", "zh": r"$x$ 的誤差為 \sigma。"}])
         self.assertTrue(problems)
         self.assertIn(("p1", "x", False), tex)
 
@@ -82,7 +82,7 @@ class MathRepairTest(unittest.TestCase):
             {"id": "tab1", "type": "table", "page": 1, "caption_en": "Results.",
              "head": [[r"$\alpha$"]], "rows": [["1"]]}]))
         # Only the table header is broken: array-valued translations need validation too.
-        original = {"zh": {"p1": r"令 $\alpha$。", "tab1#caption": "结果。", "tab1#head": [[r"\alpha"]]}}
+        original = {"zh": {"p1": r"令 $\alpha$。", "tab1#caption": "結果。", "tab1#head": [[r"\alpha"]]}}
         fixed = copy.deepcopy(original)
         fixed["zh"]["tab1#head"] = [[r"$\alpha$"]]
         items = {"p1": r"Let $\alpha$.", "tab1#caption": "Results.", "tab1#head": [[r"$\alpha$"]]}

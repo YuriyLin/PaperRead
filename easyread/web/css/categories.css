@@ -1,15 +1,15 @@
-/* 侧栏“分类”这一组（sidebar.js / sidebar-tree.js），学 VS Code 资源管理器：
-   每行左边一个 16px 的箭头槽，没有子项的行也留空槽，所以同级的图标、文字左边对齐；
-   每深一级缩进 20px（槽宽 + 槽和图标的间距），子级的箭头正好在父级图标下面；论文叶子行和同级子分类一样深。 */
+/* 側欄“分類”這一組（sidebar.js / sidebar-tree.js），學 VS Code 資源管理器：
+   每行左邊一個 16px 的箭頭槽，沒有子項的行也留空槽，所以同級的圖示、文字左邊對齊；
+   每深一級縮排 20px（槽寬 + 槽和圖示的間距），子級的箭頭正好在父級圖示下面；論文葉子行和同級子分類一樣深。 */
 .side .srow.tree { padding-left: calc(4px + var(--lvl, 0) * 20px); }
 .side .srow .tw { width: 16px; height: 16px; flex: none; margin-right: -5px; display: grid; place-items: center; border-radius: 4px; color: var(--ink-3); }
 .side .srow .tw.fold { cursor: pointer; }
 .side .srow .tw.fold svg.i { width: 12px; height: 12px; transform: rotate(-90deg); transition: transform .12s; }
 .side .srow .tw.fold.open svg.i { transform: none; }
 .side .srow .tw.fold:hover { background: var(--surface); color: var(--ink); }
-/* “⋯”：悬停或选中时出现（不是人人都知道右键） */
+/* “⋯”：懸停或選中時出現（不是人人都知道右鍵） */
 .side .srow.on .more { display: grid; }
-/* 论文叶子行 */
+/* 論文葉子行 */
 .side .srow.leaf { font-size: 13px; }
 .side .srow.leaf svg.i { color: var(--ink-3); }
 .side .srow.leaf.sel { background: var(--accent-soft-2); color: var(--ink); }

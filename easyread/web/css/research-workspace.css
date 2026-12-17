@@ -576,7 +576,7 @@ html[data-theme="dark"] .rw-evidence-jump,
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 4px;
-  max-height: 350px; /* 約容納 8 個關鍵字項目，超出時滾輪下拉捲動 */
+  max-height: 350px; /* 約容納 8 個關鍵字專案，超出時滾輪下拉捲動 */
   scrollbar-width: thin;
   scrollbar-color: var(--rule) transparent;
 }

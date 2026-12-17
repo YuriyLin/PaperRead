@@ -1,4 +1,4 @@
-"""文献库：一个目录里放多篇论文，每篇一个子目录（目录名就是 id，取 PDF 的 SHA-256 前 12 位）。"""
+"""文獻庫：一個目錄裡放多篇論文，每篇一個子目錄（目錄名就是 id，取 PDF 的 SHA-256 前 12 位）。"""
 from __future__ import annotations
 
 import hashlib
@@ -12,6 +12,7 @@ from pathlib import Path
 from . import page_check, sources
 from .i18n import tr
 from .log import log
+from .passage_search import PassageIndex
 from .store import SCHEMA, DataReadError, Workspace, dir_lock, empty_discussion, empty_reader, now_iso, read_json, write_json_atomic
 
 
@@ -24,6 +25,7 @@ class Library:
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        self.passage_index = PassageIndex()
 
     def ws(self, pid: str) -> Workspace | None:
         if not re.fullmatch(r"[A-Za-z0-9_\-]{4,64}", pid or ""):
@@ -47,12 +49,12 @@ class Library:
         disc = ws.load("discussion") or {}
         job = ws.load("job") or {}
         tr = paper.get("translation", {})
-        if tr.get("done_pages") and not tr.get("gaps_checked"):  # 旧版本误记成已译的空页改回没译（#55），每篇只查一次
+        if tr.get("done_pages") and not tr.get("gaps_checked"):  # 舊版本誤記成已譯的空頁改回沒譯（#55），每篇只查一次
             try:
                 if page_check.repair_done(ws):
                     tr = (ws.load("paper") or {}).get("translation", {})
             except OSError:
-                log.exception("核对已译页失败 %s", ws.id)
+                log.exception("核對已譯頁失敗 %s", ws.id)
         notes = [n for n in reader.get("notes", {}).values() if not n.get("deleted")]
         replied = {e.get("reply_to") for e in disc.get("entries", []) if e.get("reply_to")}
         blocks = paper.get("blocks", [])
@@ -76,6 +78,7 @@ class Library:
             "year": meta.get("year") or _year(meta.get("date", "")), "date": meta.get("date", ""),
             "venue": meta.get("venue", ""), "arxiv": meta.get("arxiv", ""), "url": _link(meta), "doi": meta.get("doi", ""),
             "pages": meta.get("page_count", 0), "done_pages": len(tr.get("done_pages", [])), "en_pages": len(tr.get("en_pages", [])),
+            "pending_boundaries": len(tr.get("boundary_pending", [])),
             "todo": _todo(meta.get("page_count", 0), tr),
             "parsed_blocks": len(paper.get("blocks") or []),
             "abstract": abstract,
@@ -92,7 +95,7 @@ class Library:
             "open_questions": len([n for n in notes if n.get("kind") == "question" and n["id"] not in replied]),
             "discussions": len(disc.get("entries", [])),
             "has_paper_note": bool((reader.get("paper_note") or {}).get("body")),
-            "job": {k: job.get(k) for k in ("type", "state", "message", "done", "total", "updated", "error", "failed", "scope", "read", "model", "target", "pages", "cap_check", "page_cap", "usage", "usage_total")} if job else None,
+            "job": {k: job.get(k) for k in ("type", "state", "message", "done", "total", "updated", "error", "failed", "boundary_failed", "scope", "read", "model", "target", "pages", "cap_check", "page_cap", "usage", "usage_total")} if job else None,
             "thumb": f"/p/{ws.id}/pages/page-001.webp" if (ws.root / "pages" / "page-001.webp").exists() else "",
         }
 
@@ -104,15 +107,15 @@ class Library:
             except DataReadError as e:
                 # Keep the entry visible without treating unreadable notes as
                 # empty data, and without blocking unrelated papers.
-                msg = tr("无法读取数据文件：{path}；已保留原文件，请稍后重试或手动检查", path=str(e.path))
+                msg = tr("無法讀取資料檔案：{path}；已保留原檔案，請稍後重試或手動檢查", path=str(e.path))
                 items.append({"id": ws.id, "title_en": ws.id, "tags": [], "status": "unread", "load_error": msg})
         return items
 
-    # ---------- 导入 ----------
+    # ---------- 匯入 ----------
     def create_from_pdf(self, data: bytes, filename: str, meta: dict | None = None) -> tuple[Workspace, bool]:
-        """建目录、落 PDF 和空数据文件。渲染原页、抽文字放到后台任务里做。返回 (目录, 是否新建)。"""
+        """建目錄、落 PDF 和空資料檔案。渲染原頁、抽文字放到後臺任務裡做。返回 (目錄, 是否新建)。"""
         if not data.startswith(b"%PDF"):
-            raise ValueError(tr("不是 PDF 文件"))
+            raise ValueError(tr("不是 PDF 檔案"))
         digest = sha256_bytes(data)
         return self._create_pdf(digest, filename, meta, data=data)
 
@@ -126,16 +129,16 @@ class Library:
 
     def _linked_pdf(self, source: str | Path) -> tuple[Path, str]:
         if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", str(source)):
-            raise ValueError(tr("链接导入只支持本地 PDF 文件"))
+            raise ValueError(tr("連結匯入只支援本地 PDF 檔案"))
         path = Path(source).expanduser().resolve()
         if path.is_relative_to(self.root):
-            raise ValueError(tr("链接的 PDF 必须在 PaperRead 文献库之外"))
+            raise ValueError(tr("連結的 PDF 必須在 PaperRead 文獻庫之外"))
         if not path.is_file():
-            raise ValueError(tr("PDF 不存在或不可读：{path}", path=str(path)))
+            raise ValueError(tr("PDF 不存在或不可讀：{path}", path=str(path)))
         try:
             return path, _pdf_digest(path)
         except OSError:
-            raise ValueError(tr("PDF 不存在或不可读：{path}", path=str(path))) from None
+            raise ValueError(tr("PDF 不存在或不可讀：{path}", path=str(path))) from None
 
     def convert_pdf_to_link(self, pid: str, source: str | Path, *, remove_copy: bool = False) -> Workspace:
         """Replace an equal stored PDF with an external reference."""
@@ -147,16 +150,16 @@ class Library:
             paper = ws.load("paper")
             meta = paper.setdefault("meta", {})
             if digest[:12] != pid or meta.get("source_sha256") != digest:
-                raise ValueError(tr("PDF 内容不同，不能转换为链接"))
+                raise ValueError(tr("PDF 內容不同，不能轉換為連結"))
             copied = ws.root / "source.pdf"
             if copied.is_symlink():
-                raise ValueError(tr("只支持转换文献库中的普通 PDF 副本"))
+                raise ValueError(tr("只支援轉換文獻庫中的普通 PDF 副本"))
             if copied.exists() and (not copied.is_file() or _pdf_digest(copied) != digest):
-                raise ValueError(tr("PDF 内容不同，不能转换为链接"))
+                raise ValueError(tr("PDF 內容不同，不能轉換為連結"))
             if copied.exists() and not remove_copy:
-                raise ValueError(tr("转换为链接需要明确允许删除文献库中的 PDF 副本"))
+                raise ValueError(tr("轉換為連結需要明確允許刪除文獻庫中的 PDF 副本"))
             if not copied.exists() and not meta.get("source_pdf_path"):
-                raise ValueError(tr("只支持转换文献库中的普通 PDF 副本"))
+                raise ValueError(tr("只支援轉換文獻庫中的普通 PDF 副本"))
             meta["source_pdf_path"] = str(source)
             write_json_atomic(ws.paper_path, paper)
             copied.unlink(missing_ok=True)
@@ -181,7 +184,7 @@ class Library:
             base_meta["title_en"] = _pdf_title(linked or ws.root / "source.pdf") or Path(filename).stem
         write_json_atomic(ws.paper_path, {
             "schema": SCHEMA, "meta": base_meta,
-            "translation": {"scope": "未开始", "done_pages": [], "note": ""},  # i18n-ok 存进 paper.json
+            "translation": {"scope": "未開始", "done_pages": [], "note": ""},  # i18n-ok 存進 paper.json
             "glossary": [], "references": [], "blocks": [],
         })
         write_json_atomic(ws.discussion_path, empty_discussion())
@@ -190,11 +193,11 @@ class Library:
         return ws, True
 
     def fetch(self, ref: str) -> tuple[bytes, str, dict]:
-        """链接、arXiv 编号、DOI、标题 → (PDF, 文件名, 元数据)。见 sources.py。"""
+        """連結、arXiv 編號、DOI、標題 → (PDF, 檔名, 後設資料)。見 sources.py。"""
         try:
             return sources.fetch(ref)
         except sources.SourceError as e:
-            log.warning("导入失败 %s：%s", ref[:200], e)  # 用户说“某个链接导不进来”时能查到原因
+            log.warning("匯入失敗 %s：%s", ref[:200], e)  # 使用者說“某個連結導不進來”時能查到原因
             raise
 
     def trash(self, pid: str) -> Path:
@@ -203,15 +206,15 @@ class Library:
             raise KeyError(pid)
         dest = self.root / ".trash" / f"{pid}-{datetime.now():%Y%m%d%H%M%S}"
         dest.parent.mkdir(exist_ok=True)
-        # 只整体改名，不用 shutil.move：改名失败时它会退回“复制再删”，删到一半出错就剩半个目录。
-        # 刚取消的翻译要零点几秒才停下（Claude Code 进程的工作目录就在这里），多等几次
+        # 只整體改名，不用 shutil.move：改名失敗時它會退回“複製再刪”，刪到一半出錯就剩半個目錄。
+        # 剛取消的翻譯要零點幾秒才停下（Claude Code 程序的工作目錄就在這裡），多等幾次
         for attempt in range(20):
             try:
                 ws.root.rename(dest)
                 return dest
             except PermissionError:
                 if attempt == 19:
-                    raise ValueError(tr("这篇论文的文件还被占用着（可能正在翻译或生成图片），等几秒再删")) from None
+                    raise ValueError(tr("這篇論文的檔案還被佔用著（可能正在翻譯或生成圖片），等幾秒再刪")) from None
                 time.sleep(0.25)
         return dest
 
@@ -220,7 +223,7 @@ class Library:
 
 
 def _todo(total: int, tr: dict) -> str:
-    """还没译的页，写成 "3-5,9"（选页翻译用）。只读原文整理过、没译的页也算没译。"""
+    """還沒譯的頁，寫成 "3-5,9"（選頁翻譯用）。只讀原文整理過、沒譯的頁也算沒譯。"""
     done = set(tr.get("done_pages", [])) - set(tr.get("en_pages", []))
     out = []
     for n in range(1, (total or 0) + 1):
@@ -252,7 +255,7 @@ def _pdf_digest(path: Path) -> str:
     with path.open("rb") as stream:
         header = stream.read(4)
         if header != b"%PDF":
-            raise ValueError(tr("不是 PDF 文件"))
+            raise ValueError(tr("不是 PDF 檔案"))
         digest.update(header)
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
@@ -260,13 +263,13 @@ def _pdf_digest(path: Path) -> str:
 
 
 def migrate_folder(src: Path, lib: Library) -> Workspace:
-    """把旧版技能生成的“xxx-共读”目录搬进文献库。"""
+    """把舊版技能生成的“xxx-共讀”目錄搬進文獻庫。"""
     src = Path(src)
     data = (src / "source.pdf").read_bytes()
     pid = sha256_bytes(data)[:12]
     dest = lib.root / pid
     if not dest.exists():
-        shutil.copytree(src, dest, ignore=shutil.ignore_patterns("server.json", "*.html", "打开共读.cmd", ".write.lock"))  # i18n-ok 旧版文件名
+        shutil.copytree(src, dest, ignore=shutil.ignore_patterns("server.json", "*.html", "開啟共讀.cmd", ".write.lock"))  # i18n-ok 舊版檔名
     ws = Workspace(dest)
     if not ws.item_path.exists():
         write_json_atomic(ws.item_path, {"added": now_iso(), "tags": [], "status": "reading", "starred": False})
@@ -278,7 +281,7 @@ def migrate_folder(src: Path, lib: Library) -> Workspace:
 
 
 def _derive_short(title: str, is_zh: bool = True) -> str:
-    """由完整标题提取适合标签与顶栏展示的短标题。"""
+    """由完整標題提取適合標籤與頂欄展示的短標題。"""
     if not title:
         return ""
     max_len = 16 if is_zh else 36
@@ -298,15 +301,15 @@ def _derive_short(title: str, is_zh: bool = True) -> str:
 
 
 def _link(meta: dict) -> str:
-    """论文主页链接：填了就用；否则由 arXiv 编号或 DOI 推出来。"""
+    """論文主頁連結：填了就用；否則由 arXiv 編號或 DOI 推出來。"""
     if meta.get("url"):
         return meta["url"]
     m = sources.ARXIV_RE.search(meta.get("arxiv") or meta.get("source") or "")
     if m and (meta.get("arxiv") or re.fullmatch(r"\d{4}\.\d{4,5}(v\d+)?\.pdf", meta.get("source") or "")):
-        aid = re.sub(r"v\d+$", "", m.group(1))  # f-string 里不能有反斜杠（Python 3.10/3.11）
+        aid = re.sub(r"v\d+$", "", m.group(1))  # f-string 裡不能有反斜槓（Python 3.10/3.11）
         return f"https://arxiv.org/abs/{aid}"
     return f"https://doi.org/{meta['doi']}" if meta.get("doi") else ""
 
-if __name__ == "__main__":  # 调试用：打印库摘要
+if __name__ == "__main__":  # 除錯用：列印庫摘要
     import sys
     print(json.dumps(Library(Path(sys.argv[1])).list(), ensure_ascii=False, indent=1))

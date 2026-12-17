@@ -90,7 +90,7 @@ class NumberedListingsTest(unittest.TestCase):
         }
         bad, warn = checks.block_problems([block])
         problems = bad + warn
-        self.assertTrue(any("伪代码" in p or "裸露" in p or "textbf" in p for p in problems), problems)
+        self.assertTrue(any("虛擬碼" in p or "裸露" in p or "textbf" in p for p in problems), problems)
 
 
 if __name__ == "__main__":

@@ -52,7 +52,7 @@ class LocalReferencesUnitTest(unittest.TestCase):
 
         def fake_run(cfg, prompt, root, images=None, cancel=None, meter=None, json_mode=False):
             import re
-            m = re.search(r"(?:這次只處理第|这次只处理第) ([\d, ]+) (?:頁|页)", prompt)
+            m = re.search(r"(?:這次只處理第|這次只處理第) ([\d, ]+) (?:頁|頁)", prompt)
             pg = int(m[1].split(",")[0])
             called_pages.append(pg)
             if pg == 5:
@@ -94,7 +94,7 @@ class LocalReferencesUnitTest(unittest.TestCase):
         def fake_run(cfg, prompt, root, images=None, cancel=None, meter=None, json_mode=False):
             prompts_seen.append(prompt)
             import re
-            pg = int(re.search(r"(?:這次只處理第|这次只处理第) ([\d, ]+) (?:頁|页)", prompt)[1].split(",")[0])
+            pg = int(re.search(r"(?:這次只處理第|這次只處理第) ([\d, ]+) (?:頁|頁)", prompt)[1].split(",")[0])
             if pg == 2:
                 self.assertIn("Conclusion. Our method significantly improves accuracy", prompt)
                 self.assertNotIn("Al-Busaidi", prompt)
@@ -134,7 +134,7 @@ class LocalReferencesUnitTest(unittest.TestCase):
 
         def fake_run(cfg_, prompt, root, images=None, cancel=None, meter=None, json_mode=False):
             import re
-            pg = int(re.search(r"(?:這次只處理第|这次只处理第) ([\d, ]+) (?:頁|页)", prompt)[1].split(",")[0])
+            pg = int(re.search(r"(?:這次只處理第|這次只處理第) ([\d, ]+) (?:頁|頁)", prompt)[1].split(",")[0])
             calls.append(pg)
             if pg == 2:
                 return json.dumps({
@@ -148,6 +148,12 @@ class LocalReferencesUnitTest(unittest.TestCase):
 
         self.assertEqual(failed, {})
         self.assertEqual(calls, [1, 2])
+
+    def test_simplified_chinese_reference_and_appendix_headings(self):
+        self.assertIsNotNone(local_references._REF_HEADING_RE.search("参考文献"))
+        self.assertIsNotNone(local_references._REF_HEADING_RE.search("參考文獻"))
+        self.assertIsNotNone(local_references._APPENDIX_HEADING_RE.search("附录 A：补充实验"))
+        self.assertIsNotNone(local_references._APPENDIX_HEADING_RE.search("附錄 A：補充實驗"))
 
 
 if __name__ == "__main__":

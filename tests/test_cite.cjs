@@ -62,8 +62,8 @@ test("GB author truncation follows author language without changing Chinese name
   const PR = formatter();
   assert.equal(PR.cite({ ...conference, authors: "Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit" }, "gb"),
     "VASWANI A, SHAZEER N, PARMAR N, et al. Attention Is All You Need[C]. NeurIPS, 2017.");
-  assert.equal(PR.cite({ authors: "张三, 李四, 王五, 赵六", title_zh: "论文阅读", year: "2024", venue: "科学期刊" }, "gb"),
-    "张三, 李四, 王五, 等. 论文阅读[J]. 科学期刊, 2024.");
+  assert.equal(PR.cite({ authors: "張三, 李四, 王五, 趙六", title_zh: "論文閱讀", year: "2024", venue: "科學期刊" }, "gb"),
+    "張三, 李四, 王五, 等. 論文閱讀[J]. 科學期刊, 2024.");
 });
 
 test("APA keeps twenty authors and uses nineteen plus final author above twenty", () => {
@@ -134,31 +134,31 @@ test("missing fields are reported by style and never become null or undefined te
     assert.doesNotMatch(PR.cite(paper, style), /undefined|null/);
     assert.doesNotMatch(PR.cite({}, style), /undefined|null/);
   }
-  assert.deepEqual(Array.from(PR.citeMissing({}, "gb")), ["作者", "年份", "题名", "出处"]);
-  assert.deepEqual(Array.from(PR.citeMissing({}, "bibtex")), ["作者", "年份", "题名"]);
+  assert.deepEqual(Array.from(PR.citeMissing({}, "gb")), ["作者", "年份", "題名", "出處"]);
+  assert.deepEqual(Array.from(PR.citeMissing({}, "bibtex")), ["作者", "年份", "題名"]);
   assert.deepEqual(Array.from(PR.citeMissing({ ...preprint, venue: " " }, "gb")), []);
 });
 
 test("batch GB sorts Latin surnames before Chinese pinyin; APA sorts without numbering", () => {
   const PR = formatter(), papers = [
-    { ...journal, authors: "张三" }, { ...journal, authors: "Bob Zebra" },
+    { ...journal, authors: "張三" }, { ...journal, authors: "Bob Zebra" },
     { ...journal, authors: "李四" }, { ...journal, authors: "Alice Adams" },
   ];
   const gb = PR.citeBatch(papers, "gb").split("\n\n");
   assert.match(gb[0], /^\[1\] ADAMS A/);
   assert.match(gb[1], /^\[2\] ZEBRA B/);
   assert.match(gb[2], /^\[3\] 李四/);
-  assert.match(gb[3], /^\[4\] 张三/);
+  assert.match(gb[3], /^\[4\] 張三/);
   assert.match(PR.citeBatch([preprint, journal], "apa"), /^Lovelace,/);
   assert.doesNotMatch(PR.citeBatch([preprint, journal], "apa"), /\[\d+\]/);
-  assert.equal(papers[0].authors, "张三");
+  assert.equal(papers[0].authors, "張三");
 });
 
 test("GB entries without authors follow every named entry", () => {
-  const papers = [{ ...journal, authors: "", title_en: "Anonymous work" }, { ...journal, authors: "张三" }, { ...journal, authors: "Alice Zebra" }];
+  const papers = [{ ...journal, authors: "", title_en: "Anonymous work" }, { ...journal, authors: "張三" }, { ...journal, authors: "Alice Zebra" }];
   const gb = formatter().citeBatch(papers, "gb").split("\n\n");
   assert.match(gb[0], /^\[1\] ZEBRA A/);
-  assert.match(gb[1], /^\[2\] 张三/);
+  assert.match(gb[1], /^\[2\] 張三/);
   assert.match(gb[2], /^\[3\] Anonymous work/);
 });
 
@@ -170,7 +170,7 @@ test("author names separated by and export as separate authors", () => {
   assert.match(PR.cite({ ...paper, authors: "Brandon Smith" }, "gb"), /^SMITH B\./);
 });
 
-// 对话框只需要节点与事件的轻量桩；测试预览、格式记忆、顺序、补信息跳转和空列表。
+// 對話方塊只需要節點與事件的輕量樁；測試預覽、格式記憶、順序、補資訊跳轉和空列表。
 function dialog() {
   const PR = formatter(), nodes = new Map(), memory = new Map(), copied = [];
   const node = (key) => {
@@ -223,7 +223,7 @@ test("export order: by author, by year, or dragged by hand (numbering follows th
   assert.deepEqual(firsts(), ["LOVELACE", "MILLER E", "YOUNG Z."]);
   order("year");
   assert.deepEqual(firsts(), ["LOVELACE", "YOUNG Z.", "MILLER E"]);
-  r.PR.citeMove(2, 0);  // 把最后一篇拖到最前
+  r.PR.citeMove(2, 0);  // 把最後一篇拖到最前
   assert.deepEqual(firsts(), ["MILLER E", "LOVELACE", "YOUNG Z."]);
   assert.equal(r.memory.get("easyread-cite-order"), "custom");
   assert.match(r.node("textarea").value, /^\[1\] MILLER/);

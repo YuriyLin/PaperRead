@@ -24,7 +24,7 @@ class TableShapeValidationTest(unittest.TestCase):
             "rows": [["A", "0.8"]],
         }
         problems, _ = checks.block_problems([block])
-        self.assertTrue(any("二维数组" in problem for problem in problems), problems)
+        self.assertTrue(any("二維陣列" in problem for problem in problems), problems)
 
     def test_merge_rejects_flat_head_without_marking_page_done(self):
         block = {
@@ -54,7 +54,7 @@ class TableShapeValidationTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             paperdata.fill_zh(
                 self.ws,
-                {"zh": {"tab1#head": ["方法", "分数"]}},
+                {"zh": {"tab1#head": ["方法", "分數"]}},
                 [1],
                 {"tab1#head"},
             )

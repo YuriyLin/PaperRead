@@ -210,7 +210,7 @@
     toolbar.innerHTML = tbHtml;
     container.appendChild(toolbar);
 
-    // 實例化 MindElixir
+    // 例項化 MindElixir
     let curDirection = direction;
     const isDark = isDarkTheme();
     const meOptions = {
@@ -240,7 +240,7 @@
       return null;
     }
 
-    // 點擊節點切換展開／收合（排除拖曳移動畫布）
+    // 點選節點切換展開／收合（排除拖曳移動畫布）
     let mdX = 0, mdY = 0, isDrag = false;
     if (typeof canvasWrap.addEventListener === "function") {
       canvasWrap.addEventListener("mousedown", (e) => {
@@ -391,7 +391,7 @@
         '<div class="mm-modal-title"><b>' + PR.t("論文心智圖") + '</b><span class="mm-modal-sub">' + titleDisp + '</span></div>' +
         '<div class="mm-modal-actions">' +
           (options.onRegenerate ? '<button type="button" class="btn sm line" data-mm-modal="regen">' + PR.icon("sparkle", "sm") + PR.t("重新產生") + '</button>' : '') +
-          '<button type="button" class="btn icon sm theme-btn" data-mm-modal="theme" title="' + (isDark ? PR.t("换成浅色") : PR.t("换成深色")) + '">' +
+          '<button type="button" class="btn icon sm theme-btn" data-mm-modal="theme" title="' + (isDark ? PR.t("換成淺色") : PR.t("換成深色")) + '">' +
             (PR.icon ? PR.icon(isDark ? "sun" : "moon", "sm") : '') +
           '</button>' +
           '<button type="button" class="btn icon sm" data-mm-modal="close" title="' + PR.t("關閉") + '" aria-label="' + PR.t("關閉") + '">×</button>' +
@@ -452,7 +452,7 @@
         const themeBtn = dialog.querySelector('[data-mm-modal="theme"]');
         if (themeBtn && PR.icon) {
           themeBtn.innerHTML = PR.icon(currentDark ? "sun" : "moon", "sm");
-          themeBtn.title = currentDark ? PR.t("换成浅色") : PR.t("换成深色");
+          themeBtn.title = currentDark ? PR.t("換成淺色") : PR.t("換成深色");
         }
         if (ctrl?.instance) {
           ctrl.instance.changeTheme(getTheme(currentDark), true);
@@ -475,7 +475,7 @@
       throw new Error("Invalid mindmap data");
     }
 
-    // 完整展開所有分支以產出完整圖像
+    // 完整展開所有分支以產出完整影象
     function expandAll(node) {
       if (!node) return;
       node.expanded = true;
@@ -511,7 +511,7 @@
         try { tempInst.expandNodeAll(rootEl, true); } catch (e) { /* ignore */ }
       }
 
-      // 擷取並內嵌 KaTeX 樣式，確保 SVG/PNG 中數學符號排版與字體正確呈現，且隱藏重複之 MathML 輔助標籤
+      // 擷取並內嵌 KaTeX 樣式，確保 SVG/PNG 中數學符號排版與字型正確呈現，且隱藏重複之 MathML 輔助標籤
       let katexStyles =
         ".katex { font: normal 1.1em KaTeX_Main, Times New Roman, serif; line-height: 1.2; text-indent: 0; text-rendering: auto; border-color: currentColor; display: inline-block; }\n" +
         ".katex .katex-mathml { clip: rect(1px, 1px, 1px, 1px); border: 0; height: 1px; overflow: hidden; padding: 0; position: absolute; width: 1px; display: none !important; }\n" +

@@ -39,7 +39,7 @@ function setupSidebarTest() {
     t: (s) => s,
     esc: (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
     icon: (name) => `<svg class="i i-${name}"></svg>`,
-    relTime: () => "刚刚",
+    relTime: () => "剛剛",
     lang: "en",
     $: (sel) => getNode(sel),
     $$: () => [],
@@ -95,7 +95,7 @@ test("sidebar Recent and Pinned render LaTeX titles with KaTeX in English interf
   const p1 = {
     id: "p-vlm",
     title_en: "X$^2$-VLM: All-In-One Pre-trained Model for Vision-Language Tasks",
-    title_zh: "X^2-VLM 统一视觉语言模型",
+    title_zh: "X^2-VLM 統一視覺語言模型",
     target: "zh",
     last_opened: "2026-10-28T01:00:00Z",
     added: "2026-10-28T00:00:00Z",
@@ -123,7 +123,7 @@ test("sidebar catTree leafRow renders LaTeX titles with KaTeX", () => {
   const p1 = {
     id: "p-math",
     title_en: "Attention $O(N^2)$: Quadratic Cost",
-    title_zh: "注意力机制",
+    title_zh: "注意力機制",
     target: "zh",
     tags: ["NLP"],
     archived: false
@@ -180,7 +180,7 @@ test('PR.deriveShortTitle correctly derives short titles from long or structured
   const PR = sandbox.window.PR;
 
   // 1. Colon splitting
-  assert.equal(PR.deriveShortTitle('直接偏好優化：你的語言模型暗藏獎勵模型', true), '直接偏好優化');
+  assert.equal(PR.deriveShortTitle('直接偏好最佳化：你的語言模型暗藏獎勵模型', true), '直接偏好最佳化');
   assert.equal(PR.deriveShortTitle('Direct Preference Optimization: Your Language Model', false), 'Direct Preference Optimization');
 
   // 2. Question mark splitting (user scenario)
@@ -276,7 +276,7 @@ test('reader header H1 supports editing and saveMetaTitle updates meta, document
   };
   PR.updateTitle = function () {
     const m = PR.state.paper.meta || {};
-    const titleVal = m.short_zh || m.title_zh || m.title_en || '论文';
+    const titleVal = m.short_zh || m.title_zh || m.title_en || '論文';
     sandbox.document.title = titleVal + ' · PaperRead';
     mockBarTitle.innerHTML = titleVal;
   };

@@ -1,4 +1,4 @@
-"""同步目录中的设备占用提醒；它不是跨设备互斥锁。"""
+"""同步目錄中的裝置佔用提醒；它不是跨裝置互斥鎖。"""
 from __future__ import annotations
 
 import os
@@ -40,7 +40,7 @@ class LibraryMarker:
             return ""
 
     def refresh(self):
-        self.other_device()  # 写自身心跳之前，记下另一台电脑的近期心跳。
+        self.other_device()  # 寫自身心跳之前，記下另一臺電腦的近期心跳。
         write_json_atomic(self.path, {"host": self.host, "pid": self.pid, "at": now_iso(), "owner": self.owner})
 
     def start(self):
@@ -49,11 +49,11 @@ class LibraryMarker:
                 try:
                     self.refresh()
                 except OSError:
-                    log.exception("更新文献库设备标记失败")
+                    log.exception("更新文獻庫裝置標記失敗")
         try:
             self.refresh()
         except OSError:
-            log.exception("写入文献库设备标记失败")
+            log.exception("寫入文獻庫裝置標記失敗")
         self.thread = threading.Thread(target=run, daemon=True)
         self.thread.start()
 
@@ -65,4 +65,4 @@ class LibraryMarker:
             try:
                 self.path.unlink(missing_ok=True)
             except OSError:
-                log.exception("移除文献库设备标记失败")
+                log.exception("移除文獻庫裝置標記失敗")

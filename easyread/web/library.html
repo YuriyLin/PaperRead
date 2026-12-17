@@ -25,7 +25,7 @@
   <a class="brand" href="/"><img class="mark" src="/web/paperread-mark.png" width="26" height="26" alt=""><span>Paper<b>Read</b></span></a>
   <label class="search">
     <span class="si"></span>
-    <input id="q" type="search" placeholder="搜索标题、作者、分类、摘要" autocomplete="off">
+    <input id="q" type="search" placeholder="搜尋標題、作者、分類、摘要" autocomplete="off">
     <kbd>/</kbd>
   </label>
   <span class="grow"></span>
@@ -34,14 +34,14 @@
   <button class="btn accent" id="importBtn"></button>
   <button class="btn icon" id="helpBtn" title="幫助與快捷鍵（?）"></button>
   <button class="btn icon lang-btn" id="langBtn"></button>
-  <button class="btn icon" id="settingsBtn" title="设置"></button>
+  <button class="btn icon" id="settingsBtn" title="設定"></button>
 </header>
 
 <div class="lib">
   <nav class="side" id="side"></nav>
   <main class="main">
     <div class="list-head">
-      <h1 id="viewTitle">全部论文</h1>
+      <h1 id="viewTitle">全部論文</h1>
       <span class="count" id="count"></span>
       <span class="grow"></span>
       <button class="btn sm line danger" id="stopAllBtn" hidden></button>
@@ -49,10 +49,10 @@
       <div class="batch-bar" id="batchBar"></div>
       <label class="sort">排序
         <select id="sort" class="input">
-          <option value="opened">最近打开</option>
-          <option value="added">最近添加</option>
-          <option value="year">发表年份</option>
-          <option value="title">标题</option>
+          <option value="opened">最近開啟</option>
+          <option value="added">最近新增</option>
+          <option value="year">發表年份</option>
+          <option value="title">標題</option>
         </select>
       </label>
     </div>
@@ -61,11 +61,11 @@
   <aside class="detail" id="detail"></aside>
 </div>
 
-<div class="drop-overlay" id="dropOverlay"><div><div class="big">松手导入</div><div class="hint">可以一次拖多个 PDF</div></div></div>
+<div class="drop-overlay" id="dropOverlay"><div><div class="big">鬆手匯入</div><div class="hint">可以一次拖多個 PDF</div></div></div>
 
-<div class="dialog-backdrop" id="importDlg"><div class="dialog" role="dialog" aria-label="导入论文"></div></div>
-<div class="dialog-backdrop" id="bulkDlg"><div class="dialog" role="dialog" aria-label="成批导入"></div></div>
-<div class="dialog-backdrop" id="settingsDlg"><div class="dialog wide" role="dialog" aria-label="设置"></div></div>
+<div class="dialog-backdrop" id="importDlg"><div class="dialog" role="dialog" aria-label="匯入論文"></div></div>
+<div class="dialog-backdrop" id="bulkDlg"><div class="dialog" role="dialog" aria-label="成批匯入"></div></div>
+<div class="dialog-backdrop" id="settingsDlg"><div class="dialog wide" role="dialog" aria-label="設定"></div></div>
 <div class="dialog-backdrop" id="trashDlg"><div class="dialog wide" role="dialog" aria-label="回收站"></div></div>
 <div class="dialog-backdrop" id="textDlg"><div class="dialog wide" role="dialog"></div></div>
 <div class="dialog-backdrop" id="citeExportDlg"><div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="citeExportTitle"></div></div>
@@ -75,6 +75,7 @@
 <script src="/web/js/common/desktop-bridge.js"></script>
 <script src="/web/js/common/i18n.js"></script>
 <script src="/web/vendor/katex/katex.min.js"></script>
+<script src="/web/vendor/markdown-it.js"></script>
 <script src="/web/js/common/util.js"></script>
 <script src="/web/js/common/dropdown.js"></script>
 <script src="/web/js/common/markup.js"></script>

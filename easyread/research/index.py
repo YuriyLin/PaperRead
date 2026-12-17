@@ -54,6 +54,15 @@ def _db() -> sqlite3.Connection:
     return db
 
 
+def _model_dir() -> Path:
+    return state_dir() / "models" / "multilingual-e5-small"
+
+
+def _model_cached() -> bool:
+    model_dir = _model_dir()
+    return all((model_dir / filename).is_file() for filename in MODEL_FILES)
+
+
 def _embedder():
     global _MODEL
     if _MODEL is not None:
@@ -80,21 +89,23 @@ def _embedder():
         # the snapshot directory on Windows when symlinks are unavailable. Fetch
         # each required file into a normal local directory so inference is reliable
         # on standard, non-Developer-Mode Windows installations.
-        from huggingface_hub import hf_hub_download
-        model_dir = state_dir() / "models" / "multilingual-e5-small"
-        model_dir.mkdir(parents=True, exist_ok=True)
-        for filename in MODEL_FILES:
-            hf_hub_download(
-                repo_id=MODEL,
-                filename=filename,
-                revision=MODEL_REVISION,
-                local_dir=str(model_dir),
-            )
+        model_dir = _model_dir()
+        if not _model_cached():
+            from huggingface_hub import hf_hub_download
+            model_dir.mkdir(parents=True, exist_ok=True)
+            for filename in MODEL_FILES:
+                if not (model_dir / filename).is_file():
+                    hf_hub_download(
+                        repo_id=MODEL,
+                        filename=filename,
+                        revision=MODEL_REVISION,
+                        local_dir=str(model_dir),
+                    )
         _MODEL = TextEmbedding(
             model_name=MODEL,
             cache_dir=str(state_dir() / "models"),
             threads=2,
-            local_files_only=False,
+            local_files_only=True,
             specific_model_path=str(model_dir),
         )
     return _MODEL
@@ -197,8 +208,7 @@ def _index_easyread(db: sqlite3.Connection, lib, encoder, cancel_event=None, pro
             full_sha = str(meta.get("source_sha256") or "")
             if len(full_sha) != 64:
                 full_sha = ""
-            reader = ws.load("reader") or {}
-            fingerprint = sha256_text(str(ws.versions().get("paper", "")) + str(reader.get("rev", 0)) +
+            fingerprint = sha256_text(str(ws.versions().get("paper", "")) +
                                       str(paper.get("translation", {}).get("done_pages", [])))
             old = db.execute("SELECT file_hash FROM files WHERE path=?", (rel,)).fetchone()
             missing_vectors = db.execute("SELECT 1 FROM chunks WHERE path=? AND embedding IS NULL LIMIT 1", (rel,)).fetchone()
@@ -222,8 +232,8 @@ def _index_easyread(db: sqlite3.Connection, lib, encoder, cancel_event=None, pro
                 block_id, page = str(block.get("id") or ""), int(block.get("page") or 0)
                 cap = 320 if _contains_cjk(text) else 1050
                 step = max(1, cap - min(100, cap // 4))
-                for part_index, start in enumerate(range(0, len(text), step)):
-                    content = text[start:start + cap].strip()
+                for part_index, offset in enumerate(range(0, len(text), step)):
+                    content = text[offset:offset + cap].strip()
                     if content:
                         extracted.append((f"paper:{ws.id}:{block_id}:{part_index}", section, page, block_id, content))
             passages = [f"passage: {title[:60]} | {heading[:60]} | {content}"
@@ -383,7 +393,7 @@ def search(query: str, limit: int = 10, kind: str = "", library=None) -> dict:
         vector_error = ""
         has_vectors = db.execute("SELECT 1 FROM chunks WHERE embedding IS NOT NULL LIMIT 1").fetchone()
         needs_vectors = db.execute("SELECT 1 FROM chunks WHERE embedding IS NULL LIMIT 1").fetchone()
-        model_cached = (state_dir() / "models" / f"models--{MODEL.replace('/', '--')}").exists()
+        model_cached = _model_cached()
         needs_model = bool(has_vectors and _MODEL is None and not model_cached)
         try:
             if needs_model:

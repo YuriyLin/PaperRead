@@ -51,15 +51,15 @@
   function create() {
     dialog = document.createElement("dialog");
     dialog.className = "figure-viewer";
-    dialog.setAttribute("aria-label", PR.t("查看图片"));
-    dialog.innerHTML = '<div class="figure-viewer-tools"><button class="btn icon" data-zoom="out" aria-label="' + PR.t("缩小图片") + '">−</button><span class="figure-viewer-scale" aria-live="polite"></span><button class="btn icon" data-zoom="in" aria-label="' + PR.t("放大图片") + '">+</button><button class="btn sm" data-zoom="fit">' + PR.t("适合窗口") + '</button><button class="btn sm" data-zoom="actual">100%</button><span class="grow"></span><button class="btn sm line" data-zoom="pin" hidden>' + PR.t("在侧栏打开") + '</button><button class="btn icon" data-zoom="close" aria-label="' + PR.t("关闭") + '">×</button></div><div class="figure-viewer-scroll" tabindex="0"><div class="figure-viewer-canvas"><img alt="" draggable="false"></div></div>';
+    dialog.setAttribute("aria-label", PR.t("檢視圖片"));
+    dialog.innerHTML = '<div class="figure-viewer-tools"><button class="btn icon" data-zoom="out" aria-label="' + PR.t("縮小圖片") + '">−</button><span class="figure-viewer-scale" aria-live="polite"></span><button class="btn icon" data-zoom="in" aria-label="' + PR.t("放大圖片") + '">+</button><button class="btn sm" data-zoom="fit">' + PR.t("適合視窗") + '</button><button class="btn sm" data-zoom="actual">100%</button><span class="grow"></span><button class="btn sm line" data-zoom="pin" hidden>' + PR.t("在側欄開啟") + '</button><button class="btn icon" data-zoom="close" aria-label="' + PR.t("關閉") + '">×</button></div><div class="figure-viewer-scroll" tabindex="0"><div class="figure-viewer-canvas"><img alt="" draggable="false"></div></div>';
     document.body.appendChild(dialog);
     image = dialog.querySelector("img");
     viewport = dialog.querySelector(".figure-viewer-scroll");
     label = dialog.querySelector(".figure-viewer-scale");
     pinBtn = dialog.querySelector('[data-zoom="pin"]');
     image.onload = applyInitialView;
-    image.onerror = () => { dialog.close(); PR.toast(PR.t("图片未能加载，请查看原页")); };
+    image.onerror = () => { dialog.close(); PR.toast(PR.t("圖片未能載入，請檢視原頁")); };
     dialog.addEventListener("close", () => { drag = null; origin?.focus({ preventScroll: true }); });
     dialog.addEventListener("click", e => {
       const action = e.target.closest("[data-zoom]")?.dataset.zoom;
@@ -125,7 +125,7 @@
       const canPin = !!(currentBlockId && PR.pinDockFigure && PR.media?.isMedia(PR.blockById?.[currentBlockId]));
       pinBtn.hidden = !canPin;
     }
-    image.alt = customAlt || source.alt || PR.t("查看图片");
+    image.alt = customAlt || source.alt || PR.t("檢視圖片");
     image.src = customSrc || source.currentSrc || source.src;
     scale = 1;
     dialog.showModal();
@@ -135,8 +135,8 @@
     document.querySelectorAll(selector).forEach(img => {
       img.tabIndex = 0;
       img.setAttribute("role", "button");
-      img.setAttribute("aria-label", PR.t("点击放大图片"));
-      img.title = PR.t("点击放大图片");
+      img.setAttribute("aria-label", PR.t("點選放大圖片"));
+      img.title = PR.t("點選放大圖片");
     });
   }
   PR.on("rendered", prepare);
@@ -145,7 +145,7 @@
     const zoomSrcBtn = e.target.closest?.("[data-zoom-src]");
     if (zoomSrcBtn && zoomSrcBtn.dataset && zoomSrcBtn.dataset.zoomSrc) {
       e.preventDefault(); e.stopImmediatePropagation();
-      open(zoomSrcBtn, zoomSrcBtn.dataset.zoomSrc, zoomSrcBtn.getAttribute("aria-label") || PR.t("查看图片"), false, null);
+      open(zoomSrcBtn, zoomSrcBtn.dataset.zoomSrc, zoomSrcBtn.getAttribute("aria-label") || PR.t("檢視圖片"), false, null);
       return;
     }
     const zoomBtn = e.target.closest?.("[data-zoom-page]");
@@ -157,7 +157,7 @@
         return;
       }
       e.preventDefault(); e.stopImmediatePropagation();
-      open(zoomBtn, src, PR.t("原文第 {n} 页", { n: pageNum }), true, blockBoxOf(zoomBtn, pageNum));
+      open(zoomBtn, src, PR.t("原文第 {n} 頁", { n: pageNum }), true, blockBoxOf(zoomBtn, pageNum));
       return;
     }
     const source = e.target.closest?.(selector);
@@ -177,7 +177,7 @@
       const zoomSrcBtn = e.target.closest?.("[data-zoom-src]");
       if (zoomSrcBtn && zoomSrcBtn.dataset && zoomSrcBtn.dataset.zoomSrc) {
         e.preventDefault(); e.stopImmediatePropagation();
-        open(zoomSrcBtn, zoomSrcBtn.dataset.zoomSrc, zoomSrcBtn.getAttribute("aria-label") || PR.t("查看图片"), false, null);
+        open(zoomSrcBtn, zoomSrcBtn.dataset.zoomSrc, zoomSrcBtn.getAttribute("aria-label") || PR.t("檢視圖片"), false, null);
         return;
       }
       const zoomBtn = e.target.closest?.("[data-zoom-page]");
@@ -186,7 +186,7 @@
         const src = pageSource(pageNum);
         if (src) {
           e.preventDefault(); e.stopImmediatePropagation();
-          open(zoomBtn, src, PR.t("原文第 {n} 页", { n: pageNum }), true, blockBoxOf(zoomBtn, pageNum));
+          open(zoomBtn, src, PR.t("原文第 {n} 頁", { n: pageNum }), true, blockBoxOf(zoomBtn, pageNum));
         }
       } else if (e.target.matches?.(selector)) {
         e.preventDefault(); e.stopImmediatePropagation(); open(e.target);

@@ -1,4 +1,4 @@
-"""本地服务：只监听 127.0.0.1。文献库页、阅读页、数据接口、导入、后台任务。"""
+"""本地服務：只監聽 127.0.0.1。文獻庫頁、閱讀頁、資料介面、匯入、後臺任務。"""
 from __future__ import annotations
 
 import json
@@ -10,9 +10,11 @@ import threading
 
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from contextlib import nullcontext
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import __version__, answer_styles, figures, chat, chat_models, chat_store, cli_models, config, detect, documents, engines, i18n, langs, notehelp, open_link, paperdata, pdfwork, prefs, settings_api, trash, library_api, translate_api, updates, usage, wsock, jobs_api, presets as api_presets
+from . import __version__, answer_styles, citation_import, citations, figures, chat, chat_models, chat_store, cli_models, config, detect, documents, engines, i18n, langs, library_search, notehelp, open_link, paperdata, pdfwork, prefs, settings_api, trash, library_api, translate_api, updates, usage, wsock, jobs_api, presets as api_presets
 from .bulk import api as bulk_api
 from .research import api as research_api
 from . import research_v2
@@ -37,7 +39,7 @@ def host_name(header: str | None) -> str:
     h = (header or "").strip().lower()
     if "://" in h:
         # 設定值偶爾會以完整 URL 傳入；只取 hostname，避免 allowlist
-        # 收到「https」或帶路徑的錯誤項目。
+        # 收到「https」或帶路徑的錯誤專案。
         h = urlparse(h).hostname or ""
     elif h.startswith("["):
         h = h[1:].split("]", 1)[0]
@@ -47,7 +49,7 @@ def host_name(header: str | None) -> str:
 
 
 def allowed_hosts(bind_host: str | None = None, public_host: str | None = None, extra: str | None = None) -> frozenset:
-    """可接受的 Host：本機迴環、明確綁定的位址、PAPERREAD_PUBLIC_HOST，以及 PAPERREAD_ALLOWED_HOSTS（逗號分隔）。
+    """可接受的 Host：本機迴環、明確繫結的位址、PAPERREAD_PUBLIC_HOST，以及 PAPERREAD_ALLOWED_HOSTS（逗號分隔）。
 
     擋 DNS rebinding：惡意網域解析到 127.0.0.1 時，瀏覽器送來的 Host 仍是那個網域，
     若不檢查，對方頁面可以讀到 /api/library 的 token，再拿去發 POST。
@@ -76,13 +78,13 @@ class App:
         self.jobs = Jobs(self.lib)
         self.token = os.urandom(12).hex()
         self.location = library_api.LibraryLocation(self)
-        self.presence = None  # presence.Presence，serve() 里设
+        self.presence = None  # presence.Presence，serve() 裡設
 
 
 class Handler(BaseHTTPRequestHandler):
     app: App
     protocol_version = "HTTP/1.1"
-    allowed_hosts: frozenset = LOOPBACK_HOSTS  # launch.serve() 依綁定位址與環境變數覆寫
+    allowed_hosts: frozenset = LOOPBACK_HOSTS  # launch.serve() 依繫結位址與環境變數覆寫
 
     def _host_ok(self) -> bool:
         """瀏覽器必須提供 Host，且只能使用啟動時建立的白名單。"""
@@ -97,7 +99,7 @@ class Handler(BaseHTTPRequestHandler):
         if args and str(args[1]).startswith(("4", "5")):
             sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
 
-    # ---------- 输出 ----------
+    # ---------- 輸出 ----------
     def _send(self, code: int, body: bytes, ctype: str, cache: bool = False):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
@@ -140,13 +142,21 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _chat(self, ws, body: dict):
-        """流式回答：一行一个 JSON，{"t": 片段} … 最后 {"done": true, "id": …} 或 {"error": …}。"""
+        """流式回答：一行一個 JSON，{"t": 片段} … 最後 {"done": true, "id": …} 或 {"error": …}。"""
         text = (body.get("text") or "").strip()
         if not text:
-            raise ValueError(tr("问题是空的"))
+            raise ValueError(tr("問題是空的"))
         thread = chat_store.get(ws, body.get("thread"))
         style = answer_styles.parse(body.get("answer_style", (thread or {}).get("answer_style")))
         cfg = config.load()
+        settings = cfg.get("answer_prompts") or {}
+        if not thread and "answer_style" not in body:
+            style = settings.get("default", answer_styles.DEFAULT)
+        template = next((item for item in settings.get("templates", []) if item.get("id") == style), None)
+        if answer_styles.custom_id(style) and template is None:
+            if "answer_style" in body:
+                raise ValueError(tr("這個範本已刪除，請重新選擇回答方式"))
+            style = answer_styles.DEFAULT
         ecfg, m = chat_models.engine_cfg(cfg, body.get("model"))
         from . import chat_options
         options = chat_options.apply(ecfg, body.get("chat_options"))
@@ -158,11 +168,14 @@ class Handler(BaseHTTPRequestHandler):
         first = refs[0] if refs else {}
         user = {"content": text, "anchor": body.get("anchor") or first.get("anchor"), "quote": (body.get("quote") or first.get("quote") or "")[:1000],
                 "note": body.get("note"), "refs": refs, "answer_style": style, "chat_options": options, "images": images}
+        if template:
+            user["answer_style_name"] = template["name"]
         user["documents"] = documents.extract(body.get("documents"))
         past = (thread or {}).get("messages", [])
         convo = [{"role": x["role"], "content": x["content"]} for x in past] + [{"role": "user", "content": text}]
-        prompt_text = chat.prompt(ws, convo, user["anchor"], user["quote"], ecfg["engine"], refs, answer_style=style)
-        prompt_text += documents.context((past + [user])[-chat.HISTORY:])
+        scope = body.get("library_scope")
+        if scope is not None:
+            user["library_scope"] = scope
         images = chat.receive_images(ws, body.get("images"), ecfg)
         user["images"] = images
         self.send_response(200)
@@ -172,6 +185,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.close_connection = True
         cancel = threading.Event()
+        sources = None
+        missing = []
         pieces: list[str] = []
         meter = usage.Meter(ecfg["engine"])
 
@@ -180,6 +195,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.flush()
         try:
             send({"model": model, "thread": tid, "answer_style": style,
+                  **({"answer_style_name": template["name"]} if template else {}),
                   "documents": [{k: f[k] for k in ("name", "truncated")} for f in user["documents"]]})
             def seen(actual):
                 chat_models.remember(m.get("model", ""), actual)
@@ -187,19 +203,40 @@ class Handler(BaseHTTPRequestHandler):
                     send({"model": chat_models.label(m)})
             attachments = chat.image_paths(ws, past + [user])
             image_options = {"images": attachments} if attachments else {}
-            for piece in chat.stream(ecfg, prompt_text, ws.root, cancel, seen, meter, **image_options):
-                pieces.append(piece)
-                send({"t": piece})
-            msg = chat_store.append(ws, tid, user, "".join(pieces), m["id"], model, meter.snapshot())
+            with (TemporaryDirectory(prefix="easyread-chat-") if scope is not None else nullcontext(ws.root)) as directory:
+                cwd = Path(directory)
+                evidence = None
+                if scope is not None:
+                    ecfg.setdefault(ecfg["engine"], {})["lean"] = True
+                    query = "\n".join([text] + [r["quote"] for r in refs if r["quote"]])
+                    found = library_search.retrieve(self.app.lib, self.app.lib.passage_index, scope, query, ecfg, cwd, meter, cancel)
+                    sources = found["sources"]
+                    missing = found["missing"]
+                    send({"sources": sources, "missing": missing})
+                    evidence = library_search.evidence_prompt(found)
+                prompt_text = chat.prompt(ws, convo, user["anchor"], user["quote"], ecfg["engine"], refs,
+                                          answer_style=style, context_scope=body.get("context_scope", "paper"), evidence=evidence,
+                                          custom_prompt=template["prompt"] if template else "")
+                prompt_text += documents.context((past + [user])[-chat.HISTORY:])
+                if scope is not None and not sources and not (refs or attachments or user["documents"]):
+                    pieces.append(tr("沒有找到相關段落"))
+                    send({"t": pieces[-1]})
+                else:
+                    if scope is not None:
+                        image_options["library_scope"] = True
+                    for piece in chat.stream(ecfg, prompt_text, cwd, cancel, seen, meter, **image_options):
+                        pieces.append(piece)
+                        send({"t": piece})
+            msg = chat_store.append(ws, tid, user, "".join(pieces), m["id"], model, meter.snapshot(), sources=sources, missing=missing)
             send({"done": True, "id": msg["id"], "usage": msg.get("usage")})
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            cancel.set()  # 读者点了停止或关了页面
+            cancel.set()  # 讀者點了停止或關了頁面
             if pieces:
-                chat_store.append(ws, tid, {**user, "note": None}, "".join(pieces) + "\n\n" + tr("（已停止）"), m["id"], model, meter.snapshot())
+                chat_store.append(ws, tid, {**user, "note": None}, "".join(pieces) + "\n\n" + tr("（已停止）"), m["id"], model, meter.snapshot(), sources=sources, missing=missing)
         except engines.Cancelled:
             pass
         except Exception as e:  # noqa: BLE001
-            log.exception("对话出错 %s", ws.id)
+            log.exception("對話出錯 %s", ws.id)
             try:
                 send({"error": str(e)[:500]})
             except OSError:
@@ -215,20 +252,33 @@ class Handler(BaseHTTPRequestHandler):
     def _body(self) -> bytes:
         n = int(self.headers.get("Content-Length", "0"))
         if n > MAX_UPLOAD:
-            raise ValueError(tr("文件太大"))
+            raise ValueError(tr("檔案太大"))
         return self.rfile.read(n) if n else b""
 
-    def _import_result(self, ws, fresh, translate_after, scope, read=False, model="", target=""):
+    def _import_result(self, ws, fresh, translate_after, scope, read=False, model="", target="", citation=None):
         # A failed first preparation still leaves a library entry. Re-importing
         # that PDF must retry preparation instead of silently skipping it.
         paper = ws.load("paper") or {}
-        active = (ws.load("job") or {}).get("state") in ("queued", "running")
+        job = ws.load("job") or {}
+        active = job.get("state") in ("queued", "running")
         queued = fresh or (not paper.get("meta", {}).get("pages") and not active)
+        translation = None
+        if citation and translate_after:
+            translation = citation_import.translation_state(paper, job)
+            queued = translation == "queued"
         if queued:
             if translate_after and not read:
-                langs.remember(ws, target)  # 导入框里选的译文语言
+                langs.remember(ws, target)  # 匯入框裡選的譯文語言
             self.app.jobs.enqueue(ws, translate_after=translate_after, scope=scope, read=read, model=model)
-        return self._json(200, {"id": ws.id, "new": fresh, "queued": queued})
+        result = {"id": ws.id, "new": fresh, "queued": queued}
+        if translation:
+            result["translation"] = translation
+        if citation:
+            try:
+                citations.link_reference(self.app.lib, citation[0], citation[1], citation[2], ws.id)
+            except (ValueError, OSError) as e:
+                result["citation_error"] = str(e)
+        return self._json(200, result)
 
     # ---------- GET ----------
     def do_HEAD(self):
@@ -243,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as e:
             self._json(409, {"error": str(e), "library_status": self.app.location.status})
         except Exception as e:  # noqa: BLE001
-            log.exception("请求出错 %s", self.path)
+            log.exception("請求出錯 %s", self.path)
             self._json(500, {"error": f"{type(e).__name__}: {e}"})
 
     def _get(self):
@@ -264,7 +314,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._page(WEB / "research.html")
         if path.startswith("/read/"):
             return self._page(WEB / "reader.html")
-        if path == "/open":  # 外部工具打开指定论文/段落；桌面版的 easyread://open 也转到这里
+        if path == "/open":  # 外部工具開啟指定論文/段落；桌面版的 easyread://open 也轉到這裡
             return self._redirect(open_link.target(lib, parse_qs(url.query)))
         if path == "/api/version":
             return self._json(200, open_link.version())
@@ -286,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
                                     "engine": cfg.get("engine"), "engine_label": cli_models.engine_label(cfg),
                                     "mineru_cloud": bool(mu.get("enabled") and (mu.get("mode") or "cloud") == "cloud"),
                                     "first_run": config.is_first_run(), "version": __version__, "trash": len(trash.items(lib.root)) + planning_store.summary_trash_count(lib.root)})
-        if path == "/api/update":  # 有没有新版本（一天最多问一次 GitHub）
+        if path == "/api/update":  # 有沒有新版本（一天最多問一次 GitHub）
             return self._json(200, updates.check(force=parse_qs(url.query).get("force") == ["1"]))
         if path == "/api/trash":
             paper_items = [{**item, "type": "paper"} for item in trash.items(lib.root)]
@@ -311,8 +361,10 @@ class Handler(BaseHTTPRequestHandler):
             ws = lib.ws(parts[3]) if len(parts) > 4 else None
             if not ws:
                 self.close_connection = True
-                return self._json(404, {"error": tr("没有这篇论文")})
+                return self._json(404, {"error": tr("沒有這篇論文")})
             action = parts[4]
+            if action == "citations":
+                return self._json(200, citations.graph_for(lib, ws.id))
             if action == "state":
                 if config.load().get("target") == "zh-TW" and app.location.status == "idle" and (ws.load("job") or {}).get("state") not in ("queued", "running"):
                     from . import traditional
@@ -335,7 +387,7 @@ class Handler(BaseHTTPRequestHandler):
                 state = {**{n: ws.load(n) for n in ("paper", "discussion", "reader", "layout", "item", "job")},
                          "versions": ws.versions(), "token": app.token, "id": ws.id, "library_status": app.location.status,
                          "engine": config.load().get("engine")}
-                # 旧论文的图按定位框补截图；等内容和版本号都取完再开始，页面轮询到 paper 变了就会重画
+                # 舊論文的圖按定位框補截圖；等內容和版本號都取完再開始，頁面輪詢到 paper 變了就會重畫
                 if app.location.status == "idle" and (state["job"] or {}).get("state") not in ("queued", "running"):
                     figures.fill_later(ws, app.location)
                 return self._json(200, state)
@@ -343,14 +395,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {**ws.versions(), "library_status": app.location.status})
             if action == "chat":
                 return self._json(200, {"threads": chat_store.threads(ws), **chat_models.listing(config.load()), "limits": usage.latest()})
+            if action == "answer-templates":
+                meta = (ws.load("paper") or {}).get("meta")
+                qs = parse_qs(url.query)
+                ui_lang = qs.get("lang", [None])[0] or i18n.lang()
+                return self._json(200, {key: answer_styles.builtin_prompt(key, meta, ui_lang=ui_lang) for key in answer_styles.VALUES})
             if action == "log":
                 return self._json(200, {"text": format_log_english(tail(ws.root / "job.log", 300))})
             if action == "export":
                 if app.location.status != "idle":
                     raise app.location._error()
+                qs = parse_qs(url.query)
+                if qs.get("format") == ["epub"]:
+                    from .epub import build_epub
+                    out = build_epub(ws)
+                    return self._download(out.read_bytes(), out.name, "application/epub+zip")
                 from .build import build
-                lang = parse_qs(url.query).get("lang", [None])[0] or i18n.choice() or i18n.lang()
-                out = build(ws, mobile=parse_qs(url.query).get("mobile") == ["1"], lang=lang)
+                lang = qs.get("lang", [None])[0] or i18n.choice() or i18n.lang()
+                out = build(ws, mobile=qs.get("mobile") == ["1"], lang=lang)
                 return self._download(out.read_bytes(), out.name, "text/html; charset=utf-8")
             if action == "part" and len(parts) > 5 and parts[5] in ("paper", "discussion", "reader", "layout", "job", "item"):
                 return self._json(200, {"data": ws.load(parts[5]), "version": ws.versions()[parts[5]]})
@@ -362,7 +424,7 @@ class Handler(BaseHTTPRequestHandler):
                     from .selectable_text import page_file
                     return self._file(page_file(ws.root, ws.source_pdf, int(rel[13:-11])))
                 return self._file(_safe(ws.root, rel), cache=True)
-            if ws and app.location.status == "idle" and rel.startswith("pages/") and "w=" in url.query:  # 原页面板用的小一号图，第一次请求时生成
+            if ws and app.location.status == "idle" and rel.startswith("pages/") and "w=" in url.query:  # 原頁面板用的小一號圖，第一次請求時生成
                 try:
                     w = int(parse_qs(url.query)["w"][0])
                 except (KeyError, IndexError, ValueError):
@@ -383,7 +445,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._host_ok():
             self.close_connection = True
             return
-        if self.headers.get("X-Token") != self.app.token:  # 挡住别的网页跨站写
+        if self.headers.get("X-Token") != self.app.token:  # 擋住別的網頁跨站寫
             self.close_connection = True
             try:
                 self._body()
@@ -396,13 +458,13 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError) as e:
             self._json(400, {"error": str(e)})
         except Exception as e:  # noqa: BLE001
-            log.exception("请求出错 %s", self.path)
+            log.exception("請求出錯 %s", self.path)
             self._json(500, {"error": f"{type(e).__name__}: {e}"})
 
     def _presence(self):
-        """页面开着就一直连着这条 WebSocket；断开就是页面关了（见 presence.py）。"""
+        """頁面開著就一直連著這條 WebSocket；斷開就是頁面關了（見 presence.py）。"""
         host = self.headers.get("Host") or ""
-        if self.headers.get("Origin") not in (None, f"http://{host}"):  # 别的网站不能来占着
+        if self.headers.get("Origin") not in (None, f"http://{host}"):  # 別的網站不能來佔著
             self.close_connection = True
             return self._json(403, {"error": "bad origin"})
         p = self.app.presence
@@ -437,18 +499,18 @@ class Handler(BaseHTTPRequestHandler):
 
         if path in library_api.POST:
             return self._json(200, library_api.post(app, path, json.loads(self._body() or b"{}")))
-        if path in jobs_api.POST:  # 一键停止翻译
+        if path in jobs_api.POST:  # 一鍵停止翻譯
             return self._json(200, jobs_api.post(app, path, json.loads(self._body() or b"{}")))
-        if path in bulk_api.POST:  # 从 Zotero 迁移、导入文件夹
+        if path in bulk_api.POST:  # 從 Zotero 遷移、匯入資料夾
             return self._json(200, bulk_api.post(app, path, json.loads(self._body() or b"{}")))
-        if path == "/api/update":  # 开关“自动检查新版本”
+        if path == "/api/update":  # 開關“自動檢查新版本”
             config.save({"check_updates": bool(json.loads(self._body() or b"{}").get("enabled"))})
             return self._json(200, updates.check())
-        if path == "/api/presence/keep":  # easyread serve 复用了关页会退出的服务：改成常驻
+        if path == "/api/presence/keep":  # easyread serve 複用了關頁會退出的服務：改成常駐
             if app.presence:
                 app.presence.keep()
             return self._json(200, {"ok": True})
-        if path == "/api/import":  # 请求体就是 PDF 文件
+        if path == "/api/import":  # 請求體就是 PDF 檔案
             data = self._body()
             ws, fresh = lib.create_from_pdf(data, q.get("name", "paper.pdf"))
             return self._import_result(ws, fresh, q.get("translate", "1") == "1", q.get("scope"),
@@ -459,7 +521,7 @@ class Handler(BaseHTTPRequestHandler):
             ws, fresh = lib.create_from_pdf(data, name, meta)
             return self._import_result(ws, fresh, bool(body.get("translate", True)), body.get("scope"),
                                        read=bool(body.get("read")), model=str(body.get("model") or ""), target=str(body.get("target") or ""))
-        if path in settings_api.POST:  # 设置页：保存配置、模型名单、试一下、取模型列表
+        if path in settings_api.POST:  # 設定頁：儲存配置、模型名單、試一下、取模型列表
             return self._json(200, settings_api.POST[path](json.loads(self._body() or b"{}")))
         if path == "/api/prefs":
             return self._json(200, prefs.save(json.loads(self._body() or b"{}")))
@@ -482,7 +544,7 @@ class Handler(BaseHTTPRequestHandler):
                 deleted = planning_store.summary_trash_empty(lib.root) + trash.empty(lib.root)
                 return self._json(200, {"deleted": deleted})
             if item_type != "paper":
-                raise ValueError(tr("回收站項目類型不正確"))
+                raise ValueError(tr("回收站專案型別不正確"))
             if act == "restore":
                 return self._json(200, {"id": trash.restore(lib.root, name)})
             if act == "purge":
@@ -494,8 +556,10 @@ class Handler(BaseHTTPRequestHandler):
             ws = lib.ws(parts[3]) if len(parts) > 4 else None
             if not ws:
                 self.close_connection = True
-                return self._json(404, {"error": tr("没有这篇论文")})
+                return self._json(404, {"error": tr("沒有這篇論文")})
             action = parts[4]
+            if action in ("citation-import", "citation-import-pdf"):
+                return citation_import.handle(self, ws, action, q)
             body = json.loads(self._body() or b"{}")
             if action == "chat" and len(parts) > 5:
                 sub, tid = parts[5], body.get("thread", "")
@@ -513,7 +577,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, export(ws, body))
             if action == "figure-crop":
                 if (ws.load("job") or {}).get("state") in ("queued", "running"):
-                    raise ValueError(tr("请等本篇翻译完成后再裁图"))
+                    raise ValueError(tr("請等本篇翻譯完成後再裁圖"))
                 from . import manual_crop
                 return self._json(200, manual_crop.save(ws, body))
             if action == "notehelp":
@@ -545,7 +609,7 @@ class Handler(BaseHTTPRequestHandler):
             if action == "ops":
                 ops = body.get("ops") or []
                 if not isinstance(ops, list):
-                    raise ValueError(tr("ops 必须是数组"))
+                    raise ValueError(tr("ops 必須是陣列"))
                 res = ws.apply_reader_ops(ops, client=str(body.get("client", ""))[:40])
                 res["versions"] = ws.versions()
                 return self._json(200, res)
@@ -553,7 +617,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, ws.patch_item(body))
             if action == "translate":
                 return self._json(200, translate_api.enqueue(app.jobs, ws, body))
-            if action == "reveal":  # 在资源管理器 / 访达里打开这篇的文件夹
+            if action == "reveal":  # 在資源管理器 / 訪達裡開啟這篇的資料夾
                 _reveal(ws.root)
                 return self._json(200, {"ok": True})
             if action == "cancel":

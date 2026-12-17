@@ -89,41 +89,41 @@ MINDMAP_LANGUAGE_GUIDES = {
         "lang_rule": (
             "1. 全文節點（包含根節點、一級分支名稱與所有子節點）一律使用韓語（한국어）生成。\n"  # i18n-ok: model prompt content
             "2. 保留標準英文學術術語與縮寫（如 Transformer, Self-Attention, BLEU, SOTA, FLOPs, Zero-shot 等），避免生硬直譯。\n"  # i18n-ok: model prompt content
-            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的數據、資料集或實驗結果。"  # i18n-ok: model prompt content
+            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的資料、資料集或實驗結果。"  # i18n-ok: model prompt content
         ),
     },
     "ja": {
         "name": "日語（日本語，Japanese）",  # i18n-ok: model prompt content
         "branches": [
             "`研究背景と課題`：研究の動機、解決を目指す中心課題や既存技術のボトルネック。",  # i18n-ok: model prompt content
-            "`コアアーキテクチャと理論`：システム・モデル全体の構造、理論的基礎、主要コンポーネント。",  # i18n-ok: model prompt content
-            "`手法と主要メカニズム`：アルゴリズムのフロー、主要な設計、損失関数や数式表現。",  # i18n-ok: model prompt content
+            "`コアアーキテクチャと理論`：システム・モデル全體の構造、理論的基礎、主要コンポーネント。",  # i18n-ok: model prompt content
+            "`手法と主要メカニズム`：アルゴリズムのフロー、主要な設計、損失関數や數式表現。",  # i18n-ok: model prompt content
             "`実験設計とベンチマーク`：ベンチマーク、評価データセット、ベースライン、評価指標。",  # i18n-ok: model prompt content
             "`主要な発見と成果`：主要な実験結果、SOTA との比較、アブレーション (Ablation) 解析の洞察。",  # i18n-ok: model prompt content
-            "`研究の貢献と新規性`：主要な學術的貢献、手法の新規性や実用的な価値。",  # i18n-ok: model prompt content
-            "`限界と今後の課題`：手法の適用範囲・制限、未解決の課題や将来の研究方向。",  # i18n-ok: model prompt content
+            "`研究の貢獻と新規性`：主要な學術的貢獻、手法の新規性や実用的な価値。",  # i18n-ok: model prompt content
+            "`限界と今後の課題`：手法の適用範囲・制限、未解決の課題や將來の研究方向。",  # i18n-ok: model prompt content
         ],
         "lang_rule": (
             "1. 全文節點（包含根節點、一級分支名稱與所有子節點）一律使用日語（日本語）生成。\n"  # i18n-ok: model prompt content
             "2. 保留標準英文學術術語與縮寫（如 Transformer, Self-Attention, BLEU, SOTA, FLOPs 等），避免不自然的直譯。\n"  # i18n-ok: model prompt content
-            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的數據、資料集或實驗結果。"  # i18n-ok: model prompt content
+            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的資料、資料集或實驗結果。"  # i18n-ok: model prompt content
         ),
     },
     "zh": {
         "name": "中文（簡體中文）",  # i18n-ok: model prompt content
         "branches": [
-            "`研究背景与问题`：研究动机、欲解决的核心问题或现有技术瓶颈。",  # i18n-ok: model prompt content
-            "`核心架构与理论`：整体系统或模型架构、理论基础、核心组件模块。",  # i18n-ok: model prompt content
-            "`方法与关键机制`：算法流程、关键设计、损失函数或数学表达。",  # i18n-ok: model prompt content
-            "`实验设计与基准`：基准测试 (Benchmarks)、评估数据集、对照基准 (Baselines)、评估指标。",  # i18n-ok: model prompt content
-            "`核心发现与成果`：主要实验结论、SOTA 对比成果、消融实验 (Ablation) 洞察。",  # i18n-ok: model prompt content
-            "`研究贡献与创新`：核心学术突破、方法创新或实务价值。",  # i18n-ok: model prompt content
-            "`局限性与未来方向`：方法边界、未解决问题或改进方向。",  # i18n-ok: model prompt content
+            "`研究背景與問題`：研究動機、欲解決的核心問題或現有技術瓶頸。",  # i18n-ok: model prompt content
+            "`核心架構與理論`：整體系統或模型架構、理論基礎、核心元件模組。",  # i18n-ok: model prompt content
+            "`方法與關鍵機制`：演算法流程、關鍵設計、損失函式或數學表達。",  # i18n-ok: model prompt content
+            "`實驗設計與基準`：基準測試 (Benchmarks)、評估資料集、對照基準 (Baselines)、評估指標。",  # i18n-ok: model prompt content
+            "`核心發現與成果`：主要實驗結論、SOTA 對比成果、消融實驗 (Ablation) 洞察。",  # i18n-ok: model prompt content
+            "`研究貢獻與創新`：核心學術突破、方法創新或實務價值。",  # i18n-ok: model prompt content
+            "`侷限性與未來方向`：方法邊界、未解決問題或改進方向。",  # i18n-ok: model prompt content
         ],
         "lang_rule": (
             "1. 全文一律使用簡體中文生成，包含根節點、一級分支名稱與所有子節點。\n"  # i18n-ok: model prompt content
             "2. 保留標準英文學術術語與縮寫（如 Transformer、Self-Attention、BLEU、Zero-shot、SOTA、FLOPs 等），不進行生硬直譯。\n"  # i18n-ok: model prompt content
-            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的數據、資料集或實驗結果。"  # i18n-ok: model prompt content
+            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的資料、資料集或實驗結果。"  # i18n-ok: model prompt content
         ),
     },
     "en": {
@@ -157,7 +157,7 @@ MINDMAP_LANGUAGE_GUIDES = {
         "lang_rule": (
             "1. 全文節點（包含根節點、一級分支名稱與所有子節點）一律使用西班牙語（Español）生成。\n"  # i18n-ok: model prompt content
             "2. 保留標準英文學術術語與縮寫（如 Transformer, Self-Attention, BLEU, SOTA, FLOPs 等），避免不自然的直譯。\n"  # i18n-ok: model prompt content
-            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的數據、資料集或實驗結果。"  # i18n-ok: model prompt content
+            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的資料、資料集或實驗結果。"  # i18n-ok: model prompt content
         ),
     },
     "fr": {
@@ -174,7 +174,7 @@ MINDMAP_LANGUAGE_GUIDES = {
         "lang_rule": (
             "1. 全文節點（包含根節點、一級分支名稱與所有子節點）一律使用法語（Français）生成。\n"  # i18n-ok: model prompt content
             "2. 保留標準英文學術術語與縮寫（如 Transformer, Self-Attention, BLEU, SOTA, FLOPs 等），避免生硬直譯。\n"  # i18n-ok: model prompt content
-            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的數據、資料集或實驗結果。"  # i18n-ok: model prompt content
+            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的資料、資料集或實驗結果。"  # i18n-ok: model prompt content
         ),
     },
     "de": {
@@ -191,24 +191,24 @@ MINDMAP_LANGUAGE_GUIDES = {
         "lang_rule": (
             "1. 全文節點（包含根節點、一級分支名稱與所有子節點）一律使用德語（Deutsch）生成。\n"  # i18n-ok: model prompt content
             "2. 保留標準英文學術術語與縮寫（如 Transformer, Self-Attention, BLEU, SOTA, FLOPs 等），避免不自然的直譯。\n"  # i18n-ok: model prompt content
-            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的數據、資料集或實驗結果。"  # i18n-ok: model prompt content
+            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的資料、資料集或實驗結果。"  # i18n-ok: model prompt content
         ),
     },
     "zh-TW": {
         "name": "繁體中文（臺灣學術用語）",  # i18n-ok: model prompt content
         "branches": [
             "`研究背景與問題`：研究動機、欲解決的核心問題或既有技術瓶頸。",  # i18n-ok: model prompt content
-            "`核心架構與理論`：整體系統或模型架構、理論基礎、核心組件模組。",  # i18n-ok: model prompt content
-            "`方法與關鍵機制`：演算法流程、關鍵設計、損失函數或數學表達。",  # i18n-ok: model prompt content
+            "`核心架構與理論`：整體系統或模型架構、理論基礎、核心元件模組。",  # i18n-ok: model prompt content
+            "`方法與關鍵機制`：演算法流程、關鍵設計、損失函式或數學表達。",  # i18n-ok: model prompt content
             "`實驗設計與基準`：基準測試 (Benchmarks)、評估資料集、對照基準 (Baselines)、評估指標。",  # i18n-ok: model prompt content
             "`核心發現與成果`：主要實驗結論、SOTA 對比成果、消融實驗 (Ablation) 洞察。",  # i18n-ok: model prompt content
             "`研究貢獻與創新`：核心學術突破、方法創新或實務價值。",  # i18n-ok: model prompt content
-            "`局限性與未來方向`：方法邊界、未解決問題或改進方向（若原文未提及可精簡或略過）。",  # i18n-ok: model prompt content
+            "`侷限性與未來方向`：方法邊界、未解決問題或改進方向（若原文未提及可精簡或略過）。",  # i18n-ok: model prompt content
         ],
         "lang_rule": (
             "1. 全文一律使用繁體中文（臺灣學術慣用語，如資料集、演算法、最佳化、消融實驗），包含根節點、一級分支名稱與所有子節點。\n"  # i18n-ok: model prompt content
             "2. 保留標準英文學術術語與縮寫（如 Transformer、Self-Attention、BLEU、Zero-shot、SOTA、FLOPs 等），不進行生硬直譯。\n"  # i18n-ok: model prompt content
-            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的數據、資料集或實驗結果。"  # i18n-ok: model prompt content
+            "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的資料、資料集或實驗結果。"  # i18n-ok: model prompt content
         ),
     },
 }
@@ -435,11 +435,11 @@ def _keyword_map_data(app, keyword_ids: list[str], paper_ids: list[str], name: s
     for keyword in selected:
         branch = node(keyword["name"], "keyword", root, {"keyword_id": keyword["id"]})
         for paper_id in paper_ids:
+            ws = app.lib.ws(paper_id)
+            if not ws or _keyword_excluded_paper(ws.load("item") or {}):
+                continue
             links = planning_store.keyword_links_for_paper(_root(app), paper_id, [keyword["id"]])
             if not links:
-                continue
-            ws = app.lib.ws(paper_id)
-            if not ws:
                 continue
             meta = (ws.load("paper") or {}).get("meta") or {}
             paper_node = node(str(meta.get("title_zh") or meta.get("title_en") or paper_id)[:140], "paper", branch, {"paper_id": paper_id})
@@ -1045,7 +1045,7 @@ def _source_terms(query: str) -> list[str]:
                 seen.add(name.casefold())
                 terms.append(name.upper() if name.upper() in SOURCE_ALIASES else name)
     if len(terms) > 10:
-        raise ValueError("一次最多查找 10 組出版來源名稱，請分批查找。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+        raise ValueError("一次最多查詢 10 組出版來源名稱，請分批查詢。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
     return terms
 
 
@@ -1101,7 +1101,7 @@ def _source_search(root: Path, query: str) -> dict:
         if errors:
             warnings.append("以下來源暫時查詢失敗，請重試：" + "、".join(t for t, _ in errors) + "。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         if "ECCV" in terms:
-            warnings.append("OpenAlex 的 ECCV 會議來源收錄可能不完整；部分論文登錄於書籍系列，這裡不會把整個書籍系列當成 ECCV。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            warnings.append("OpenAlex 的 ECCV 會議來源收錄可能不完整；部分論文登入於書籍系列，這裡不會把整個書籍系列當成 ECCV。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         result = {"results": results, "count": len(results), "queries": terms, "unmatched": unmatched, "failed_queries": [t for t, _ in errors], "warning": " ".join(warnings),
                   "source": "OpenAlex", "checked_at": _now().isoformat(), "stale": False}
         planning_store.cache_put(root, key, result)
@@ -1267,29 +1267,39 @@ def get(app, path_query: str):
         root = _root(app)
         paper_id = q.get("paper_id", "")
         no_text = []
+        visible_paper_ids = []
         for ws in app.lib.all():
             item, paper = ws.load("item") or {}, ws.load("paper") or {}
             if _keyword_excluded_paper(item):
                 continue
+            visible_paper_ids.append(ws.id)
             blocks = [b for b in (paper.get("blocks") or []) if isinstance(b, dict)]
             texts = [str(b.get("en") or b.get("text") or "") for b in blocks]
             if not any(raw.strip() for raw in texts):
                 meta = (paper or {}).get("meta") or {}
                 no_text.append({"id": ws.id, "title": meta.get("title_zh") or meta.get("title_en") or ws.id})
+        keywords = planning_store.keyword_list(root, q.get("archived") == "1")
+        visible_counts = planning_store.keyword_visible_counts(root, [k["id"] for k in keywords], visible_paper_ids)
+        for keyword in keywords:
+            keyword["papers"] = visible_counts.get(keyword["id"], 0)
         return {
-            "keywords": planning_store.keyword_list(root, q.get("archived") == "1"),
+            "keywords": keywords,
             "links": planning_store.keyword_links_for_paper(root, paper_id) if paper_id and app.lib.ws(paper_id) else [],
             "no_text": no_text,
         }
     if endpoint == "keywords/matches":
         ids = [x for x in q.get("ids", "").split(",") if x]
-        matches = planning_store.keyword_matches(_root(app), ids, q.get("mode", "all"), q.get("manual") == "1")
-        for row in matches:
+        matches = []
+        for row in planning_store.keyword_matches(_root(app), ids, q.get("mode", "all"), q.get("manual") == "1"):
             ws = app.lib.ws(row["paper_id"])
-            paper = ws.load("paper") if ws else {}
-            meta = (paper or {}).get("meta") or {}
+            if not ws or _keyword_excluded_paper(ws.load("item") or {}):
+                continue
+            paper = ws.load("paper") or {}
+            meta = paper.get("meta") or {}
             row["title"] = meta.get("title_zh") or meta.get("title_en") or row["paper_id"]
             row["links"] = planning_store.keyword_links_for_paper(_root(app), row["paper_id"], ids)
+            if row["links"]:
+                matches.append(row)
         return {"matches": matches}
     if endpoint == "keyword-maps":
         return {"maps": planning_store.keyword_maps(_root(app), q.get("id", ""))}
@@ -1397,7 +1407,7 @@ def get(app, path_query: str):
         if kind == "sources":
             return _source_search(_root(app), q.get("q", ""))
         if kind != "works":
-            raise ValueError("不支援的搜尋類型。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            raise ValueError("不支援的搜尋型別。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         exact = _identifier_search(_root(app), q.get("q", ""))
         if exact:
             return exact
@@ -1419,7 +1429,7 @@ def get(app, path_query: str):
         raw_id = urllib.parse.unquote(endpoint.split("/", 1)[1].strip())
         kind = q.get("relation", "related")
         if kind not in ("references", "related", "cited-by"):
-            raise ValueError("不支援的論文關聯類型。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            raise ValueError("不支援的論文關聯型別。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         wid = raw_id.rstrip("/").split("/")[-1]
         seed_title = q.get("start_title", "").strip()
         seed_doi = q.get("start_doi", "").strip()
@@ -2071,12 +2081,12 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
             f"1. 根節點：論文核心主題或簡化標題（使用目標語言），語法如 `  root((論文標題))`。\n"  # i18n-ok: prompt
             f"2. 主要分支（一級分支，請使用目標語言表達，依學術邏輯組織 5 至 7 個核心維度）：\n"  # i18n-ok: prompt
             f"{branch_lines}\n"
-            "3. 層級深度：建議展開至 3 至 4 層；主要分支下設 2 至 4 個子分支（二級節點），末端節點（三級/四級節點）列出具體變數、數據指標、方法細節。\n\n"  # i18n-ok: prompt
+            "3. 層級深度：建議展開至 3 至 4 層；主要分支下設 2 至 4 個子分支（二級節點），末端節點（三級/四級節點）列出具體變數、資料指標、方法細節。\n\n"  # i18n-ok: prompt
             "【節點內容與視覺渲染強化】\n"  # i18n-ok: prompt
             "1. 精煉原則：節點文字必須精簡有力（建議控制在 6 至 20 個字），使用名詞短語或精要摘要，嚴禁整段複製長句。\n"  # i18n-ok: prompt
             r"2. KaTeX 數學公式：遇到數學變數、維度、複雜度或重要公式時，自然運用行內 KaTeX 格式（如 $O(N^2)$、$d=512$、$\mathcal{L}_{\text{task}}$、$\alpha=0.5$）。" "\n"  # i18n-ok: prompt
             "3. 基礎 Markdown 語法：\n"  # i18n-ok: prompt
-            "   - 專有名詞、模組名稱、演算法或程式碼變數，適當使用行內代碼（如 `ResNet-50`、`CrossAttention`、`AdamW`）。\n"  # i18n-ok: prompt
+            "   - 專有名詞、模組名稱、演算法或程式碼變數，適當使用行內程式碼（如 `ResNet-50`、`CrossAttention`、`AdamW`）。\n"  # i18n-ok: prompt
             "   - 關鍵突破、重要量化成果或核心結論，適當使用粗體突顯（如 `提升 **+3.4%**`、`達到 **92.1%**`、`減少 **40%** 延遲`）。\n"  # i18n-ok: prompt
             "4. 自然融入：以上格式化元素請自然融入學術脈絡中，切勿在每個節點硬性堆砌特殊符號，保持整體視覺清爽乾淨。\n\n"  # i18n-ok: prompt
             "【語言與真實性規範】\n"  # i18n-ok: prompt
@@ -2089,7 +2099,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
             "5. 絕對限制：只輸出 Mermaid 程式碼本身！不要包含 Markdown 程式碼區塊標記（不要輸出 ```mermaid 或 ```），不要包含任何引言、前言、解釋或結尾問候語。\n\n"  # i18n-ok: prompt
             f"論文標題：{title}\n"  # i18n-ok: prompt
             f"目標語言：{guide['name']}\n"  # i18n-ok: prompt
-            f"來源文字（論文結構化原文與實驗數據）：\n{source_text}"  # i18n-ok: prompt
+            f"來源文字（論文結構化原文與實驗資料）：\n{source_text}"  # i18n-ok: prompt
         )
         if _cancel and _cancel.is_set():
             return {}
@@ -2278,7 +2288,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
     if endpoint == "/linked":
         key, pid = str(body.get("paper_key") or ""), str(body.get("library_id") or "")
         if not planning_store.saved(root, key) or not app.lib.ws(pid):
-            raise ValueError("論文與文獻庫項目無法配對。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            raise ValueError("論文與文獻庫專案無法配對。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         planning_store.update_saved(root, key, pdf_state="imported", library_id=pid, pdf_error="")
         return {"library_id": pid}
     if endpoint == "/skip":
@@ -2496,7 +2506,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
         report("planning", 3, 5, tr("AI 正在規劃閱讀順序。"))
         check_cancel()
         answer = engines.run(engines.for_translation(cfg), prompt, app.lib.root, [], cancel, meter)
-        report("validate", 4, 5, tr("正在驗證並保存閱讀路徑。"), stage_label=tr("規劃閱讀路徑"))
+        report("validate", 4, 5, tr("正在驗證並儲存閱讀路徑。"), stage_label=tr("規劃閱讀路徑"))
         check_cancel()
         plan = _unwrap_json_list(engines.parse_json(answer))
         if not isinstance(plan, list):
@@ -2552,7 +2562,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
             prompt = (
                 "你是一位學術文獻檢索專家。請依據下方論文的標題與摘要，提煉出 3 到 5 組精簡、標準的英文學術檢索關鍵詞或主題短語（Task、Method、Domain）。\n"  # i18n-ok: prompt
                 "規則：\n"  # i18n-ok: prompt
-                "1. 請去除自創的模型代號、專有名稱前綴或過於狹隘的專案簡稱（例如 Mask2Former、LLaVA、BERT-XYZ），提煉出通用學術方法與任務名詞（例如 Masked Attention Image Segmentation、Visual Instruction Tuning）。\n"  # i18n-ok: prompt
+                "1. 請去除自創的模型代號、專有名稱字首或過於狹隘的專案簡稱（例如 Mask2Former、LLaVA、BERT-XYZ），提煉出通用學術方法與任務名詞（例如 Masked Attention Image Segmentation、Visual Instruction Tuning）。\n"  # i18n-ok: prompt
                 "2. 關鍵詞長度宜為 2 至 5 個英文單詞，適合直接在 OpenAlex 或 Google Scholar 檢索。\n"  # i18n-ok: prompt
                 "3. 保持純英文術語，每組短語務必精準聚焦在核心研究主題與方法。\n"  # i18n-ok: prompt
                 "4. 只輸出標準 JSON 陣列字串（例如 [\"Keyword 1\", \"Keyword 2\", ...]），不要有其他說明文字。\n\n"  # i18n-ok: prompt

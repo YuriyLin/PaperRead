@@ -3,10 +3,10 @@
   "use strict";
   const S = PR.state;
   const KINDS = [
-    ["paper", PR.t("论文笔记（整篇的感悟）")], ["note", PR.t("我的筆記")], ["highlight", PR.t("我的劃線")], ["question", PR.t("我的問題")],
-    ["ai", PR.t("AI 的回答和解释（页边）")], ["chat", PR.t("问 AI 的对话记录")], ["mindmap", PR.t("論文心智圖")],
+    ["paper", PR.t("論文筆記（整篇的感悟）")], ["note", PR.t("我的筆記")], ["highlight", PR.t("我的劃線")], ["question", PR.t("我的問題")],
+    ["ai", PR.t("AI 的回答和解釋（頁邊）")], ["chat", PR.t("問 AI 的對話記錄")], ["mindmap", PR.t("論文心智圖")],
     ["deep_analysis", PR.t("論文深度剖析")],
-    ["quote", PR.t("每条附上原文引用")],
+    ["quote", PR.t("每條附上原文引用")],
   ];
   const EXPORT_ORDER = ["paper", "note", "highlight", "question", "ai", "chat", "mindmap", "deep_analysis"];
 
@@ -87,7 +87,7 @@
     const labels = Object.fromEntries(KINDS.map(([key, label]) => [key, label]));
     const dlg = PR.$("#readerDlg");
     const rows = EXPORT_ORDER.map((key) => '<div class="exp-row" data-exp-row="' + key + '"><label><input type="checkbox" data-exp="' + key + '"' + (saved[key] ? " checked" : "") + ">" + labels[key] +
-      (c[key] != null ? '<span class="n">' + PR.t("{n} 条", { n: c[key] }) + "</span>" : "") + "</label></div>").join("");
+      (c[key] != null ? '<span class="n">' + PR.t("{n} 條", { n: c[key] }) + "</span>" : "") + "</label></div>").join("");
     const quote = KINDS.find(([key]) => key === "quote");
     dlg.querySelector(".dialog").innerHTML = "<h2>" + PR.t("匯出筆記") + "</h2><div class=\"exp-opts\">" + rows +
       '<div class="exp-row exp-quote"><label><input type="checkbox" data-exp="quote"' + (saved.quote ? " checked" : "") + ">" + quote[1] + '</label></div></div><div class="actions"><button class="btn" data-exp-close>' + PR.t("關閉") + '</button><button class="btn" data-exp-download>' + PR.t("下載") + '</button><button class="btn primary" data-exp-vault>' + PR.t("匯出至 Obsidian Vault") + '</button></div>'; /* i18n-dom: shared DOM translator localizes rendered UI text. */

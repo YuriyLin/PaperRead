@@ -65,7 +65,7 @@ def export(ws, body):
         lines.append(tr("記錄時間：") + answer["at"])
     lines.extend(["", "## " + tr("我的問題"), "", images(question.get("content", ""))])
     for i, value in enumerate(question.get("images") or []):
-        img_label = tr("提问附图 {n}", n=i+1)
+        img_label = tr("提問附圖 {n}", n=i+1)
         lines.extend(["", f"![{img_label}]({local_image(value)})"])
     lines.extend(["", "## " + tr("AI 回答"), "", images(answer.get("content", "")), ""])
     markdown_str = "\n".join(lines)

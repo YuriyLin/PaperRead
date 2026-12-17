@@ -108,7 +108,7 @@ def _source_context(sources: list[dict]) -> str:
 def _prompt(query: str, kind: str, sources: list[dict], existing: str = "") -> str:
     guidance = KIND_GUIDANCE.get(kind)
     if not guidance:
-        raise ValueError(tr("不支援的研究筆記類型。"))
+        raise ValueError(tr("不支援的研究筆記型別。"))
     existing_section = ""
     if existing:
         existing_section = "\n\nCurrent Obsidian note. Propose only its Markdown body; the application will retain frontmatter and display the complete diff:\n<existing_note>\n" + existing[:18000] + "\n</existing_note>"

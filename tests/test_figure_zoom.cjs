@@ -83,7 +83,7 @@ test('placeholder zoom button opens the full original page in lightbox, scrolls 
   assert.equal(ev.stopped, true);
   assert.equal(r.dialog.open, true);
   assert.equal(r.image.src, '/p/demo/pages/page-003.webp');
-  assert.equal(r.image.alt, '原文第 3 页');
+  assert.equal(r.image.alt, '原文第 3 頁');
   assert.ok(r.viewport.scrollTop > 0);
   r.listeners.keydown(r.event({key: 'Escape'}));
   assert.equal(r.dialog.open, false);

@@ -1,4 +1,4 @@
-/* 论文笔记工作区；颜色与阅读页主题共用。 */
+/* 論文筆記工作區；顏色與閱讀頁主題共用。 */
 #notespanel .np-paper:has(.pn-workspace) { padding: 10px 12px 12px; overflow: auto; }
 #notespanel .np-paper:has(.pn-workspace) > .np-tools { flex: none; flex-wrap: wrap; }
 #notespanel .np-paper:has(.pn-workspace) > .np-tools .hint { color: var(--ink-2); font-size: 12px; }

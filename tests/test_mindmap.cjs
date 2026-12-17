@@ -247,7 +247,7 @@ test("mount initializes MindElixir, uses PR.md for rich math/formatting, and han
   });
   assert.equal(currentSide, 2);
 
-  // 模擬點擊節點主體收合／展開 (Item 6)
+  // 模擬點選節點主體收合／展開 (Item 6)
   const canvasWrap = container.children.find(c => c.className === "mm-canvas-host");
   assert.ok(canvasWrap);
   const fakeTpc = {
@@ -301,7 +301,7 @@ test("openModal opens fullscreen dialog, supports theme toggling and closes via 
   // 檢查包含主題切換按鈕
   assert.match(dialog.innerHTML, /data-mm-modal="theme"/);
 
-  // 模擬點擊主題切換按鈕
+  // 模擬點選主題切換按鈕
   backdrop.onclick({
     target: { closest: (sel) => (sel === '[data-mm-modal="theme"]' ? true : null) },
   });

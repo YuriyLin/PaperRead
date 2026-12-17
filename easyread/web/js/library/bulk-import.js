@@ -1,6 +1,6 @@
-/* 成批导入：从 Zotero 迁移、导入整个文件夹。选来源 → 看一眼有多少 → 开始 → 看进度 → 结果。
-   后端在后台一条条导入（easyread/bulk/），这里每秒问一次进度；关掉对话框照样进行，再打开接着看进度。
-   入口：导入对话框里的“从 Zotero 迁移整个文献库”“导入整个文件夹”。 */
+/* 成批匯入：從 Zotero 遷移、匯入整個資料夾。選來源 → 看一眼有多少 → 開始 → 看進度 → 結果。
+   後端在後臺一條條匯入（easyread/bulk/），這裡每秒問一次進度；關掉對話方塊照樣進行，再開啟接著看進度。
+   入口：匯入對話方塊裡的“從 Zotero 遷移整個文獻庫”“匯入整個資料夾”。 */
 (function (PR) {
   "use strict";
   const L = PR.lib;
@@ -16,57 +16,59 @@
   const list = (rows) => '<ul class="zt-list">' + rows.map((r) => "<li><b>" + titleHtml(r.title) + "</b>" + (r.why ? "<small>" + esc(r.why) + "</small>" : "") + "</li>").join("") + "</ul>";
   const more = (label, rows) => (rows && rows.length ? '<details class="zt-more"><summary>' + label + "</summary>" + list(rows) + "</details>" : "");
   const stat = (n, label) => '<div class="zt-stat"><b>' + n + "</b><span>" + label + "</span></div>";
-  const title = () => '<h2 class="zt-title">' + (s.sync ? icon("sync", "sm") + PR.t("同步 Zotero") : zotero() ? icon("upload", "sm") + PR.t("从 Zotero 迁移") : icon("folder", "sm") + PR.t("导入整个文件夹")) + "</h2>";
+  const title = () => '<h2 class="zt-title">' + (s.sync ? icon("sync", "sm") + PR.t("同步 Zotero") : zotero() ? icon("upload", "sm") + PR.t("從 Zotero 遷移") : icon("folder", "sm") + PR.t("匯入整個資料夾")) + "</h2>";
 
   function pickHtml() {
     const lead = s.sync
       ? PR.t("只匯入尚未存在的 PDF，不會修改 Zotero；已刪除的論文會先詢問。")
-      : PR.t("把 Zotero 里的论文 PDF、分类、标签和元数据（标题、作者、年份、期刊、DOI、摘要）搬进 PaperRead。只读 Zotero 的数据，不会改动它。");
+      : PR.t("把 Zotero 裡的論文 PDF、分類、標籤和後設資料（標題、作者、年份、期刊、DOI、摘要）搬進 PaperRead。只讀 Zotero 的資料，不會改動它。");
     return '<p class="zt-lead">' + lead + "</p>" +
       (s.candidates.length ? '<div class="zt-paths">' + s.candidates.map((c) => '<label class="zt-path"><input type="radio" name="ztPath" value="' + esc(c.path) + '"' + (c.path === s.path ? " checked" : "") + "><span>" + esc(c.path) + "</span></label>").join("") + "</div>"
-        : '<p class="hint">' + PR.t("没找到 Zotero 的数据文件夹。在 Zotero 的 设置 → 高级 → 文件和文件夹 里能看到“数据存储位置”，选那个文件夹。") + "</p>") +
-      '<button class="linkish zt-pick-link" data-z="other">' + icon("folder", "sm") + PR.t("选别的文件夹…") + "</button>" +
+        : '<p class="hint">' + PR.t("沒找到 Zotero 的資料資料夾。在 Zotero 的 設定 → 進階 → 檔案和資料夾 裡能看到“資料儲存位置”，選那個資料夾。") + "</p>") +
+      '<button class="linkish zt-pick-link" data-z="other">' + icon("folder", "sm") + PR.t("選別的資料夾…") + "</button>" +
       (s.sync ? '<div class="zt-sync-box"><label class="field"><span>' + PR.t("連結附件根目錄（選填）") + '</span><div class="inline"><input class="input" id="zoteroBase" value="' + esc(s.base) + '"><button class="btn zt-icon-btn" type="button" data-z="base" title="' + esc(PR.t("選擇附件目錄")) + '" aria-label="' + esc(PR.t("選擇附件目錄")) + '">' + icon("folder", "sm") + "</button></div></label></div>" : "") +
-      '<div class="actions"><button class="btn" data-z="close">' + PR.t("取消") + '</button><button class="btn accent" data-z="scan"' + (s.path && !s.busy ? "" : " disabled") + ">" + (s.busy ? '<span class="spin"></span> ' + PR.t("正在读取") : (s.sync ? icon("sync", "sm") + PR.t("下一步") : PR.t("下一步"))) + "</button></div>";
+      '<div class="actions"><button class="btn" data-z="close">' + PR.t("取消") + '</button><button class="btn accent" data-z="scan"' + (s.path && !s.busy ? "" : " disabled") + ">" + (s.busy ? '<span class="spin"></span> ' + PR.t("正在讀取") : (s.sync ? icon("sync", "sm") + PR.t("下一步") : PR.t("下一步"))) + "</button></div>";
   }
   function scanHtml() {
     const c = s.scan;
     let h = '<p class="zt-src">' + esc(c.path) + "</p>";
     if (zotero()) {
-      h += (c.from_backup ? '<p class="zt-warn">' + PR.t("Zotero 正在用它的数据库，这次读的是 Zotero 的自动备份，最近几天的改动可能不在里面。想要最新的，先关掉 Zotero 再点“上一步”重新读。") + "</p>" : "") +
-        '<div class="zt-stats">' + stat(c.with_pdf, PR.t("篇有 PDF，会导入")) + stat(c.collections, PR.t("个分类")) + stat(c.tags, PR.t("个标签")) + "</div>" +
-        (c.no_pdf ? '<p class="hint">' + PR.t("另有 {n} 条没有 PDF（只有题录，或者文件找不到），默认跳过。", { n: c.no_pdf }) + "</p>" + more(PR.t("看看是哪些"), c.missing) : "") +
-        '<label class="zt-opt"><input type="checkbox" data-zo="tags"' + (s.tags ? " checked" : "") + ">" + PR.t("Zotero 的标签也建成分类（放在“Zotero 标签”下面）") + "</label>" +
-        (c.fetchable ? '<label class="zt-opt"><input type="checkbox" data-zo="fetch"' + (s.fetch ? " checked" : "") + (s.link ? " disabled" : "") + ">" + PR.t("没有 PDF 的 {n} 条有 DOI 或 arXiv 编号，联网下载 PDF（慢一些，有的下不到）", { n: c.fetchable }) + "</label>" : "") +
-        '<p class="hint">' + PR.t("导入后不会自动翻译，只准备原页；想读哪篇再翻译哪篇。迁移可以重复做，已经导入的只补分类，不会重复。") + "</p>";
+      h += (c.from_backup ? '<p class="zt-warn">' + PR.t("Zotero 正在用它的資料庫，這次讀的是 Zotero 的自動備份，最近幾天的改動可能不在裡面。想要最新的，先關掉 Zotero 再點“上一步”重新讀。") + "</p>" : "") +
+        '<div class="zt-stats">' + stat(c.with_pdf, PR.t("篇有 PDF，會匯入")) + stat(c.collections, PR.t("個分類")) + stat(c.tags, PR.t("個標籤")) + "</div>" +
+        (c.no_pdf ? '<p class="hint">' + PR.t("另有 {n} 條沒有 PDF（只有題錄，或者檔案找不到），預設跳過。", { n: c.no_pdf }) + "</p>" + more(PR.t("看看是哪些"), c.missing) : "") +
+        '<label class="zt-opt"><input type="checkbox" data-zo="tags"' + (s.tags ? " checked" : "") + ">" + PR.t("Zotero 的標籤也建成分類（放在“Zotero 標籤”下面）") + "</label>" +
+        (c.fetchable ? '<label class="zt-opt"><input type="checkbox" data-zo="fetch"' + (s.fetch ? " checked" : "") + (s.link ? " disabled" : "") + ">" + PR.t("沒有 PDF 的 {n} 條有 DOI 或 arXiv 編號，聯網下載 PDF（慢一些，有的下不到）", { n: c.fetchable }) + "</label>" : "") +
+        '<p class="hint">' + PR.t("匯入後不會自動翻譯，只準備原頁；想讀哪篇再翻譯哪篇。遷移可以重複做，已經匯入的只補分類，不會重複。") + "</p>";
     } else {
-      h += '<div class="zt-stats">' + stat(c.with_pdf, PR.t("个 PDF，会导入")) + stat(c.collections, PR.t("个文件夹，变成分类")) + "</div>" +
-        '<p class="hint">' + PR.t("文件夹的层级就是分类的层级：选的文件夹是最外层，里面的子文件夹是它的子分类。同一个 PDF 放在几个文件夹里，只导入一篇，几个分类都会有它。") + "</p>" +
-        '<p class="hint">' + PR.t("导入后不会自动翻译，只准备原页；想读哪篇再翻译哪篇。可以重复导入同一个文件夹，已经导入的只补分类，不会重复。") + "</p>";
+      h += '<div class="zt-stats">' + stat(c.with_pdf, PR.t("個 PDF，會匯入")) + stat(c.collections, PR.t("個資料夾，變成分類")) + "</div>" +
+        '<p class="hint">' + PR.t("資料夾的層級就是分類的層級：選的資料夾是最外層，裡面的子資料夾是它的子分類。同一個 PDF 放在幾個資料夾裡，只匯入一篇，幾個分類都會有它。") + "</p>" +
+        '<p class="hint">' + PR.t("匯入後不會自動翻譯，只準備原頁；想讀哪篇再翻譯哪篇。可以重複匯入同一個資料夾，已經匯入的只補分類，不會重複。") + "</p>";
     }
-    h += '<label class="zt-opt"><input type="checkbox" data-zo="link"' + (s.link ? " checked" : "") + ">" + PR.t("链接本地 PDF，不复制原文件") + "</label>" +
-      '<p class="hint">' + PR.t("链接仅在能访问原路径的电脑上使用。请保留原 PDF；已有论文保留原来的存储方式、笔记和进度。") + "</p>";
+    h += '<label class="zt-opt"><input type="checkbox" data-zo="link"' + (s.link ? " checked" : "") + ">" + PR.t("連結本地 PDF，不複製原檔案") + "</label>" +
+      '<p class="hint">' + PR.t("連結僅在能訪問原路徑的電腦上使用。請保留原 PDF；已有論文保留原來的儲存方式、筆記和進度。") + "</p>";
     const can = c.with_pdf || (!s.link && s.fetch && c.fetchable);
-    return h + '<div class="actions"><button class="btn" data-z="back">' + (zotero() ? PR.t("上一步") : PR.t("换个文件夹")) + '</button><button class="btn accent" data-z="start"' + (s.busy || !can ? " disabled" : "") + ">" + (zotero() ? PR.t("开始迁移") : PR.t("开始导入")) + "</button></div>";
+    return h + '<div class="actions"><button class="btn" data-z="back">' + (zotero() ? PR.t("上一步") : PR.t("換個資料夾")) + '</button><button class="btn accent" data-z="start"' + (s.busy || !can ? " disabled" : "") + ">" + (zotero() ? PR.t("開始遷移") : PR.t("開始匯入")) + "</button></div>";
   }
   function runHtml() {
     const st = s.status || {};
     const running = st.state === "running";
     const pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
     return (st.sync && st.from_backup ? '<p class="zt-warn">' + PR.t("目前使用 Zotero 備份，資料可能不是最新。") + '</p>' : '') + (running ? '<div class="zt-bar"><i style="width:' + pct + '%"></i></div><p class="zt-now">' + PR.t("{done}/{total}：{title}", { done: st.done, total: st.total, title: esc(st.message || "") }) + "</p>"
-      : '<p class="zt-done">' + esc(st.state === "error" ? PR.t("迁移出错：{msg}", { msg: st.message }) : st.state === "stopped" ? PR.t("已停止，已经导入的保留。") : st.sync ? PR.t("同步完成。") : zotero() ? PR.t("迁移完成。") : PR.t("导入完成。")) + "</p>") +
-      '<div class="zt-stats">' + stat(st.imported || 0, PR.t("篇新导入")) + stat(st.existing || 0, st.sync ? PR.t("篇已存在，略過") : PR.t("篇原来就在库里，补了分类")) +
-      (zotero() ? stat((st.skipped || []).length, st.sync ? PR.t("篇已略過") : PR.t("条没有 PDF，跳过")) : "") + stat((st.failed || []).length, PR.t("条没导进来")) + "</div>" +
-      more(PR.t("没导进来的"), st.failed) + more(PR.t("跳过的"), st.skipped) +
-      (running ? '<p class="hint">' + PR.t("可以关掉这个窗口，迁移在后台继续。") + "</p>" : "") +
-      '<div class="actions">' + (running ? '<button class="btn" data-z="stop">' + PR.t("停止") + '</button><button class="btn accent" data-z="close">' + PR.t("后台继续") + "</button>"
-        : '<button class="btn accent" data-z="finish">' + PR.t("完成") + "</button>") + "</div>";
+      : '<p class="zt-done">' + esc(st.state === "error" ? PR.t("遷移出錯：{msg}", { msg: st.message }) : st.state === "stopped" ? PR.t("已停止，已經匯入的保留。") : st.sync ? PR.t("同步完成。") : zotero() ? PR.t("遷移完成。") : PR.t("匯入完成。")) + "</p>") +
+      '<div class="zt-stats">' + stat(st.imported || 0, PR.t("篇新匯入")) + stat(st.existing || 0, st.sync ? PR.t("篇已存在，略過") : PR.t("篇原來就在庫裡，補了分類")) +
+      (zotero() ? stat((st.skipped || []).length, st.sync ? PR.t("篇已略過") : PR.t("條沒有 PDF，跳過")) : "") + stat((st.failed || []).length, PR.t("條沒導進來")) + "</div>" +
+      more(PR.t("沒導進來的"), st.failed) + more(PR.t("跳過的"), st.skipped) +
+      (running ? '<p class="hint">' + PR.t("可以關掉這個視窗，遷移在後臺繼續。") + "</p>" : "") +
+      '<div class="actions">' + (running ? '<button class="btn" data-z="stop">' + PR.t("停止") + '</button><button class="btn accent" data-z="close">' + PR.t("後臺繼續") + "</button>"
+        : (st.sync ? '<button class="btn" data-z="change-path">' + PR.t("換個資料夾") + '</button>' : '') + '<button class="btn accent" data-z="finish">' + PR.t("完成") + "</button>") + "</div>";
   }
   function render() {
-    const review = () => '<p>' + PR.t("以下論文曾從 PaperRead 刪除。勾選要重新匯入的項目，其餘會略過。") + '</p>' +
+    const deleted = (s.scan && s.scan.deleted) || [];
+    const review = () => '<p class="zt-src">' + esc(s.path) + '</p>' +
       (s.scan.from_backup ? '<p class="zt-warn">' + PR.t("目前使用 Zotero 備份，資料可能不是最新。") + '</p>' : '') +
-      '<div class="zt-list">' + s.scan.deleted.map(x => '<label class="zt-path"><input type="checkbox" data-sync-id="' + esc(x.sha256) + '"> <span>' + titleHtml(x.title) + '</span></label>').join('') + '</div>' +
-      '<div class="actions"><button class="btn" data-z="close">' + PR.t("取消") + '</button><button class="btn accent" data-z="sync-start">' + icon("sync", "sm") + PR.t("開始同步") + "</button></div>";
+      (deleted.length ? '<p>' + PR.t("以下論文曾從 PaperRead 刪除。勾選要重新匯入的項目，其餘會略過。") + '</p>' +
+      '<div class="zt-list">' + deleted.map(x => '<label class="zt-path"><input type="checkbox" data-sync-id="' + esc(x.sha256) + '"> <span>' + titleHtml(x.title) + '</span></label>').join('') + '</div>' : '') +
+      '<div class="actions"><button class="btn" data-z="change-path">' + PR.t("換個資料夾") + '</button><button class="btn" data-z="close">' + PR.t("取消") + '</button><button class="btn accent" data-z="sync-start">' + icon("sync", "sm") + PR.t("開始同步") + "</button></div>";
     box.innerHTML = title() + (s.step === "pick" ? pickHtml() : s.step === "scan" ? scanHtml() : s.step === "review" ? review() : runHtml());
   }
 
@@ -79,12 +81,12 @@
     if (s.status.state === "running") { pollT = setTimeout(poll, 1000); if (s.status.done % 5 === 0) L.load(); }
     else afterRun();
   }
-  /* 做完：分类顺序在后端写进了 prefs，重新拿一次；列表也刷新 */
+  /* 做完：分類順序在後端寫進了 prefs，重新拿一次；列表也重新整理 */
   async function afterRun() {
-    try { L.useServerSide(await PR.loadPrefs()); } catch (e) { /* 拿不到就用论文上的分类 */ }
+    try { L.useServerSide(await PR.loadPrefs()); } catch (e) { /* 拿不到就用論文上的分類 */ }
     L.load();
   }
-  /* 已经有一批在跑：不管从哪个入口打开，都先看它的进度 */
+  /* 已經有一批在跑：不管從哪個入口開啟，都先看它的進度 */
   async function resume() {
     try { s.status = await PR.api("/api/migrate/status"); } catch (e) { s.status = null; }
     if (!s.status || s.status.state !== "running") return false;
@@ -110,11 +112,11 @@
       Object.assign(s, { source: "zotero", step: "pick", path: config.path, base: config.base || "", tags: config.tags !== false, sync: true, busy: false });
       dlg.classList.add("open");
       await syncPreview();
-    } catch (e) { PR.toast(PR.t("读不了：{msg}", { msg: e.message })); }
+    } catch (e) { PR.toast(PR.t("讀不了：{msg}", { msg: e.message })); }
   };
   PR.openFolderImport = async function () {
     if (await resume()) return;
-    const p = await PR.pickFolder({ title: PR.t("选择要导入的文件夹") });
+    const p = await PR.pickFolder({ title: PR.t("選擇要匯入的資料夾") });
     if (!p) return;
     Object.assign(s, { source: "folder", path: p, scan: null, busy: false, fetch: false, sync: false });
     scan();
@@ -128,30 +130,30 @@
     try {
       s.scan = await PR.api("/api/migrate/scan", { method: "POST", body: { source: s.source, path: s.path } });
       s.step = "scan"; dlg.classList.add("open");
-    } catch (e) { PR.toast(PR.t("读不了：{msg}", { msg: esc(e.message) }), null, 8000); }
+    } catch (e) { PR.toast(PR.t("讀不了：{msg}", { msg: esc(e.message) }), null, 8000); }
     s.busy = false; render();
   }
   async function syncPreview() {
     s.busy = true; render();
     try {
       s.scan = await PR.api("/api/zotero/sync-preview", { method: "POST", body: { path: s.path, base: s.base, tags: s.tags } });
-      if (s.scan.deleted.length || s.scan.from_backup) { s.step = "review"; render(); }
+      if ((s.scan.deleted || []).length) { s.step = "review"; render(); }
       else await syncStart([]);
-    } catch (e) { PR.toast(PR.t("读不了：{msg}", { msg: e.message }), null, 8000); }
+    } catch (e) { PR.toast(PR.t("讀不了：{msg}", { msg: e.message }), null, 8000); }
     finally { s.busy = false; if (s.step === "pick") render(); }
   }
   async function syncStart(selected) {
     try {
       s.status = await PR.api("/api/zotero/sync", { method: "POST", body: { path: s.path, base: s.base, tags: s.tags, selected, library_token: s.scan.library_token } });
       s.step = "run"; poll();
-    } catch (e) { PR.toast(PR.t("没能开始：{msg}", { msg: e.message }), null, 8000); }
+    } catch (e) { PR.toast(PR.t("沒能開始：{msg}", { msg: e.message }), null, 8000); }
   }
   async function start() {
     s.busy = true; render();
     try {
       s.status = await PR.api("/api/migrate/start", { method: "POST", body: { source: s.source, path: s.path, tags: s.tags, fetch: s.fetch, link: s.link } });
       s.step = "run"; poll();
-    } catch (e) { PR.toast(PR.t("没能开始：{msg}", { msg: esc(e.message) }), null, 8000); }
+    } catch (e) { PR.toast(PR.t("沒能開始：{msg}", { msg: esc(e.message) }), null, 8000); }
     s.busy = false; render();
   }
 
@@ -163,6 +165,7 @@
     if (act === "close") close();
     if (act === "finish") { close(); s.step = "pick"; }
     if (act === "back") { if (zotero()) { s.step = "pick"; render(); } else { close(); PR.openFolderImport(); } }
+    if (act === "change-path") PR.openZotero(true);
     if (act === "scan") scan();
     if (act === "start") start();
     if (act === "sync-start") { b.disabled = true; await syncStart([...box.querySelectorAll('[data-sync-id]:checked')].map(el => el.dataset.syncId)); b.disabled = false; }
@@ -174,7 +177,7 @@
       b.innerHTML = act === "other" ? '<span class="spin"></span> ' + prev : '<span class="spin"></span>';
       try {
         if (act === "other") {
-          const p = await PR.pickFolder({ title: PR.t("选择 Zotero 的数据文件夹"), body: PR.t("Zotero 的 设置 → 高级 → 文件和文件夹 里写着“数据存储位置”，就是放 zotero.sqlite 的那个文件夹。") });
+          const p = await PR.pickFolder({ title: PR.t("選擇 Zotero 的資料資料夾"), body: PR.t("Zotero 的 設定 → 進階 → 檔案和資料夾 裡寫著“資料儲存位置”，就是放 zotero.sqlite 的那個資料夾。") });
           if (p) { if (!s.candidates.some((c) => c.path === p)) s.candidates.push({ path: p }); s.path = p; s.base = s.candidates.find(c => c.path === p)?.base || ""; render(); }
         } else {
           const p = await PR.pickFolder({ title: PR.t("選擇附件目錄") });

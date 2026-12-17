@@ -1,8 +1,8 @@
-"""读 Zotero 的数据库：先复制一份再读，不碰 Zotero 自己的文件，Zotero 开着也能读。
+"""讀 Zotero 的資料庫：先複製一份再讀，不碰 Zotero 自己的檔案，Zotero 開著也能讀。
 
-读出来的是一条条“条目”（论文、书、报告……，或者没有父条目、单独放着的 PDF），每条带：
-元数据、所在分类的路径、手动加的标签、要导入的 PDF 文件。回收站里的不算。
-分类路径用“/”连起来（和 EasyRead 的分类层级一样）；群组文献库的分类放在群组名下面。"""
+讀出來的是一條條“條目”（論文、書、報告……，或者沒有父條目、單獨放著的 PDF），每條帶：
+後設資料、所在分類的路徑、手動加的標籤、要匯入的 PDF 檔案。回收站裡的不算。
+分類路徑用“/”連起來（和 EasyRead 的分類層級一樣）；群組文獻庫的分類放在群組名下面。"""
 from __future__ import annotations
 
 import re
@@ -24,22 +24,22 @@ ARXIV = re.compile(r"(?:arxiv[:/ ]\s*|abs/|pdf/)(\d{4}\.\d{4,5})(v\d+)?", re.I)
 class Entry:
     key: str
     meta: dict
-    added: str = ""                                          # Zotero 里加进来的时间（ISO）
-    cats: list[str] = field(default_factory=list)            # 分类路径
-    tags: list[str] = field(default_factory=list)            # 手动标签
+    added: str = ""                                          # Zotero 里加進來的時間（ISO）
+    cats: list[str] = field(default_factory=list)            # 分類路徑
+    tags: list[str] = field(default_factory=list)            # 手動標籤
     pdf: Path | None = None
-    missing: str = ""                                        # 没有 PDF 的原因：“无 PDF 附件”或找不到的文件路径
+    missing: str = ""                                        # 沒有 PDF 的原因：“無 PDF 附件”或找不到的檔案路徑
 
 
 @dataclass
 class Snapshot:
     entries: list[Entry]
-    collections: list[str]                                   # 全部分类路径（含空分类），按 Zotero 里的树序
-    from_backup: bool = False                                # 数据库被占用，读的是 Zotero 的自动备份
+    collections: list[str]                                   # 全部分類路徑（含空分類），按 Zotero 裡的樹序
+    from_backup: bool = False                                # 資料庫被佔用，讀的是 Zotero 的自動備份
 
 
 def _copy(data_dir: Path, tmp: Path) -> tuple[Path, bool]:
-    """复制数据库到临时目录。复制失败或副本打不开（Zotero 正在写）就退到 zotero.sqlite.bak。"""
+    """複製資料庫到臨時目錄。複製失敗或副本打不開（Zotero 正在寫）就退到 zotero.sqlite.bak。"""
     for name, backup in ((locate.DB, False), (locate.DB + ".bak", True)):
         src = data_dir / name
         if not src.is_file():
@@ -53,11 +53,11 @@ def _copy(data_dir: Path, tmp: Path) -> tuple[Path, bool]:
             return dst, backup
         except (OSError, sqlite3.Error):
             continue
-    raise ValueError(tr("读不了 Zotero 的数据库。请先关掉 Zotero 再试。"))
+    raise ValueError(tr("讀不了 Zotero 的資料庫。請先關掉 Zotero 再試。"))
 
 
 def _date(raw: str) -> tuple[str, str]:
-    """Zotero 存成“2021-06-00 June 2021”：前半是规范日期（不知道的部分是 00）。返回 (日期, 年份)。"""
+    """Zotero 存成“2021-06-00 June 2021”：前半是規範日期（不知道的部分是 00）。返回 (日期, 年份)。"""
     m = re.match(r"(\d{4})-(\d{2})-(\d{2})", raw or "")
     if not m:
         y = re.search(r"(1[89]|20)\d{2}", raw or "")
@@ -96,9 +96,9 @@ def _iso(stamp: str) -> str:
 def _pdf_path(data_dir: Path, base: str, att_key: str, link_mode: int, path: str) -> Path | None:
     if not path:
         return None
-    if path.startswith("storage:"):  # 导入到 Zotero 里的文件
+    if path.startswith("storage:"):  # 匯入到 Zotero 裡的檔案
         return data_dir / "storage" / att_key / path[len("storage:"):]
-    if path.startswith("attachments:"):  # 链接的文件，相对“链接附件根目录”
+    if path.startswith("attachments:"):  # 連結的檔案，相對“連結附件根目錄”
         return Path(base) / path[len("attachments:"):] if base else None
     return Path(path) if link_mode == 2 else None
 
@@ -125,7 +125,7 @@ def _read(con: sqlite3.Connection, data_dir: Path, base: str, backup: bool) -> S
     fields_table = "fieldsCombined" if _has(con, "fieldsCombined") else "fields"
     groups = {lib: name for lib, name in q("SELECT libraryID, name FROM groups")} if _has(con, "groups") else {}
 
-    # 分类：拼出完整路径；群组库的放在群组名下面。名字里的“/”换成全角，免得被当成层级
+    # 分類：拼出完整路徑；群組庫的放在群組名下面。名字裡的“/”換成全形，免得被當成層級
     cols = {cid: (name, parent, lib) for cid, name, parent, lib in q("SELECT collectionID, collectionName, parentCollectionID, libraryID FROM collections")}
     paths: dict[int, str] = {}
 
@@ -151,7 +151,7 @@ def _read(con: sqlite3.Connection, data_dir: Path, base: str, backup: bool) -> S
 
     tags: dict[int, list[str]] = {}
     for iid, name, kind in q("SELECT it.itemID, t.name, it.type FROM itemTags it JOIN tags t USING(tagID)"):
-        if kind == 0 and (name or "").strip():  # 只要手动标签；自动标签（type 1）多半是数据库抓来的关键词
+        if kind == 0 and (name or "").strip():  # 只要手動標籤；自動標籤（type 1）多半是資料庫抓來的關鍵詞
             tags.setdefault(iid, []).append(name.strip())
 
     values: dict[int, dict] = {}
@@ -162,7 +162,7 @@ def _read(con: sqlite3.Connection, data_dir: Path, base: str, backup: bool) -> S
                                            "JOIN creators c USING(creatorID) JOIN creatorTypes ct USING(creatorTypeID) ORDER BY ic.itemID, ic.orderIndex"):
         creators.setdefault(iid, []).append((ctype, _author(first, last, mode)))
 
-    # 每个条目的第一个 PDF（按加入时间）；没有父条目的 PDF 自己算一条
+    # 每個條目的第一個 PDF（按加入時間）；沒有父條目的 PDF 自己算一條
     pdfs: dict[int, tuple] = {}
     lone = []
     for iid, parent, mode, path, key, added in q("SELECT ia.itemID, ia.parentItemID, ia.linkMode, ia.path, i.key, i.dateAdded FROM itemAttachments ia "
@@ -181,7 +181,7 @@ def _read(con: sqlite3.Connection, data_dir: Path, base: str, backup: bool) -> S
         e = Entry(key=key, meta=_meta(values.get(iid, {}), authors, type_name), added=_iso(added),
                   cats=sorted(set(in_col.get(iid, []))), tags=sorted(set(tags.get(iid, []))))
         if not att:
-            e.missing = tr("没有 PDF 附件")
+            e.missing = tr("沒有 PDF 附件")
         elif att[0] and att[0].is_file():
             e.pdf = att[0]
         else:

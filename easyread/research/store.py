@@ -136,7 +136,7 @@ def open_easyread(sha256: str, block: str = "") -> str:
 def markdown_path(root: Path, kind: str, title: str, identity: str) -> Path:
     folder = KINDS.get(kind)
     if not folder:
-        raise ValueError(tr("不支援的研究筆記類型。"))
+        raise ValueError(tr("不支援的研究筆記型別。"))
     safe = re.sub(r"[<>:\"/\\|?*\x00-\x1f]", "-", title).strip(" .-")[:100] or kind.title()
     if safe.upper() in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}:
         safe = "_" + safe

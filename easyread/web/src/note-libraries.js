@@ -48,7 +48,7 @@ const NoteComposition = Extension.create({
   name: 'noteComposition',
   addProseMirrorPlugins() {
     return [new Plugin({
-      // 组合输入中的退格会产生空事务；避免它重写 DOM 选区并中断输入法。
+      // 組合輸入中的退格會產生空事務；避免它重寫 DOM 選區並中斷輸入法。
       filterTransaction: tr => !(
         this.editor.view.composing && !tr.docChanged && !tr.selectionSet && !tr.storedMarksSet && Object.keys(tr.meta).length === 0
       ),
@@ -91,7 +91,7 @@ function createEditor({ element, content, onChange, onSelection, onMathClick }) 
         event.preventDefault(); const position = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
         insertNoteImages(instance, files, position); return true;
       },
-      attributes: { class: 'pn-prose', role: 'textbox', 'aria-multiline': 'true', 'aria-label': PR.t('论文笔记富文本'), 'data-placeholder': PR.t('记录核心论点、方法和你的思考。') } },
+      attributes: { class: 'pn-prose', role: 'textbox', 'aria-multiline': 'true', 'aria-label': PR.t('論文筆記富文字'), 'data-placeholder': PR.t('記錄核心論點、方法和你的思考。') } },
     onDestroy: () => { clearTimeout(compositionTimer); },
     onUpdate: ({ editor }) => publish(editor),
     onSelectionUpdate: ({ editor }) => { if (!composing && !editor.view.composing) onSelection(editor); },
@@ -103,7 +103,7 @@ function inline(node) {
   if (node.type === 'inlineMath') return PR.tex(node.attrs.latex, false);
   if (node.type === 'hardBreak') return '<br>';
   if (node.type === 'image') {
-    const { src, alt } = node.attrs, label = PR.esc(alt || PR.t('图片'));
+    const { src, alt } = node.attrs, label = PR.esc(alt || PR.t('圖片'));
     return src ? `<img class="pn-map-image" draggable="false" src="${PR.esc(src)}" alt="${label}" width="160" height="110">` : label;
   }
   let html = node.type === 'text' ? PR.esc(node.text) : (node.content || []).map(inline).join('');
@@ -119,7 +119,7 @@ function inline(node) {
   return html;
 }
 
-// 标题建立层级，段落和列表保留在所属标题下；Markmap 负责布局与交互。
+// 標題建立層級，段落和列表保留在所屬標題下；Markmap 負責佈局與互動。
 function toMindMap(doc, title) {
   const ranges = new WeakMap();
   const containers = new Set(['paragraph', 'heading', 'codeBlock', 'blockquote', 'bulletList', 'orderedList', 'taskList', 'listItem', 'taskItem', 'table', 'tableRow', 'tableHeader', 'tableCell']);

@@ -12,15 +12,15 @@
       st.fileError = "";
       render();
       try {
-        if (st.documents.length + files.length > 2) throw Error(PR.t("每次最多添加 2 个文件"));
+        if (st.documents.length + files.length > 2) throw Error(PR.t("每次最多新增 2 個檔案"));
         const pending = [];
         for (const file of files) {
-          if (!/\.(pdf|txt|md)$/i.test(file.name)) throw Error(PR.t("请选择 PDF、TXT 或 Markdown 文件"));
-          if (file.size > 8 * 1024 * 1024) throw Error(PR.t("每个文件最多 8 MB"));
+          if (!/\.(pdf|txt|md)$/i.test(file.name)) throw Error(PR.t("請選擇 PDF、TXT 或 Markdown 檔案"));
+          if (file.size > 8 * 1024 * 1024) throw Error(PR.t("每個檔案最多 8 MB"));
           const data = await new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result.split(",")[1]);
-            reader.onerror = () => reject(Error(PR.t("文件读取失败")));
+            reader.onerror = () => reject(Error(PR.t("檔案讀取失敗")));
             reader.readAsDataURL(file);
           });
           if (ticket !== generation) return;
@@ -39,7 +39,7 @@
     });
     function html(files, draft) {
       return files.map((file, i) => {
-        const name = PR.esc(file.name) + (file.truncated ? PR.t("（节选）") : "");
+        const name = PR.esc(file.name) + (file.truncated ? PR.t("（節選）") : "");
         return '<span class="ch-document">' + name + (draft ? ' <button type="button" data-c="unfile" data-i="' + i +
           '" aria-label="' + PR.esc(PR.t("移除附件")) + '">×</button>' : '') + '</span>';
       }).join("");

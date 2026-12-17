@@ -7,7 +7,7 @@
       const result = await PR.api('/api/p/' + PR.pid + '/chat-export', { method: 'POST', body: { thread, id } });
       const isZip = String(result.filename || "").toLowerCase().endsWith('.zip');
       const filters = [{
-        name: isZip ? PR.t("ZIP 壓縮檔") : PR.t("Markdown 文件"),
+        name: isZip ? PR.t("ZIP 壓縮檔") : PR.t("Markdown 檔案"),
         extensions: [isZip ? 'zip' : 'md'],
         mime: result.mime || (isZip ? 'application/zip' : 'text/markdown;charset=utf-8')
       }];

@@ -1,4 +1,4 @@
-"""成批导入的接口：找 Zotero 数据目录；看一眼有多少、开始 / 停止、查进度（Zotero 和文件夹共用）。"""
+"""成批匯入的介面：找 Zotero 資料目錄；看一眼有多少、開始 / 停止、查進度（Zotero 和資料夾共用）。"""
 from __future__ import annotations
 
 import hashlib

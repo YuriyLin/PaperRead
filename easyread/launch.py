@@ -1,4 +1,4 @@
-"""启动本地服务：只监听 127.0.0.1，记下地址给命令行复用；start.cmd / start.sh 启动时页面都关了就退出。"""
+"""啟動本地服務：只監聽 127.0.0.1，記下地址給命令列復用；start.cmd / start.sh 啟動時頁面都關了就退出。"""
 from __future__ import annotations
 
 import os
@@ -17,13 +17,15 @@ from .store import now_iso, read_json, write_json_atomic
 
 
 class _Server(ThreadingHTTPServer):
-    # Windows 上 SO_REUSEADDR 会让两个进程同时占住 8765，浏览器随机连到其中一个（比如旧版本）
+    # 頁面併發載入指令碼和樣式時至少留 64 個連線位置，保留 Python 已有的更大預設值。
+    request_queue_size = max(64, ThreadingHTTPServer.request_queue_size)
+    # Windows 上 SO_REUSEADDR 會讓兩個程序同時佔住 8765，瀏覽器隨機連到其中一個（比如舊版本）
     allow_reuse_address = os.name != "nt"
 
 
 def serve(port: int | None = None, open_browser: bool = False, path: str = "/", exit_on_close: bool = False,
           host: str | None = None):
-    """exit_on_close：start.cmd / start.sh 启动时为真，页面都关了、后台任务也做完了就退出。"""
+    """exit_on_close：start.cmd / start.sh 啟動時為真，頁面都關了、後臺任務也做完了就退出。"""
     setup_log(config.LOG_PATH)
     started = time.monotonic()
     cfg = config.load()
@@ -64,4 +66,4 @@ def serve(port: int | None = None, open_browser: bool = False, path: str = "/", 
         app.location.marker.close()
         httpd.server_close()
         if not config.temp_library() and (read_json(config.SERVER_INFO, {}) or {}).get("pid") == os.getpid():
-            config.SERVER_INFO.unlink(missing_ok=True)  # 下次 easyread 命令不会去连一个已经关掉的服务
+            config.SERVER_INFO.unlink(missing_ok=True)  # 下次 easyread 命令不會去連一個已經關掉的服務

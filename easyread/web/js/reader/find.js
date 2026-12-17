@@ -1,8 +1,8 @@
 /* Search rendered original and translated text without rewriting note/Math DOM. */
 (function (PR) {
   "use strict";
-  const panel = PR.el("section", { class: "reader-nav find-panel", hidden: true, "aria-label": PR.t("搜索") });
-  panel.innerHTML = '<input class="input" type="search" aria-label="' + PR.t("搜索原文与译文") + '" placeholder="' + PR.t("搜索原文与译文") + '"><span class="find-count" role="status"></span><button class="btn" data-prev aria-label="' + PR.t("上一个结果") + '">↑</button><button class="btn" data-next aria-label="' + PR.t("下一个结果") + '">↓</button><button class="btn" data-close aria-label="' + PR.t("关闭") + '">×</button>';
+  const panel = PR.el("section", { class: "reader-nav find-panel", hidden: true, "aria-label": PR.t("搜尋") });
+  panel.innerHTML = '<input class="input" type="search" aria-label="' + PR.t("搜尋原文與譯文") + '" placeholder="' + PR.t("搜尋原文與譯文") + '"><span class="find-count" role="status"></span><button class="btn" data-prev aria-label="' + PR.t("上一個結果") + '">↑</button><button class="btn" data-next aria-label="' + PR.t("下一個結果") + '">↓</button><button class="btn" data-close aria-label="' + PR.t("關閉") + '">×</button>';
   document.body.append(panel);
   const input = panel.querySelector("input"), count = panel.querySelector(".find-count");
   let hits = [], active = -1, returnFocus = null;

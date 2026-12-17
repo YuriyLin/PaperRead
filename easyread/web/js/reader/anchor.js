@@ -1,4 +1,4 @@
-/* 划线锚定（参考 Hypothesis 的 TextQuote：原话 + 前后文）和选中文字后的浮动条。 */
+/* 劃線錨定（參考 Hypothesis 的 TextQuote：原話 + 前後文）和選中文字後的浮動條。 */
 (function (PR) {
   "use strict";
   const S = PR.state;
@@ -68,7 +68,7 @@
       const mdHit = findExactSpan(text, stripped, prefix, suffix);
       if (mdHit) return mdHit;
     }
-    // 後端 quote 若帶有行內公式 $...$ 或 \(...\)，DOM fullText 中已被渲染為 KaTeX 文字節點；
+    // 後端 quote 若帶有行內公式 $...$ 或 \(...\)，DOM fullText 中已被渲染為 KaTeX 文位元組點；
     // 將公式區段轉為非貪婪萬用區間比對前後文字錨點，即可精準框出整段含公式範圍。
     const mathRe = /(\$\$[\s\S]+?\$\$|\$(?:\\\$|[^$])+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;
     if (mathRe.test(stripped)) {
@@ -189,8 +189,8 @@
     }
     return PR.$$(".zh", host).find((z) => findQuoteSpan(fullText(z), item.quote, item.prefix, item.suffix)) || host.querySelector(".zh");
   }
-  /* 标注挂在原文（side: "en"）还是译文上；找不到原话再到另一边找一次：
-     只读原文时划在英文上的旧划线没有 side，翻译后英文挪到了 .en 里 */
+  /* 標註掛在原文（side: "en"）還是譯文上；找不到原話再到另一邊找一次：
+     只讀原文時劃在英文上的舊劃線沒有 side，翻譯後英文挪到了 .en 裡 */
   function locate(n) {
     const math = document.getElementById("b-" + n.anchor)?.querySelector(".math-body");
     if (math) {
@@ -206,7 +206,7 @@
     return null;
   }
 
-  /* 跨段的划线（#46）：quote 是各段原话连起来的全文，parts 记每段的定位；单段的没有 parts */
+  /* 跨段的劃線（#46）：quote 是各段原話連起來的全文，parts 記每段的定位；單段的沒有 parts */
   const spans = (n) => (n.parts && n.parts.length ? n.parts : [n]);
   PR.noteBlocks = (n) => [...new Set(spans(n).map((p) => p.anchor))];
   PR.markNote = (n) => PR.noteBlocks(n).forEach((a) => PR.applyMarks(a));
@@ -275,7 +275,7 @@
     PR.applyMirrors && PR.applyMirrors(scope);
   };
 
-  /* ---------- 选中文字 -> 浮动条 ---------- */
+  /* ---------- 選中文字 -> 浮動條 ---------- */
   const selbar = () => PR.$("#selbar");
   let pendingSel = null;
   const MAX_PARTS = 20;
@@ -286,7 +286,7 @@
     return blk ? { target: "formula", anchor: blk.dataset.id, key: blk.dataset.id, quote: block && block.tex || fullText(formula), rect: rect && rect.width ? rect : formula.getBoundingClientRect() } : null;
   }
 
-  /* 选区落在某个元素里的那一截；若触及行内 .katex 公式，自动扩展为整条行内公式，避免切碎公式 */
+  /* 選區落在某個元素裡的那一截；若觸及行內 .katex 公式，自動擴充套件為整條行內公式，避免切碎公式 */
   function partOf(el, range) {
     const math = el.classList.contains("math-body"), zh = math ? null : PR.zhOfEl(el), blk = el.closest(".blk");
     if (!blk || (!math && (!zh || !zh.dataset.key)) || el.querySelector("textarea")) return null;
@@ -320,14 +320,19 @@
     if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
     const range = sel.getRangeAt(0);
     const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    const answer = startEl && startEl.closest && startEl.closest("#chatpanel .cm.ai .body");
+    if (answer && answer.contains(range.endContainer) && PR.canChat && PR.canChat() && PR.feature("chat")) {
+      const quote = PR.selectionMarkdown ? PR.selectionMarkdown(range) : sel.toString().trim();
+      return quote ? { chat: true, quote, markdown: quote, rect: range.getBoundingClientRect() } : null;
+    }
     const formula = startEl && startEl.closest("#paper .math-body");
     if (formula && formula.contains(range.endContainer)) return formulaSelection(formula, range.getBoundingClientRect());
-    // 译文 .zh、原文 .en 与独立公式 .math-body 都能划
+    // 譯文 .zh、原文 .en 與獨立公式 .math-body 都能劃
     const el = startEl && startEl.closest("#paper .zh, #paper .en, #paper .math-body");
     if (!el) return null;
     let parts;
     if (el.contains(range.endContainer)) parts = [partOf(el, range)];
-    else {  // 跨段（#46）：起点在译文就取选中的每段译文，在原文就取原文，并包含中间的独立公式
+    else {  // 跨段（#46）：起點在譯文就取選中的每段譯文，在原文就取原文，並包含中間的獨立公式
       const endEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
       const textSide = el.classList.contains("math-body") ? (endEl && endEl.closest(".zh, .en")) : el;
       const same = (textSide && textSide.classList.contains("en") ? "#paper .en" : "#paper .zh") + ", #paper .math-body";
@@ -336,21 +341,22 @@
     parts = parts.filter(Boolean);
     if (!parts.length || parts.length > MAX_PARTS) return null;
     const rect = range.getBoundingClientRect();
-    if (parts.length === 1) return Object.assign(parts[0], { rect });
-    return Object.assign({}, parts[0], { target: undefined, quote: parts.map((p) => p.quote.trim()).join("\n"), parts, rect });
+    const markdown = PR.selectionMarkdown ? PR.selectionMarkdown(range) : "";
+    if (parts.length === 1) return Object.assign(parts[0], { rect, markdown });
+    return Object.assign({}, parts[0], { target: undefined, quote: parts.map((p) => p.quote.trim()).join("\n"), parts, rect, markdown });
   }
   PR.hasPendingSelection = () => !!pendingSel && selbar().classList.contains("open");
 
-  // 原生复制包含 KaTeX 的逐字排版层与隐藏 MathML，粘贴到富文本编辑器会变成一字一行且重复两次（#65）
+  // 原生複製包含 KaTeX 的逐字排版層與隱藏 MathML，貼上到富文字編輯器會變成一字一行且重複兩次（#65）
   document.addEventListener("copy", (e) => {
     if (!e.clipboardData || (e.target.closest && e.target.closest("input, textarea, [contenteditable]"))) return;
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount) return;
     const range = sel.getRangeAt(0);
-    if (!PR.$$("#paper .katex").some((math) => range.intersectsNode(math))) return;
+    if (!PR.$$("#paper .katex, #chatpanel .cm .katex").some((math) => range.intersectsNode(math))) return;
     const selected = readSelection();
     if (!selected) return;
-    e.clipboardData.setData("text/plain", selected.quote);
+    e.clipboardData.setData("text/plain", selected.markdown || selected.quote);
     e.preventDefault();
   });
 
@@ -360,17 +366,22 @@
     if (!pendingSel) { bar.classList.remove("open"); return; }
     PR.hideBlockbar && PR.hideBlockbar();
     const pen = PR.prefs.pen === "underline" ? "underline" : "marker";
-    bar.innerHTML = '<span class="pens"><button data-pen="marker" class="' + (pen === "marker" ? "on" : "") + '" title="' + PR.t("荧光笔：用上次颜色划线") + '">' + PR.icon("marker", "sm") + "</button>" +
-      '<button data-pen="underline" class="' + (pen === "underline" ? "on" : "") + '" title="' + PR.t("下划线：用上次颜色划线") + '">' + PR.icon("underline", "sm") + "</button></span>" +
-      '<span class="dots pen-' + pen + '">' + PR.HL_COLORS.map(([c, name], i) =>
-      '<button data-s="highlight" data-color="' + c + '" class="dot-' + c + '" title="' + (pen === "underline" ? PR.t("{color}色下划线", { color: name }) : PR.t("{color}色荧光笔", { color: name })) + (PR.keysOn ? PR.t("（{k}）", { k: i + 1 }) : "") + '"></button>').join("") + "</span>" +
-      '<button data-s="note" title="' + PR.t("写笔记（N）") + '">' + PR.icon("note", "sm") + PR.t("笔记") + "</button>" +
-      '<button data-s="paper-note" title="' + PR.t("引用到论文笔记") + '">' + PR.icon("note", "sm") + PR.t("论文笔记") + "</button>" +
-      (pendingSel.target === "formula" ? "" : '<button data-s="question" title="' + PR.t("提问（Q）") + '">' + PR.icon("question", "sm") + PR.t("提问") + "</button>" +
-        (PR.canChat && PR.canChat() && PR.feature("chat") ? '<button data-s="chat" title="' + PR.t("把这句引用到问 AI（可以引用多段）") + '">' + PR.icon("sparkle", "sm") + (PR.chatOpen && PR.chatOpen() ? PR.t("引用到对话") : PR.t("问 AI")) + "</button>" : "") +
-        '<button data-s="keyword" title="' + PR.t("加入跨論文關鍵字") + '">' + PR.t("關鍵字") + "</button>" +
-        (pendingSel.side || pendingSel.parts ? "" : '<button data-s="en" title="' + PR.t("看这段英文") + '">' + PR.icon("en", "sm") + PR.t("原文") + "</button>") +
-        '<button data-s="copy" title="' + PR.t("复制") + '">' + PR.icon("copy", "sm") + "</button>");
+    if (pendingSel.chat) {
+      bar.innerHTML = '<button data-s="chat-reply">' + PR.icon("sparkle", "sm") + PR.t("引用並追問") +
+        '</button><button data-s="copy" title="' + PR.t("複製") + '">' + PR.icon("copy", "sm") + "</button>";
+    } else {
+      bar.innerHTML = '<span class="pens"><button data-pen="marker" class="' + (pen === "marker" ? "on" : "") + '" title="' + PR.t("熒光筆：用上次顏色劃線") + '">' + PR.icon("marker", "sm") + "</button>" +
+        '<button data-pen="underline" class="' + (pen === "underline" ? "on" : "") + '" title="' + PR.t("下劃線：用上次顏色劃線") + '">' + PR.icon("underline", "sm") + "</button></span>" +
+        '<span class="dots pen-' + pen + '">' + PR.HL_COLORS.map(([c, name], i) =>
+        '<button data-s="highlight" data-color="' + c + '" class="dot-' + c + '" title="' + (pen === "underline" ? PR.t("{color}色下劃線", { color: name }) : PR.t("{color}色熒光筆", { color: name })) + (PR.keysOn ? PR.t("（{k}）", { k: i + 1 }) : "") + '"></button>').join("") + "</span>" +
+        '<button data-s="note" title="' + PR.t("寫筆記（N）") + '">' + PR.icon("note", "sm") + PR.t("筆記") + "</button>" +
+        '<button data-s="paper-note" title="' + PR.t("引用到論文筆記") + '">' + PR.icon("note", "sm") + PR.t("論文筆記") + "</button>" +
+        (pendingSel.target === "formula" ? "" : '<button data-s="question" title="' + PR.t("提問（Q）") + '">' + PR.icon("question", "sm") + PR.t("提問") + "</button>" +
+          (PR.canChat && PR.canChat() && PR.feature("chat") ? '<button data-s="chat" title="' + PR.t("把這句引用到問 AI（可以引用多段）") + '">' + PR.icon("sparkle", "sm") + (PR.chatOpen && PR.chatOpen() ? PR.t("引用到對話") : PR.t("問 AI")) + "</button>" : "") +
+          '<button data-s="keyword" title="' + PR.t("加入跨論文關鍵字") + '">' + PR.t("關鍵字") + "</button>" +
+          (pendingSel.side || pendingSel.parts ? "" : '<button data-s="en" title="' + PR.t("看這段英文") + '">' + PR.icon("en", "sm") + PR.t("原文") + "</button>") +
+          '<button data-s="copy" title="' + PR.t("複製") + '">' + PR.icon("copy", "sm") + "</button>");
+    }
     bar.classList.add("open");
     const r = pendingSel.rect, w = bar.offsetWidth;
     const x = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
@@ -382,7 +393,7 @@
     if (e.target.closest && e.target.closest("#selbar, #blockbar")) return;
     const formula = e.target.closest && e.target.closest("#paper .math-body");
     const selection = getSelection();
-    if (formula && (!selection || selection.isCollapsed)) return; // 一般點擊交給公式 click handler；拖選才走選取工具列。
+    if (formula && (!selection || selection.isCollapsed)) return; // 一般點選交給公式 click handler；拖選才走選取工具列。
     setTimeout(showSelbar, 10);
   });
   document.addEventListener("keyup", (e) => { if (e.shiftKey && e.key.startsWith("Arrow")) showSelbar(); });
@@ -414,14 +425,15 @@
 
   PR.selectionAction = function (kind, color) {
     if (!pendingSel) return;
-    const { anchor, key, quote, prefix, suffix, side, parts, target } = pendingSel;
+    const { anchor, key, quote, prefix, suffix, side, parts, target, markdown } = pendingSel;
     selbar().classList.remove("open");
     getSelection().removeAllRanges();
     pendingSel = null;
+    if (kind === "chat-reply") { PR.chatQuote && PR.chatQuote(quote); return; }
     if (kind === "paper-note") { PR.openPaperNote(); PR.paperNoteEditor.insertSources(parts || [{ anchor, quote }]); return; }
     if (kind === "en") { PR.toggleEn(anchor, true); return; }
-    if (kind === "copy") { navigator.clipboard.writeText(quote).then(() => PR.toast(PR.t("已复制"))); return; }
-    if (kind === "chat") { PR.chatAsk({ anchor, quote }); return; }
+    if (kind === "copy") { navigator.clipboard.writeText(markdown || quote).then(() => PR.toast(PR.t("已複製"))); return; }
+    if (kind === "chat") { PR.chatAsk({ anchor, quote, ...(parts ? { refs: parts.map((p) => ({ anchor: p.anchor, quote: p.quote })) } : {}) }); return; }
     if (kind === "keyword") {
       return (async () => {
         let known = [];
@@ -439,52 +451,6 @@
       })().catch((error) => PR.toast(PR.t("加入關鍵字失敗：{message}", { message: error.message })));
     }
     const pen = PR.prefs.pen === "underline" ? "underline" : "marker";
-    bar.innerHTML = '<span class="pens"><button data-pen="marker" class="' + (pen === "marker" ? "on" : "") + '" title="' + PR.t("荧光笔：用上次颜色划线") + '">' + PR.icon("marker", "sm") + "</button>" +
-      '<button data-pen="underline" class="' + (pen === "underline" ? "on" : "") + '" title="' + PR.t("下划线：用上次颜色划线") + '">' + PR.icon("underline", "sm") + "</button></span>" +
-      '<span class="dots pen-' + pen + '">' + PR.HL_COLORS.map(([c, name], i) =>
-      '<button data-s="highlight" data-color="' + c + '" class="dot-' + c + '" title="' + (pen === "underline" ? PR.t("{color}色下划线", { color: name }) : PR.t("{color}色荧光笔", { color: name })) + (PR.keysOn ? PR.t("（{k}）", { k: i + 1 }) : "") + '"></button>').join("") + "</span>" +
-      '<button data-s="note" title="' + PR.t("写笔记（N）") + '">' + PR.icon("note", "sm") + PR.t("笔记") + "</button>" +
-      (pendingSel.target === "formula" ? "" : '<button data-s="question" title="' + PR.t("提问（Q）") + '">' + PR.icon("question", "sm") + PR.t("提问") + "</button>" +
-        (PR.canChat && PR.canChat() && PR.feature("chat") ? '<button data-s="chat" title="' + PR.t("把这句引用到问 AI（可以引用多段）") + '">' + PR.icon("sparkle", "sm") + (PR.chatOpen && PR.chatOpen() ? PR.t("引用到对话") : PR.t("问 AI")) + "</button>" : "") +
-        '<button data-s="keyword" title="' + PR.t("加入跨論文關鍵字") + '">' + PR.t("關鍵字") + "</button>" +
-        (pendingSel.side || pendingSel.parts ? "" : '<button data-s="en" title="' + PR.t("看这段英文") + '">' + PR.icon("en", "sm") + PR.t("原文") + "</button>") +
-        '<button data-s="copy" title="' + PR.t("复制") + '">' + PR.icon("copy", "sm") + "</button>");
-    bar.classList.add("open");
-    const r = pendingSel.rect, w = bar.offsetWidth;
-    const x = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
-    const y = r.top - 48 < 58 ? r.bottom + 8 : r.top - 48;
-    bar.style.left = x + "px"; bar.style.top = y + "px";
-  }
-  function showSelbar() { openSelbar(readSelection()); }
-  document.addEventListener("mouseup", (e) => {
-    if (e.target.closest && e.target.closest("#selbar, #blockbar")) return;
-    const formula = e.target.closest && e.target.closest("#paper .math-body");
-    const selection = getSelection();
-    if (formula && (!selection || selection.isCollapsed)) return; // 一般點擊交給公式 click handler；拖選才走選取工具列。
-    setTimeout(showSelbar, 10);
-  });
-  document.addEventListener("keyup", (e) => { if (e.shiftKey && e.key.startsWith("Arrow")) showSelbar(); });
-  document.addEventListener("selectionchange", PR.debounce(() => { const s = getSelection(); if ((!s || s.isCollapsed) && (!pendingSel || pendingSel.target !== "formula")) selbar().classList.remove("open"); }, 120));
-
-  PR.selectionAction = function (kind, color) {
-    if (!pendingSel) return;
-    const { anchor, key, quote, prefix, suffix, side, parts, target } = pendingSel;
-    selbar().classList.remove("open");
-    getSelection().removeAllRanges();
-    pendingSel = null;
-    if (kind === "en") { PR.toggleEn(anchor, true); return; }
-    if (kind === "copy") { navigator.clipboard.writeText(quote).then(() => PR.toast(PR.t("已复制"))); return; }
-    if (kind === "chat") { PR.chatAsk({ anchor, quote }); return; }
-    if (kind === "keyword") {
-      const name = window.prompt(PR.t("關鍵字名稱"), quote.slice(0, 120));
-      if (!name) return;
-      const matchText = window.prompt(PR.t("原文比對詞"), quote.slice(0, 180));
-      if (!matchText) return;
-      return PR.api("/api/research/v2/keywords", { method: "POST", body: { name, match_text: matchText, paper_id: PR.pid, anchor, quote, page: Number((document.getElementById("b-" + anchor)?.dataset?.page) || 0) || null } })
-        .then((result) => PR.toast(PR.t("已加入關鍵字，找到 {n} 處原文命中", { n: result.scanned || 0 })))
-        .catch((error) => PR.toast(PR.t("加入關鍵字失敗：{message}", { message: error.message })));
-    }
-    const pen = PR.prefs.pen === "underline" ? "underline" : "marker";
     color = color || (PR.prefs.penColors || {})[pen] || "yellow";
     if (target === "formula") {
       const existing = PR.myNotes().find((n) => n.target === "formula" && n.anchor === anchor);
@@ -497,7 +463,7 @@
       }
       PR.saveNote(note);
       PR.applyMarks(anchor);
-      if (kind === "highlight") PR.toast(PR.t("已標記公式　點公式可以寫筆記或改顏色"), { label: PR.t("撤销"), fn: () => (PR.undoAnnotation ? PR.undoAnnotation(note.id) : (PR.commit({ op: "note_del", id: note.id }), PR.applyMarks(anchor))) }, 2600);
+      if (kind === "highlight") PR.toast(PR.t("已標記公式　點公式可以寫筆記或改顏色"), { label: PR.t("撤銷"), fn: () => (PR.undoAnnotation ? PR.undoAnnotation(note.id) : (PR.commit({ op: "note_del", id: note.id }), PR.applyMarks(anchor))) }, 2600);
       else PR.openNoteEditor(note.id);
       return;
     }
@@ -511,20 +477,20 @@
       Object.assign(note, { id: PR.uid("n"), body: "", created: PR.nowIso() });
       PR.saveNote(note);
       PR.markNote(note);
-      PR.toast(PR.t("已划线　点划线可以写笔记或改颜色"), { label: PR.t("撤销"), fn: () => (PR.undoAnnotation ? PR.undoAnnotation(note.id) : (PR.commit({ op: "note_del", id: note.id }), PR.markNote(note))) }, 2600);
+      PR.toast(PR.t("已劃線　點劃線可以寫筆記或改顏色"), { label: PR.t("撤銷"), fn: () => (PR.undoAnnotation ? PR.undoAnnotation(note.id) : (PR.commit({ op: "note_del", id: note.id }), PR.markNote(note))) }, 2600);
     } else PR.startNote(note);
   };
-  selbar().addEventListener("mousedown", (e) => e.preventDefault()); // 点按钮时别丢掉选区
+  selbar().addEventListener("mousedown", (e) => e.preventDefault()); // 點按鈕時別丟掉選區
   selbar().addEventListener("click", (e) => {
     const p = e.target.closest("[data-pen]");
-    if (p) {  // 点笔直接用这支笔上次的颜色划线，色块仍可直接指定颜色。
+    if (p) {  // 點筆直接用這支筆上次的顏色劃線，色塊仍可直接指定顏色。
       PR.prefs.pen = p.dataset.pen;
       return PR.selectionAction("highlight");
     }
     const b = e.target.closest("button[data-s]"); if (b) PR.selectionAction(b.dataset.s, b.dataset.color);
   });
 
-  /* 点划线：写笔记 / 换颜色 / 删掉 */
+  /* 點劃線：寫筆記 / 換顏色 / 刪掉 */
   document.addEventListener("click", (e) => {
     const m = e.target.closest("mark.hl[data-note], .math-body[data-note]");
     if (!m || getSelection().toString()) return;
@@ -546,14 +512,14 @@
     const note = formula.dataset.note && (S.reader.notes || {})[formula.dataset.note];
     if (note) PR.noteMarkClick(formula, note); else openSelbar(formulaSelection(formula));
   });
-  /* 点划线（或另一边的同步标记 m）：划线弹出改色菜单，笔记和问题打开编辑 */
+  /* 點劃線（或另一邊的同步標記 m）：劃線彈出改色選單，筆記和問題開啟編輯 */
   PR.noteMarkClick = function (m, n) {
     if (n.kind !== "highlight") { PR.openNoteEditor(n.id); return; }
     const ul = n.style === "underline";
-    PR.popover(m, '<div class="hd">' + PR.t("我的划线") + '</div><div class="hl-edit"><span class="pens"><button data-hl-style="marker" class="' + (ul ? "" : "on") + '" title="' + PR.t("荧光笔") + '">' + PR.icon("marker", "sm") + '</button><button data-hl-style="underline" class="' + (ul ? "on" : "") + '" title="' + PR.t("下划线") + '">' + PR.icon("underline", "sm") + "</button></span>" +
+    PR.popover(m, '<div class="hd">' + PR.t("我的劃線") + '</div><div class="hl-edit"><span class="pens"><button data-hl-style="marker" class="' + (ul ? "" : "on") + '" title="' + PR.t("熒光筆") + '">' + PR.icon("marker", "sm") + '</button><button data-hl-style="underline" class="' + (ul ? "on" : "") + '" title="' + PR.t("下劃線") + '">' + PR.icon("underline", "sm") + "</button></span>" +
       '<span class="dots pen-' + (ul ? "underline" : "marker") + '">' + PR.HL_COLORS.map(([c, name]) =>
       '<button data-hl-color="' + c + '" title="' + name + '" class="dot-' + c + ((n.color || "yellow") === c ? " on" : "") + '"></button>').join("") + "</span></div>" +
-      '<div style="display:flex;gap:6px"><button class="btn sm line" data-hl="note">' + PR.t("写笔记") + '</button><button class="btn sm line" data-hl="question">' + PR.t("提问") + '</button><button class="btn sm danger" data-hl="del">' + PR.t("删除划线") + '</button></div>', { sticky: true });
+      '<div style="display:flex;gap:6px"><button class="btn sm line" data-hl="note">' + PR.t("寫筆記") + '</button><button class="btn sm line" data-hl="question">' + PR.t("提問") + '</button><button class="btn sm danger" data-hl="del">' + PR.t("刪除劃線") + '</button></div>', { sticky: true });
     PR.$("#popover").onclick = (ev) => {
       const c = ev.target.closest("[data-hl-color]"), b = ev.target.closest("[data-hl]");
       if (c) {

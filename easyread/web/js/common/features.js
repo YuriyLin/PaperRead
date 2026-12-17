@@ -1,35 +1,52 @@
-/* 功能开关和快捷键（文献库页、阅读页、设置共用）。
-   存在本机 prefs.json：ui.features（哪些功能开着）、ui.keys_on（快捷键总开关）、keys（改过的键位）。
-   浏览器 localStorage 里留一份缓存，打开页面时先用缓存，服务端的到了再以服务端为准。 */
+/* 功能開關和快捷鍵（文獻庫頁、閱讀頁、設定共用）。
+   存在本機 prefs.json：ui.features（哪些功能開著）、ui.keys_on（快捷鍵總開關）、keys（改過的鍵位）。
+   瀏覽器 localStorage 裡留一份快取，開啟頁面時先用快取，服務端的到了再以服務端為準。 */
 (function (PR) {
   "use strict";
 
-  /* 阅读页排版的默认值（Aa 面板和设置 → 阅读共用；主题单独存） */
-  PR.TYPE_DEFAULTS = { fs: 21, measure: 35, lh: 1.9, font: "serif", margin: true };  // 只管排版；显示方式（mode / lead）不在这里，恢复默认不碰它
+  /* 閱讀頁排版的預設值（Aa 面板和設定 → 閱讀共用；主題單獨存） */
+  PR.TYPE_DEFAULTS = { fs: 21, measure: 35, lh: 1.9, font: "serif", margin: true };  // 只管排版；顯示方式（mode / lead）不在這裡，恢復預設不碰它
+  PR.savedDockSide = (prefs) => (prefs && prefs.dockSide) ?? (PR.ls.get("easyread-dock-left", false) ? "left" : "right");
+  PR.typeRanges = {
+    fs: { min: 13, max: 28, step: 1 },
+    measure: { min: 26, max: 50, step: 1 },
+    lh: { min: 1.5, max: 2.4, step: 0.05 },
+  };
+  PR.typeSlider = function (key, label, unit, value, { min, max, step }) {
+    const limits = ' min="' + min + '" max="' + max + '" step="' + step + '" value="' + value + '"';
+    const button = (direction, name, disabled) => '<button type="button" data-step="' + direction +
+      '" aria-label="' + PR.esc(name) + '"' + (disabled ? " disabled" : "") + ">" + (direction < 0 ? "−" : "+") + "</button>";
+    return '<div class="type-slider"><label for="range-' + key + '">' + label + "</label>" +
+      button(-1, PR.t("減小{setting}", { setting: label }), value <= min) +
+      '<input type="range" id="range-' + key + '" data-r="' + key + '"' + limits + ">" +
+      button(1, PR.t("增大{setting}", { setting: label }), value >= max) +
+      '<label class="type-value"><input type="number" inputmode="' + (step < 1 ? "decimal" : "numeric") +
+      '" data-rv="' + key + '" aria-label="' + PR.esc(label + unit) + '"' + limits + "></label></div>";
+  };
 
-  /* [id, 名字, 默认开关, 说明] */
+  /* [id, 名字, 預設開關, 說明] */
   PR.FEATURES = [
-    ["chat", PR.t("问 AI"), true, PR.t("阅读页右侧边读边问；段落操作条、选中文字、笔记卡片上的“问 AI”")],
-    ["edit", PR.t("改译文"), true, PR.t("段落操作条里的“改译文”（也可以双击段落）")],
-    ["en", PR.t("展开英文原文"), true, PR.t("段落操作条里的“原文”")],
-    ["pages", PR.t("原页面板"), true, PR.t("右上角“原页”，对照 PDF 原页")],
-    ["retranslate", PR.t("让模型重译一段"), false, PR.t("会花 token，容易误点，默认关；开了之后在段落的“⋯”菜单里")],
-    ["autohide_tabs", PR.t("自动隐藏多标签页"), false, PR.t("移出标签列时自动收合，鼠标移至顶部边缘时滑出，提供更开阔的阅读视野")],
+    ["chat", PR.t("問 AI"), true, PR.t("閱讀頁右側邊讀邊問；段落操作條、選中文字、筆記卡片上的“問 AI”")],
+    ["edit", PR.t("改譯文"), true, PR.t("段落操作條裡的“改譯文”（也可以雙擊段落）")],
+    ["en", PR.t("展開英文原文"), true, PR.t("段落操作條裡的“原文”")],
+    ["pages", PR.t("原頁面板"), true, PR.t("右上角“原頁”，對照 PDF 原頁")],
+    ["retranslate", PR.t("讓模型重譯一段"), false, PR.t("會花 token，容易誤點，預設關；開了之後在段落的“⋯”選單裡")],
+    ["autohide_tabs", PR.t("自動隱藏多標籤頁"), false, PR.t("移出標籤列時自動收合，滑鼠移至頂部邊緣時滑出，提供更開闊的閱讀視野")],
   ];
-  /* [id, 名字, 默认键, 分组, 依赖的功能] */
+  /* [id, 名字, 預設鍵, 分組, 依賴的功能] */
   PR.KEY_ACTIONS = [
     ["research", PR.t("研究"), "r", PR.t("面板")],
     ["inkToggle", PR.t("切換手寫"), "w", PR.t("手寫工具")], ["inkEraser", PR.t("切換橡皮擦"), "x", PR.t("手寫工具")],
     ["stickerToggle", PR.t("貼紙素材庫"), "s", PR.t("手寫工具")],
-    ["next", PR.t("下一段"), "j", PR.t("阅读")], ["prev", PR.t("上一段"), "k", PR.t("阅读")],
-    ["mode", PR.t("单语 / 双语"), "b", PR.t("阅读")], ["toc", PR.t("目录"), "t", PR.t("阅读")],
-    ["fontUp", PR.t("字号变大"), "=", PR.t("阅读")], ["fontDown", PR.t("字号变小"), "-", PR.t("阅读")], ["fontReset", PR.t("恢复默认字号"), "0", PR.t("阅读")],
-    ["notes", PR.t("笔记面板"), "m", PR.t("面板")], ["chat", PR.t("问 AI（带当前段）"), "a", PR.t("面板"), "chat"],
-    ["pages", PR.t("原页面板"), "o", PR.t("面板"), "pages"], ["pagePrev", PR.t("原页上一页"), "[", PR.t("面板"), "pages"], ["pageNext", PR.t("原页下一页"), "]", PR.t("面板"), "pages"],
-    ["note", PR.t("给当前段写笔记"), "n", PR.t("当前段")], ["question", PR.t("给当前段提问"), "q", PR.t("当前段")],
-    ["en", PR.t("展开这段英文"), "y", PR.t("当前段"), "en"], ["edit", PR.t("改译文"), "e", PR.t("当前段"), "edit"],
-    ["redo", PR.t("让模型重译这段"), "", PR.t("当前段"), "retranslate"],
-    ["page", PR.t("看这段的原页"), "p", PR.t("当前段"), "pages"], ["copy", PR.t("复制这段译文"), "c", PR.t("当前段")],
+    ["next", PR.t("下一段"), "j", PR.t("閱讀")], ["prev", PR.t("上一段"), "k", PR.t("閱讀")],
+    ["mode", PR.t("單語 / 雙語"), "b", PR.t("閱讀")], ["toc", PR.t("目錄"), "t", PR.t("閱讀")],
+    ["fontUp", PR.t("字號變大"), "=", PR.t("閱讀")], ["fontDown", PR.t("字號變小"), "-", PR.t("閱讀")], ["fontReset", PR.t("恢復預設字號"), "0", PR.t("閱讀")],
+    ["notes", PR.t("筆記面板"), "m", PR.t("面板")], ["chat", PR.t("問 AI（帶當前段）"), "a", PR.t("面板"), "chat"],
+    ["pages", PR.t("原頁面板"), "o", PR.t("面板"), "pages"], ["pagePrev", PR.t("原頁上一頁"), "[", PR.t("面板"), "pages"], ["pageNext", PR.t("原頁下一頁"), "]", PR.t("面板"), "pages"],
+    ["note", PR.t("給當前段寫筆記"), "n", PR.t("當前段")], ["question", PR.t("給當前段提問"), "q", PR.t("當前段")],
+    ["en", PR.t("展開這段英文"), "y", PR.t("當前段"), "en"], ["edit", PR.t("改譯文"), "e", PR.t("當前段"), "edit"],
+    ["redo", PR.t("讓模型重譯這段"), "", PR.t("當前段"), "retranslate"],
+    ["page", PR.t("看這段的原頁"), "p", PR.t("當前段"), "pages"], ["copy", PR.t("複製這段譯文"), "c", PR.t("當前段")],
   ];
   const DEF_KEYS = Object.fromEntries(PR.KEY_ACTIONS.map(([id, , k]) => [id, k]));
   const DEF_FEATURES = Object.fromEntries(PR.FEATURES.map(([id, , on]) => [id, on]));
@@ -57,7 +74,7 @@
     return a ? a[0] : null;
   };
 
-  /* 设置页保存时调用：{features, keys_on, keys} */
+  /* 設定頁儲存時呼叫：{features, keys_on, keys} */
   PR.applyUi = function (next, persist) {
     if (next.features) PR.features = Object.assign({}, DEF_FEATURES, next.features);
     if (next.keys_on != null) PR.keysOn = !!next.keys_on;
@@ -73,7 +90,7 @@
   };
   PR.defaultKeys = () => Object.assign({}, DEF_KEYS);
 
-  /* 服务端 prefs 到了之后以它为准 */
+  /* 服務端 prefs 到了之後以它為準 */
   PR.useServerUi = function (p) {
     const keys = p.keys ? Object.fromEntries(Object.entries(p.keys).filter(([, v]) => v !== null)) : null;
     PR.applyUi({ features: (p.ui || {}).features || PR.features, keys_on: (p.ui || {}).keys_on, keys: keys ? Object.assign({}, DEF_KEYS, keys) : PR.keymap }, false);

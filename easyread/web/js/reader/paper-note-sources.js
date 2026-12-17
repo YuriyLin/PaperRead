@@ -1,4 +1,4 @@
-/* 论文笔记中的正文链接，同时作为正文侧的关联笔记入口。 */
+/* 論文筆記中的正文連結，同時作為正文側的關聯筆記入口。 */
 (function (PR) {
   "use strict";
   let references = new Map();
@@ -22,7 +22,7 @@
       const row = document.createElement("div"); row.className = "pn-source-links";
       const button = document.createElement("button"); button.className = "btn sm";
       button.dataset.paperNoteSource = anchor;
-      button.title = PR.t("关联笔记 {n}", { n: count }); button.setAttribute("aria-label", button.title);
+      button.title = PR.t("關聯筆記 {n}", { n: count }); button.setAttribute("aria-label", button.title);
       button.innerHTML = PR.icon("note", "sm");
       row.appendChild(button); block.appendChild(row);
     }

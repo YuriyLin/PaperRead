@@ -5,7 +5,7 @@
   const blocks = () => ((PR.state.paper && PR.state.paper.blocks) || []).filter(isMedia);
   const figureBlocks = () => ((PR.state.paper && PR.state.paper.blocks) || []).filter((b) => b && b.type === "figure");
   const caption = (b) => PR.plain(PR.textFor(b.id + "#caption") || b.caption_en || b.caption_zh || "");
-  const label = (b) => (b.type === "table" ? PR.t("表 {n}", { n: b.num || "" }) : PR.t("图 {n}", { n: b.num || "" })).trim();
+  const label = (b) => (b.type === "table" ? PR.t("表 {n}", { n: b.num || "" }) : PR.t("圖 {n}", { n: b.num || "" })).trim();
   const reference = (b) => ({ id: b.id, type: b.type, num: String(b.num || ""), page: b.page, caption: caption(b).slice(0, 160) });
   function resolve(ref) {
     if (!ref) return null;
@@ -33,16 +33,16 @@
   }
   function html(ref) {
     const b = resolve(ref);
-    if (!b) return '<p class="media-empty">' + PR.t("这张图表已变化或移除，请重新关联") + "</p>" + (ref.page ? '<button class="btn sm" data-media-page="' + Number(ref.page) + '">' + PR.t("查看原页") + "</button>" : "");
+    if (!b) return '<p class="media-empty">' + PR.t("這張圖表已變化或移除，請重新關聯") + "</p>" + (ref.page ? '<button class="btn sm" data-media-page="' + Number(ref.page) + '">' + PR.t("檢視原頁") + "</button>" : "");
     let content;
     if (b.type === "table") content = tableHtml(b);
-    else if (b.src) content = '<div class="media-image"><img src="' + PR.esc(PR.imageUrl(b.src)) + '" alt="' + PR.esc(label(b)) + '" decoding="async"><span class="media-image-error" hidden>' + PR.t("图片未能加载，请查看原页") + "</span></div>";
-    else content = '<p class="media-empty">' + PR.t("尚无图像，可查看 PDF 原页") + "</p>";
+    else if (b.src) content = '<div class="media-image"><img src="' + PR.esc(PR.imageUrl(b.src)) + '" alt="' + PR.esc(label(b)) + '" decoding="async"><span class="media-image-error" hidden>' + PR.t("圖片未能載入，請檢視原頁") + "</span></div>";
+    else content = '<p class="media-empty">' + PR.t("尚無影象，可檢視 PDF 原頁") + "</p>";
     const cropBtn = b.type === "figure" && PR.store && PR.store.mode === "server" && PR.cropFigure
-      ? '<button class="btn sm" data-media-crop="' + PR.esc(b.id) + '">' + PR.t("重新截取图片") + "</button>" : "";
+      ? '<button class="btn sm" data-media-crop="' + PR.esc(b.id) + '">' + PR.t("重新擷取圖片") + "</button>" : "";
     return '<div class="media-preview" data-media-block="' + PR.esc(b.id) + '">' + content +
       '<div class="media-caption">' + PR.esc(caption(b)) + '</div>' +
-      '<div class="media-footer"><span>' + PR.t("第 {page} 页", { page: b.page || "?" }) + "</span>" +
+      '<div class="media-footer"><span>' + PR.t("第 {page} 頁", { page: b.page || "?" }) + "</span>" +
       '<button class="btn sm" data-media-go="' + PR.esc(b.id) + '">' + PR.t("定位正文") + "</button>" +
       (b.page ? '<button class="btn sm" data-media-page="' + Number(b.page) + '" data-media-block="' + PR.esc(b.id) + '">PDF</button>' : "") +
       cropBtn + "</div></div>";
@@ -50,7 +50,7 @@
   function hover(anchor, b) {
     if (!b) return;
     const pinBtn = b.type === "figure" && PR.pinDockFigure
-      ? '<button class="btn sm" data-dock-pin="' + PR.esc(b.id) + '">' + PR.t("在侧栏打开") + "</button>" : "";
+      ? '<button class="btn sm" data-dock-pin="' + PR.esc(b.id) + '">' + PR.t("在側欄開啟") + "</button>" : "";
     PR.popover(anchor, '<div class="media-hover"><div class="media-title">' + PR.esc(label(b)) + "</div>" + html(reference(b)) + pinBtn + "</div>", { wide: true });
   }
   document.addEventListener("click", (e) => {

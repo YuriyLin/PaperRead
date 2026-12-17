@@ -1,6 +1,6 @@
 {
   "name": "paperread-desktop",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "description": "PaperRead personal research workspace",
   "author": {
     "name": "YuriyLin"
@@ -31,6 +31,7 @@
     "electron-builder": "^26.15.3",
     "esbuild": "^0.28.2",
     "fflate": "^0.8.3",
+    "markdown-it": "^15.1.0",
     "markmap-lib": "^0.18.12",
     "markmap-view": "^0.18.12",
     "react": "^18.3.1",

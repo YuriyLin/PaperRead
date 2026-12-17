@@ -218,7 +218,7 @@ class MinerUPipelineTest(unittest.TestCase):
             # MinerU mode only sends text-only fill prompts, never structure/vision prompts.
             self.assertIn("要", prompt)
             self.assertFalse(images)
-            marker = next(m for m in ("要翻譯的內容（鍵 → 英文）：\n", "要翻译的内容（键 → 英文）：\n") if m in prompt)
+            marker = next(m for m in ("要翻譯的內容（鍵 → 英文）：\n", "要翻譯的內容（鍵 → 英文）：\n") if m in prompt)
             items = json.loads(prompt.split(marker, 1)[1])
             llm_calls.append(sorted(items))
             zh = {}
@@ -291,7 +291,7 @@ class MinerUPipelineTest(unittest.TestCase):
 
         def fallback_llm(cfg_, prompt, cwd, images=None, cancel=None, meter=None, json_mode=False):
             import re
-            pages_in_batch = [int(x.strip()) for x in re.search(r"(?:這次只處理第|这次只处理第) ([\d, ]+) (?:頁|页)", prompt)[1].split(",")]
+            pages_in_batch = [int(x.strip()) for x in re.search(r"(?:這次只處理第|這次只處理第) ([\d, ]+) (?:頁|頁)", prompt)[1].split(",")]
             llm_pages.extend(pages_in_batch)
             return json.dumps({"blocks": [{"id": f"p{pg}-1", "type": "para", "page": pg, "en": f"En {pg}", "zh": f"Zh {pg}"} for pg in pages_in_batch]})
 
@@ -634,6 +634,29 @@ class MinerUPipelineTest(unittest.TestCase):
         tab7 = next(b for b in data["blocks"] if b["id"] == "tab7")
         self.assertEqual(tab6["caption_en"], "Table 6. Different training data.")
         self.assertEqual(tab7["caption_en"], "Table 7. Different model sizes.")
+
+    def test_caption_regex_matches_simplified_and_traditional_chinese(self):
+        self.assertIsNotNone(mineru._CAP_NUM_RE.match("图 1. 示例"))
+        self.assertIsNotNone(mineru._CAP_NUM_RE.match("圖 1. 示例"))
+        self.assertIsNotNone(mineru._FIG_CAP_RE.match("图 2: 结果"))
+        self.assertIsNotNone(mineru._FIG_CAP_RE.match("圖 2：結果"))
+
+    def test_put_presigned_sleeps_between_timeout_retries(self):
+        sleeps = []
+
+        class TimeoutConn:
+            def __init__(self, *a, **kw):
+                pass
+            def request(self, *a, **kw):
+                raise TimeoutError("timed out")
+            def close(self):
+                pass
+
+        with mock.patch.object(mineru.http_client, "HTTPSConnection", TimeoutConn), \
+             mock.patch.object(mineru.time, "sleep", side_effect=sleeps.append):
+            with self.assertRaises(mineru.MinerUError):
+                mineru._put_presigned("https://example.invalid/upload?sig=1", b"pdf")
+        self.assertEqual(sleeps, [0.5, 1.0])
 
 
 if __name__ == "__main__":

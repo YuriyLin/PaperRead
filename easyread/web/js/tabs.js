@@ -294,7 +294,7 @@
       const badge = document.createElement("span");
       badge.className = "tab-sleep-badge";
       badge.textContent = "☾";
-      badge.title = t("此分頁已休眠以節省記憶體，點擊即可恢復");
+      badge.title = t("此分頁已休眠以節省記憶體，點選即可恢復");
       tab.button.prepend(badge);
     }
   }
@@ -339,13 +339,13 @@
     const tab = tabs.get(id);
     if (tab.sleeping) wakeTab(id);
     if (id === "library") {
-      const libTitle = tab.frame?.contentWindow?.PR?.t ? tab.frame.contentWindow.PR.t("文献库") : (window.PR?.t ? window.PR.t("文献库") : t("文献库"));
+      const libTitle = tab.frame?.contentWindow?.PR?.t ? tab.frame.contentWindow.PR.t("文獻庫") : (window.PR?.t ? window.PR.t("文獻庫") : t("文獻庫"));
       const textEl = tab.button.querySelector(".tab-text");
       if (textEl) textEl.textContent = libTitle;
       tab.title = libTitle;
     } else if (tab.frame?.contentDocument?.title) {
       const docTitle = tab.frame.contentDocument.title.replace(/\s*[·|–-]\s*(PaperRead|EasyRead).*$/i, "");
-      if (docTitle && docTitle !== t("正在打開…")) {
+      if (docTitle && docTitle !== t("正在開啟…")) {
         tab.title = docTitle;
         const textEl = tab.button.querySelector(".tab-text");
         if (textEl) textEl.textContent = docTitle;
@@ -455,7 +455,7 @@
         window.close();
       }
     } catch (_) {
-      notify(t("尚未保存成功，請保持標籤打開，稍後重試"));
+      notify(t("尚未儲存成功，請保持標籤開啟，稍後重試"));
     } finally {
       tab.closing = false;
     }
@@ -706,7 +706,7 @@
       );
       setTimeout(() => {
         if (typeof window !== "undefined" && window.outerWidth > halfW + 100) {
-          notify(t("提示：瀏覽器限制腳本縮小原視窗，可按鍵盤 Win + ← 將原視窗貼齊左側並排"));
+          notify(t("提示：瀏覽器限制指令碼縮小原視窗，可按鍵盤 Win + ← 將原視窗貼齊左側並排"));
         }
       }, 500);
     }
@@ -1145,7 +1145,7 @@
 
     const existing = tabs.has(id);
     if (!existing) {
-      create(id, url.href, t("正在打開…"));
+      create(id, url.href, t("正在開啟…"));
       // Attempt to auto-categorize based on library categories
       tryAutoGroup(id);
     }
@@ -1222,7 +1222,7 @@
 
     const updateTitle = () => {
       const title = tab.id === "library"
-        ? (win.PR?.t ? win.PR.t("文献库") : (window.PR?.t ? window.PR.t("文献库") : t("文献库")))
+        ? (win.PR?.t ? win.PR.t("文獻庫") : (window.PR?.t ? window.PR.t("文獻庫") : t("文獻庫")))
         : (doc.title.replace(/\s*[·|–-]\s*(PaperRead|EasyRead).*$/i, "") || t("論文"));
       tab.title = title;
       const textEl = tab.button.querySelector(".tab-text");
@@ -1451,7 +1451,7 @@
   document.addEventListener("keydown", keyboard, true);
   const newTabBtn = document.querySelector("#newTab");
   if (newTabBtn) newTabBtn.onclick = () => {
-    if (!tabs.has("library")) create("library", "/", t("文献库"));
+    if (!tabs.has("library")) create("library", "/", t("文獻庫"));
     select("library");
   };
 
@@ -1543,7 +1543,7 @@
 
   window.addEventListener?.("beforeunload", saveTabsSession);
 
-  create("library", "/", t("文献库"));
+  create("library", "/", t("文獻庫"));
   select("library");
 
   restoreTabsSession();

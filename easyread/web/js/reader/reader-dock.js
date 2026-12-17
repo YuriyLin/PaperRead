@@ -1,8 +1,8 @@
 /* Two tab groups can share the dock in a top/bottom split. */
 (function (PR) {
   "use strict";
-  const dock = PR.$("#readerDock"), toggle = PR.$('[data-act="dock"]');
-  const names = { pages: "PDF", gallery: PR.t("图表"), notes: PR.t("笔记"), map: PR.t("心智圖"), chat: PR.t("问 AI"), research: PR.t("研究") };
+  const dock = PR.$("#readerDock");
+  const names = { pages: "PDF", gallery: PR.t("圖表"), notes: PR.t("筆記"), map: PR.t("心智圖"), chat: PR.t("問 AI"), research: PR.t("研究") };
   const isResource = key => key === "map" || key === "gallery" || key.startsWith("fig:");
   const views = new Map([["pages", PR.$("#pageview")], ["notes", PR.$("#notespanel")], ["chat", PR.$("#chatpanel")], ["research", PR.$("#researchpanel")]]);
   const MIME = "application/x-easyread-panel", MEDIA = "application/x-easyread-media";
@@ -10,7 +10,7 @@
   const divider = document.createElement("div");
   divider.className = "dock-divider"; divider.tabIndex = 0;
   divider.setAttribute("role", "separator"); divider.setAttribute("aria-orientation", "horizontal");
-  divider.setAttribute("aria-label", PR.t("调整面板高度"));
+  divider.setAttribute("aria-label", PR.t("調整面板高度"));
   const groups = [0, 1].map(index => {
     const el = document.createElement("section");
     el.className = "dock-group"; el.dataset.group = index;
@@ -33,7 +33,7 @@
     (key !== "map" || PR.store.mode === "server");
   function title(key) {
     const block = PR.blockById?.[key.slice(4)];
-    return key.startsWith("fig:") ? (block ? PR.media.label(block) : PR.t("图表")) : names[key];
+    return key.startsWith("fig:") ? (block ? PR.media.label(block) : PR.t("圖表")) : names[key];
   }
   function forget(group, key) {
     const at = group.tabs.indexOf(key);
@@ -68,11 +68,11 @@
         tab.setAttribute("aria-pressed", String(key === g.active));
         item.classList.toggle("active", key === g.active);
         const close = document.createElement("button"); close.type = "button"; close.className = "dock-tab-close";
-        close.dataset.close = key; close.title = PR.t("关闭：{name}", { name: tab.title });
+        close.dataset.close = key; close.title = PR.t("關閉：{name}", { name: tab.title });
         close.setAttribute("aria-label", close.title); close.innerHTML = PR.icon("x", "sm");
         item.append(tab, close); return item;
       }));
-      g.add.title = PR.t("添加标签"); g.add.setAttribute("aria-label", g.add.title);
+      g.add.title = PR.t("新增標籤"); g.add.setAttribute("aria-label", g.add.title);
       if (g.split) {
         if (isSplit) {
           g.split.hidden = idx !== 0;
@@ -96,7 +96,6 @@
       PR.$('[data-act="' + key + '"]')?.classList.toggle("on", next.has(key));
     }
     PR.side = dock.hidden ? null : groups[current].active;
-    if (toggle) toggle.setAttribute("aria-expanded", String(!dock.hidden));
     PR.setSideSpace?.(!dock.hidden);
     if (next.has("notes") && !previous.has("notes")) PR.renderNotesPanel?.();
     if (next.has("research") && !previous.has("research") && !PR.$("#researchpanel")?.children.length) PR.renderResearchPanel?.();
@@ -183,14 +182,15 @@
     }
     const close = e.target.closest("[data-close]");
     if (close) {
-      PR.closeDockTab(close.dataset.close);
-      (dock.hidden ? toggle : groups[current].el.querySelector('.dock-tab[aria-pressed="true"]'))?.focus(); return;
+      const closedKey = close.dataset.close;
+      PR.closeDockTab(closedKey);
+      (dock.hidden ? (PR.$('[data-act="' + closedKey + '"]') || PR.$('[data-act="pages"]') || PR.$('[data-act="notes"]')) : groups[current].el.querySelector('.dock-tab[aria-pressed="true"]'))?.focus(); return;
     }
-    const tab = e.target.closest("[data-key]");
+    const tab = e.target.closest(".dock-tab[data-key]");
     if (tab) { place(tab.dataset.key, index); g.el.querySelector('.dock-tab[aria-pressed="true"]')?.focus(); }
   });
   dock.addEventListener("dragstart", e => {
-    const tab = e.target.closest("[data-key]"); if (!tab) return;
+    const tab = e.target.closest(".dock-tab[data-key]"); if (!tab) return;
     e.dataTransfer.setData(MIME, tab.dataset.key); e.dataTransfer.effectAllowed = "move";
     dock.classList.add("dragging");
   });
@@ -254,7 +254,7 @@
   function setDirection() {
     dock.classList.remove("columns");
     divider.setAttribute("aria-orientation", "horizontal");
-    divider.setAttribute("aria-label", PR.t("调整面板高度"));
+    divider.setAttribute("aria-label", PR.t("調整面板高度"));
     resize(50);
   }
   resize(ratio);

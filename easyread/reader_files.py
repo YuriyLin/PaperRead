@@ -1,4 +1,4 @@
-"""阅读页文件准备：定位与小图预热，参与文献库迁移的在途操作计数。"""
+"""閱讀頁檔案準備：定位與小圖預熱，參與文獻庫遷移的在途操作計數。"""
 from __future__ import annotations
 
 import sys
@@ -17,12 +17,12 @@ def refresh_layout(ws) -> None:
     try:
         pdfwork.refresh_layout(ws.root)
     except Exception:  # noqa: BLE001
-        log.exception("重算原页定位失败 %s", ws.root)
+        log.exception("重算原頁定位失敗 %s", ws.root)
     try:
         from . import links
         links.refresh(ws)
     except Exception:  # noqa: BLE001
-        log.exception("恢复链接失败 %s", ws.root)
+        log.exception("恢復連結失敗 %s", ws.root)
 
 
 def warm(root: Path, gate=None) -> None:
@@ -30,14 +30,14 @@ def warm(root: Path, gate=None) -> None:
             len(list((root / "pages" / f"w{pdfwork.PANEL_WIDTH}").glob("*.webp"))) >= len(list((root / "pages").glob("page-*.webp"))):
         return
     if gate:
-        gate.begin()  # 在线程启动前登记，避免请求结束到后台启动之间的迁移空档。
+        gate.begin()  # 線上程啟動前登記，避免請求結束到後臺啟動之間的遷移空檔。
     _warming.add(str(root))
 
     def run():
         try:
             pdfwork.warm_variants(root)
         except Exception:  # noqa: BLE001
-            log.exception("生成面板图失败 %s", root)
+            log.exception("生成面板圖失敗 %s", root)
         finally:
             _warming.discard(str(root))
             if gate:

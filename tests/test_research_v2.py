@@ -169,6 +169,33 @@ class ResearchV2Test(unittest.TestCase):
         research_v2.post(self.app, "/keywords", {"scan_now": True, "name": "自監督學習", "match_text": "self- supervised learning"})
         self.assertEqual(ids(), [])
 
+    def test_keyword_results_and_counts_hide_archived_and_trashed_papers(self):
+        active = FakeWorkspace("keyword-active")
+        active.values["paper"] = {"meta": {"title_en": "Active paper"}, "blocks": []}
+        archived = FakeWorkspace("keyword-archived")
+        archived.values["item"]["archived"] = True
+        archived.values["paper"] = {"meta": {"title_en": "Archived paper"}, "blocks": []}
+        trashed_flag = FakeWorkspace("keyword-trashed-flag")
+        trashed_flag.values["item"]["trashed"] = True
+        trashed_flag.values["paper"] = {"meta": {"title_en": "Trashed paper"}, "blocks": []}
+        self.lib.workspaces = {ws.id: ws for ws in (active, archived, trashed_flag)}
+
+        keyword = planning_store.keyword_upsert(self.root, "vision", "vision")
+        hit = {"anchor": "b1", "page": 1, "quote": "vision", "occurrences": 1}
+        for paper_id in (active.id, archived.id, trashed_flag.id, "keyword-moved-to-trash"):
+            planning_store.keyword_replace_auto(self.root, keyword["id"], paper_id, [hit], "stale-hit")
+
+        listed = research_v2.get(self.app, research_v2.PREFIX + "/keywords")["keywords"]
+        self.assertEqual(listed[0]["papers"], 1)
+        matches = research_v2.get(self.app, research_v2.PREFIX + "/keywords/matches?ids=" + keyword["id"])["matches"]
+        self.assertEqual([row["paper_id"] for row in matches], [active.id])
+
+        topic_map = research_v2._keyword_map_data(
+            self.app, [keyword["id"]], [active.id, archived.id, trashed_flag.id, "keyword-moved-to-trash"], "Topic"
+        )
+        paper_nodes = [node for node in topic_map["nodes"] if node["kind"] == "paper"]
+        self.assertEqual([node["label"] for node in paper_nodes], ["Active paper"])
+
     def test_keyword_rename_and_conflict_do_not_duplicate_or_overwrite(self):
         ws = FakeWorkspace("kw-b")
         ws.values["paper"] = {"meta": {}, "blocks": [{"id": "b1", "en": "alpha beta and Alphabet"}]}
@@ -398,7 +425,7 @@ class ResearchV2Test(unittest.TestCase):
         planning_store.candidate_summary_status(self.root, key, "running")
         self.assertEqual(planning_store.recover_candidate_summaries(self.root), 1)
         self.assertEqual(planning_store.candidates(self.root)[0]["summary_status"], "queued")
-        with self.assertRaisesRegex(ValueError, "不支援的搜尋類型"):
+        with self.assertRaisesRegex(ValueError, "不支援的搜尋型別"):
             research_v2.get(self.app, research_v2.PREFIX + "/search?kind=semantic&q=test")
 
     def test_mindmap_cache_lookup_uses_same_evidence_hash_as_generation(self):
@@ -450,7 +477,7 @@ class ResearchV2Test(unittest.TestCase):
             "    研究問題與背景\n"
             "      計算複雜度高 $O(N^2)$\n"
             "    方法與關鍵機制\n"
-            "      `ResNet` 骨幹網絡\n"
+            "      `ResNet` 骨幹網路\n"
             "      提升 **+4.5%** 準確率\n"
             "```\n\n"
             "祝您研讀順利！"
@@ -916,7 +943,7 @@ class ResearchV2Test(unittest.TestCase):
             "reading_path": [
                 {"id": "W100", "role": "基礎入門", "reason": "建立概念", "priority": 1},
                 {"id": "https://openalex.org/W200", "role": "起點核心", "reason": "核心方法", "priority": 2},
-                {"id": "W100", "role": "基礎入門", "reason": "重複項目", "priority": 3},
+                {"id": "W100", "role": "基礎入門", "reason": "重複專案", "priority": 3},
             ]
         }, ensure_ascii=False)
         with mock.patch.object(research_v2, "_openalex", return_value={"results": []}), \
@@ -1062,6 +1089,83 @@ class ResearchV2Test(unittest.TestCase):
         self.assertEqual(result["suggestions"], ["Masked Image Segmentation", "Transformer Architecture", "Universal Representation"])
         self.assertIn("Mask2Former", captured_prompt[0])
         self.assertIn("去除自創的模型代號", captured_prompt[0])
+
+    def test_index_easyread_preserves_start_progress_and_ignores_reader_rev(self):
+        from easyread.research import index
+        state_dir = self.root / "state"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        ws = FakeWorkspace("paper-idx")
+        ws.values["paper"] = {
+            "meta": {"title_en": "Test Paper"},
+            "blocks": [{"id": "b1", "type": "paragraph", "page": 1, "en": "A " * 800}],
+            "translation": {"done_pages": [1]},
+        }
+        ws.values["reader"] = {"rev": 1, "notes": {}}
+        ws.versions = lambda: {"paper": 1}
+        self.lib.workspaces[ws.id] = ws
+        progress_calls = []
+        with mock.patch.object(index, "state_dir", return_value=state_dir):
+            db = index._db()
+            try:
+                first = index._index_easyread(
+                    db, self.lib, None, start=10, total=15,
+                    progress=lambda phase, done, total, msg: progress_calls.append((phase, done, total)),
+                )
+                self.assertEqual(first["errors"], [])
+                self.assertEqual(first["updated"], 1)
+                self.assertEqual(progress_calls[-1], ("indexing-papers", 11, 15))
+                ws.values["reader"] = {"rev": 99, "notes": {"n1": {"body": "edited"}}}
+                second = index._index_easyread(db, self.lib, None, start=10, total=15)
+                self.assertEqual(second["updated"], 0)
+            finally:
+                db.close()
+
+    def test_index_model_cached_skips_hf_download_and_accept_is_lexical_only(self):
+        from easyread.research import index, obsidian_export, proposals, store as research_store
+        from easyread.store import write_json_atomic
+        state_dir = self.root / "state"
+        vault_dir = self.root / "vault"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        vault_dir.mkdir(parents=True, exist_ok=True)
+
+        with mock.patch.object(index, "state_dir", return_value=state_dir), \
+             mock.patch.object(proposals, "state_dir", return_value=state_dir), \
+             mock.patch.object(proposals, "vault_path", return_value=vault_dir), \
+             mock.patch.object(research_store, "vault_path", return_value=vault_dir), \
+             mock.patch.object(obsidian_export, "register_document"):
+            model_dir = index._model_dir()
+            for rel in index.MODEL_FILES:
+                p = model_dir / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"stub")
+            self.assertTrue(index._model_cached())
+
+            called = []
+            fake_te = mock.MagicMock(return_value="FAKE_ENCODER")
+            with mock.patch.object(index, "_MODEL", None), \
+                 mock.patch("fastembed.TextEmbedding", fake_te), \
+                 mock.patch("huggingface_hub.hf_hub_download", side_effect=lambda **kw: called.append(kw)):
+                enc = index._embedder()
+            self.assertEqual(enc, "FAKE_ENCODER")
+            self.assertEqual(called, [])
+            self.assertTrue(fake_te.call_args.kwargs["local_files_only"])
+
+            prop_id = "00000000-0000-0000-0000-000000000001"
+            prop_file = proposals._proposal_file(prop_id)
+            prop_file.parent.mkdir(parents=True, exist_ok=True)
+            write_json_atomic(prop_file, {
+                "id": prop_id,
+                "kind": "note",
+                "title": "Note Title",
+                "status": "pending",
+                "target": str(vault_dir / "01-論文筆記" / "Note.md"),
+                "before": "",
+                "after": "# Note Title\n\nFinal content\n",
+                "base_hash": "",
+            })
+            with mock.patch("easyread.research.index.index_vault") as iv:
+                proposals.decide(prop_id, True)
+            iv.assert_called_once_with(rebuild=False, semantic=False)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
-/* Claude Code / Codex 的模型下拉框，“翻译”和“问 AI”两页共用（API 的表单在 settings-api.js）。
-   名单来自 /api/engines 的 models（后端 cli_models.py）：Codex 就是它 /model 里列的那些；Claude 的别名带上实际版本。 */
+/* Claude Code / Codex 的模型下拉框，“翻譯”和“問 AI”兩頁共用（API 的表單在 settings-api.js）。
+   名單來自 /api/engines 的 models（後端 cli_models.py）：Codex 就是它 /model 裡列的那些；Claude 的別名帶上實際版本。 */
 (function (PR) {
   "use strict";
-  const FALLBACK = { claude: { models: [{ id: "opus", name: "Opus", desc: PR.t("最强") }, { id: "sonnet", name: "Sonnet", desc: PR.t("快、省") }, { id: "haiku", name: "Haiku", desc: PR.t("最快最省") }] },
+  const FALLBACK = { claude: { models: [{ id: "opus", name: "Opus", desc: PR.t("最強") }, { id: "sonnet", name: "Sonnet", desc: PR.t("快、省") }, { id: "haiku", name: "Haiku", desc: PR.t("最快最省") }] },
     codex: { default: "", models: [] },
     antigravity: { default: "gemini-4-argon", models: [
       { id: "gemini-4-argon", name: "Gemini 4 Argon" },
@@ -13,7 +13,7 @@
     ] } };
   const lists = (s) => (s.models || FALLBACK);
 
-  /* 下拉框的选项：[[value, label]]，选项就写模型名。Codex 一个模型都没查到时才留一项“Codex 默认” */
+  /* 下拉框的選項：[[value, label]]，選項就寫模型名。Codex 一個模型都沒查到時才留一項“Codex 預設” */
   PR.cliModelOptions = function (s, engine, value) {
     const L = lists(s)[engine] || FALLBACK[engine];
     let opts;
@@ -24,14 +24,14 @@
       if (!opts.length) opts.unshift(["", PR.t("Antigravity 預設")]);
     } else {
       opts = (L.models || []).map((m) => [m.id, m.name]);
-      if (!opts.length) opts.unshift(["", PR.t("Codex 默认")]);
+      if (!opts.length) opts.unshift(["", PR.t("Codex 預設")]);
     }
     if (value && !opts.some(([v]) => v === value)) opts.push([value, value]);
     return opts;
   };
   PR.cliModelSelect = (s, engine, value, attrs) =>
     "<select class=\"input\" " + attrs + ">" + PR.opt(PR.cliModelOptions(s, engine, value), value) + "</select>";
-  /* 以前存的“跟随 CLI 默认”（模型空着）→ 换成它现在实际用的那个，翻译固定用一个模型，不随 CLI 设置变 */
+  /* 以前存的“跟隨 CLI 預設”（模型空著）→ 換成它現在實際用的那個，翻譯固定用一個模型，不隨 CLI 設定變 */
   PR.cliPin = function (s, engine, model) {
     if (model || (engine !== "claude" && engine !== "codex" && engine !== "antigravity") || !s.models) return model;
     const L = s.models[engine] || {};
@@ -45,9 +45,9 @@
     const model = (L.models || []).find((m) => m.id === (f.model || L.default));
     const value = key === "reasoning_effort"
       ? L.configured_reasoning || (model && model.default_reasoning) || PR.t("未知")
-      : L.configured_tier === "fast" ? PR.t("开启 Fast")
-      : L.configured_tier === "default" || (f.kind === "codex" && !L.configured_tier) ? PR.t("标准速度") : PR.t("未知");
-    return PR.t("跟随默认（{model}）", { model: value });
+      : L.configured_tier === "fast" ? PR.t("開啟 Fast")
+      : L.configured_tier === "default" || (f.kind === "codex" && !L.configured_tier) ? PR.t("標準速度") : PR.t("未知");
+    return PR.t("跟隨預設（{model}）", { model: value });
   };
 
   PR.modelReasoningFields = function (s, f) {
@@ -60,8 +60,8 @@
     const opts = [["", PR.modelDefaultLabel(s, f, "reasoning_effort")], ...levels.map((v) => [v, v])];
     if (f.reasoning_effort && !levels.includes(f.reasoning_effort)) opts.push([f.reasoning_effort, f.reasoning_effort]);
     const field = (key, label, options) => '<label class="field"><span>' + label + '</span><select class="input" data-reasoning="' + key + '">' + PR.opt(options, f[key] || "") + '</select></label>';
-    return '<div class="grid2">' + field("reasoning_effort", PR.t("推理强度"), opts) +
-      (f.kind === "claude" || f.kind === "antigravity" ? "" : field("service_tier", "Fast", [["", PR.modelDefaultLabel(s, f, "service_tier")], ["fast", PR.t("开启 Fast")], ["default", PR.t("标准速度")]])) + '</div>';
+    return '<div class="grid2">' + field("reasoning_effort", PR.t("推理強度"), opts) +
+      (f.kind === "claude" || f.kind === "antigravity" ? "" : field("service_tier", "Fast", [["", PR.modelDefaultLabel(s, f, "service_tier")], ["fast", PR.t("開啟 Fast")], ["default", PR.t("標準速度")]])) + '</div>';
 
   };
 

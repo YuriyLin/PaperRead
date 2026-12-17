@@ -1,4 +1,4 @@
-"""回收站：删掉的论文整个文件夹挪到 文献库/.trash/<id>-<时间>，可以恢复、彻底删除、清空。"""
+"""回收站：刪掉的論文整個資料夾挪到 文獻庫/.trash/<id>-<時間>，可以恢復、徹底刪除、清空。"""
 from __future__ import annotations
 
 import json
@@ -18,7 +18,7 @@ _NAME = re.compile(r"^([0-9a-f]{12})-(\d{14})$")
 
 
 def _rmtree(p: Path, waits=(0.5, 1, 2)) -> None:
-    """删整个文件夹。Windows 上只读文件先去掉只读再删；OneDrive 等同步盘正在同步时会短暂占住文件（WinError 5），等一下再试。"""
+    """刪整個資料夾。Windows 上只讀檔案先去掉只讀再刪；OneDrive 等同步盤正在同步時會短暫佔住檔案（WinError 5），等一下再試。"""
     def writable(func, path, *_):
         os.chmod(path, stat.S_IWRITE)
         func(path)
@@ -39,10 +39,10 @@ def _dir(root: Path) -> Path:
 
 def _entry(root: Path, name: str) -> Path:
     if not _NAME.match(name or ""):
-        raise ValueError(tr("回收站里没有这一项"))
+        raise ValueError(tr("回收站裡沒有這一項"))
     p = _dir(root) / name
     if not p.is_dir():
-        raise ValueError(tr("回收站里没有这一项"))
+        raise ValueError(tr("回收站裡沒有這一項"))
     return p
 
 
@@ -67,19 +67,19 @@ def restore(root: Path, name: str) -> str:
     src = _entry(root, name)
     pid = _NAME.match(name).group(1)
     if (root / pid).exists():
-        raise ValueError(tr("文献库里已经有这篇论文了（可能后来又导入过一次）"))
+        raise ValueError(tr("文獻庫裡已經有這篇論文了（可能後來又匯入過一次）"))
     shutil.move(str(src), root / pid)
     return pid
 
 
 def purge(root: Path, name: str) -> int:
-    """彻底删掉回收站里的一篇。"""
+    """徹底刪掉回收站裡的一篇。"""
     _rmtree(_entry(root, name))
     return 1
 
 
 def empty(root: Path) -> int:
-    """清空回收站，返回删掉了几篇。"""
+    """清空回收站，返回刪掉了幾篇。"""
     targets = [p for p in _dir(root).glob("*") if p.is_dir() and _NAME.match(p.name)] if _dir(root).is_dir() else []
     for p in targets:
         _rmtree(p)

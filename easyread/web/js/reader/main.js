@@ -1,13 +1,12 @@
-/* 阅读页启动与全局事件：滚动、快捷键、远端更新（agent 追加讨论、后台翻译进度）。 */
+/* 閱讀頁啟動與全域性事件：滾動、快捷鍵、遠端更新（agent 追加討論、後臺翻譯進度）。 */
 (function (PR) {
   "use strict";
   const S = PR.state;
   const body = document.body;
 
-  /* 当前阅读的块：视口上部 30% 那条线穿过的块 */
+  /* 當前閱讀的塊：視口上部 30% 那條線穿過的塊 */
   PR.readingLine = () => innerHeight * 0.3;
-  PR.readingBlock = function () {
-    const line = PR.readingLine();
+  PR.readingBlock = function (line = PR.readingLine()) {
     let best = null;
     for (const el of PR.$$("#paper > .blk, #paper > .paper-head")) {
       if (el.getBoundingClientRect().top <= line) best = el; else break;
@@ -34,12 +33,12 @@
       lastBlock = id;
       const h = PR.blockById[PR.currentHeading()];
       PR.$(".bar-section").innerHTML = h ? PR.esc(h.num ? h.num + " " : "") + PR.titleHtml(PR.textFor(h.id) || h.zh) : "";
-      PR.syncPage(false);
     }
+    PR.syncPage(false);
     PR.saveProgress && PR.saveProgress();
   }, 120);
 
-  /* ---------- 快捷键 ---------- */
+  /* ---------- 快捷鍵 ---------- */
   document.addEventListener("keydown", (e) => {
     if (e.defaultPrevented || e.target.closest("textarea, input, select, [contenteditable], #chatStyleHelp") || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
@@ -67,11 +66,11 @@
       PR.$("#selbar").classList.remove("open");
       return;
     }
-    const act = PR.keyAction(k);  // 键位可在“说明 → 快捷键”里改
+    const act = PR.keyAction(k);  // 鍵位可在“說明 → 快捷鍵”裡改
     if (act && PR.runAction(act)) e.preventDefault();
   });
 
-  /* ---------- 数据变化 ---------- */
+  /* ---------- 資料變化 ---------- */
   const busy = () => PR.editingKey || PR.editingNote;
   const refreshNotes = PR.debounce(() => {
     if (busy()) return refreshNotes();
@@ -84,7 +83,7 @@
   const seen = new Set();
   PR.updateTitle = function () {
     const m = (S.paper && S.paper.meta) || {};
-    const titleVal = m.short_zh || m.title_zh || m.title_en || PR.t("论文");
+    const titleVal = m.short_zh || m.title_zh || m.title_en || PR.t("論文");
     document.title = (PR.titleText ? PR.titleText(titleVal) : titleVal) + " · PaperRead";
     const bar = PR.$(".bar-title");
     if (bar) bar.innerHTML = PR.titleHtml(titleVal || "");
@@ -128,19 +127,19 @@
     const first = fresh[0];
     fresh.forEach((e) => PR.flashCard(e.id));
     const what = PR.plain(first.title || first.q || first.body || "").slice(0, 28);
-    PR.toast(PR.t("新增 {n} 条：{what}", { n: fresh.length, what: PR.esc(what) + (what.length >= 28 ? "…" : "") }), {
+    PR.toast(PR.t("新增 {n} 條：{what}", { n: fresh.length, what: PR.esc(what) + (what.length >= 28 ? "…" : "") }), {
       label: PR.t("去看看"), fn: () => { PR.jumpTo("b-" + PR.anchorOfEntry(first)); setTimeout(() => PR.flashCard(first.id), 400); },
     }, 7000);
   }
 
-  /* ---------- 启动 ---------- */
+  /* ---------- 啟動 ---------- */
   async function boot() {
     PR.applyPrefs();
     try { await PR.load(); } catch (e) {
-      PR.$("#paper").innerHTML = '<div class="pending">' + PR.t("读不到论文：{msg}。", { msg: PR.esc(e.message) }) + '<a href="/">' + PR.t("回文献库") + "</a></div>";
+      PR.$("#paper").innerHTML = '<div class="pending">' + PR.t("讀不到論文：{msg}。", { msg: PR.esc(e.message) }) + '<a href="/">' + PR.t("回文獻庫") + "</a></div>";
       return;
     }
-    if (PR.store.mode === "server") {  // 以本机 prefs.json 为准
+    if (PR.store.mode === "server") {  // 以本機 prefs.json 為準
       const p = await PR.loadPrefs();
       if (p.reader) { Object.assign(PR.prefs, PR.migratePrefs(Object.assign({}, p.reader))); PR.applyPrefs(); }
       PR.useServerUi(p);
@@ -155,8 +154,9 @@
     PR.ls.get("pr-seen-" + PR.paperKey, (S.discussion.entries || []).map((e) => e.id)).forEach((id) => seen.add(id));
     PR.ls.set("pr-seen-" + PR.paperKey, Array.from(seen));
     PR.renderPaper();
+    if (PR.citationNav) PR.citationNav.setup();
     PR.renderInk && PR.renderInk();
-    PR.setupDemo();  // 署名要放在论文标题下面，得等正文渲染出来
+    PR.setupDemo();  // 署名要放在論文標題下面，得等正文渲染出來
     PR.applyMarks();
     PR.renderMargin();
     PR.renderJobState();
@@ -168,7 +168,7 @@
       PR.renderMargin();
     }, 150));
     if (document.fonts) document.fonts.ready.then(() => { PR.fitWide(null, true); PR.layoutMargin({ instant: true }); });
-    // 正文变宽变窄（最大化、贴边分屏只来一次 resize，那时版面可能还没变完）就重新缩放宽公式
+    // 正文變寬變窄（最大化、貼邊分屏只來一次 resize，那時版面可能還沒變完）就重新縮放寬公式
     let paperW = 0;
     new ResizeObserver(PR.debounce(() => {
       const w = PR.$("#paper").clientWidth;
@@ -178,8 +178,11 @@
     }, 80)).observe(PR.$("#paper"));
     PR.startPolling();
 
-    if (location.hash && document.getElementById(location.hash.slice(1))) {
-      // 打开带 #段落 的链接：先跳过去，等字体、公式排好后再对一次中，免得排版变动把它挤偏
+    const returned = PR.citationNav && PR.citationNav.restore();
+    if (returned) {
+      // 返回上一論文的原始閱讀位置優先於預設進度。
+    } else if (location.hash && document.getElementById(location.hash.slice(1))) {
+      // 開啟帶 #段落 的連結：先跳過去，等字型、公式排好後再對一次中，免得排版變動把它擠偏
       const id = location.hash.slice(1);
       setTimeout(() => PR.jumpTo(id, { noBack: true, instant: true }), 200);
       Promise.all([document.fonts ? document.fonts.ready : null, new Promise((r) => setTimeout(r, 900))])
@@ -187,10 +190,10 @@
     } else if (!(PR.restoreProgress && PR.restoreProgress())) {
       if (!PR.ls.get("easyread-hint-seen", false)) {
         PR.ls.set("easyread-hint-seen", true);
-        const touch = matchMedia("(pointer: coarse)").matches;  // 手机上没有右键和键盘
-        const tip = S.demo ? PR.t("在线演示：点段落、选中文字试试划线和笔记；顶栏“问 AI”里有一段真实的 AI 对话。")
-          : touch ? PR.t("点一下段落出现操作条；长按选中文字，可以划线、写笔记。")
-          : PR.t("点一下段落出现操作条，右键有完整菜单；选中文字可以划线、写笔记。") + (PR.keysOn ? PR.t("<kbd>=</kbd> <kbd>-</kbd> 调字号") : "");
+        const touch = matchMedia("(pointer: coarse)").matches;  // 手機上沒有右鍵和鍵盤
+        const tip = S.demo ? PR.t("線上演示：點段落、選中文字試試劃線和筆記；頂欄“問 AI”裡有一段真實的 AI 對話。")
+          : touch ? PR.t("點一下段落出現操作條；長按選中文字，可以劃線、寫筆記。")
+          : PR.t("點一下段落出現操作條，右鍵有完整選單；選中文字可以劃線、寫筆記。") + (PR.keysOn ? PR.t("<kbd>=</kbd> <kbd>-</kbd> 調字號") : "");
         setTimeout(() => PR.toast(tip, null, 9000), 800);
       }
     }

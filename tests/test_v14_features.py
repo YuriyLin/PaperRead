@@ -133,7 +133,7 @@ class TestV14Features(unittest.TestCase):
 
         job = ws.load("job")
         self.assertEqual(job["state"], "done")
-        self.assertEqual(job["message"], i18n.tr("已导入，未翻译"))
+        self.assertEqual(job["message"], i18n.tr("已匯入，未翻譯"))
 
     def test_mobile_export_build(self):
         ws, _ = self.lib.create_from_pdf(b"%PDF-1.4 export\n%%EOF", "export.pdf")

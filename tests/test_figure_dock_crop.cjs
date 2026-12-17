@@ -397,7 +397,7 @@ test("reader-dock uses standalone top/bottom split icon, omits split from + menu
   const mapTab = dock.querySelectorAll(".dock-tab").find((t) => (t._innerHTML || t.textContent || "").includes("心智圖"));
   assert.ok(mapTab, "dock map tab displays 心智圖");
   assert.equal(
-    dock.querySelectorAll(".dock-tab").some((t) => (t._innerHTML || "").includes("思維導圖") || (t._innerHTML || "").includes("思维导图")),
+    dock.querySelectorAll(".dock-tab").some((t) => (t._innerHTML || "").includes("思維導圖") || (t._innerHTML || "").includes("思維導圖")),
     false
   );
   assert.ok(calls.api.some((c) => c.url === "/api/research/v2/paper/demo-paper/mindmap"));
@@ -406,7 +406,7 @@ test("reader-dock uses standalone top/bottom split icon, omits split from + menu
 
   dock.dispatch("click", { target: addBtn });
   const menuText = menuList.children.map((c) => `${c.dataset?.open || ""} ${c._innerHTML} ${c.textContent}`).join("\n");
-  assert.doesNotMatch(menuText, /分欄|分栏|columns/);
+  assert.doesNotMatch(menuText, /分欄|分欄|columns/);
 
   assert.equal(splitBtn.disabled, false, "split enabled when 2+ tabs exist");
   const groups = dock.querySelectorAll(".dock-group");
@@ -486,4 +486,21 @@ test("dock mindmap reloads on research-task-update and research tab renders when
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(calls.mindmapRenders.length, 3);
   assert.equal(dock.hidden, false);
+});
+
+test("dock click ignores non-tab [data-key] elements inside dock content", () => {
+  const { PR, dock } = setupHarness();
+  PR.openSide("chat");
+  assert.equal(dock.hidden, false);
+  const insideXref = {
+    dataset: { key: "fig:nonexistent" },
+    closest(sel) {
+      if (sel === ".dock-tab[data-key]") return null;
+      if (sel === "[data-key]") return this;
+      if (sel === ".dock-group") return dock.querySelector(".dock-group");
+      return null;
+    },
+  };
+  dock.dispatch("click", { target: insideXref });
+  assert.equal(PR.side, "chat");
 });

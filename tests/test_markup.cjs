@@ -7,9 +7,11 @@ const { test } = require("node:test");
 function markup(realKatex = false) {
   const PR = {
     t: (s, v) => v ? s.replace(/\{(\w+)\}/g, (m, k) => v[k]) : s, esc: text => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;") };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/js/common/markup.js"), "utf8"), {
+  const ctx = {
     window: { PR }, URL, katex: realKatex ? require("../easyread/web/vendor/katex/katex.min.js") : { renderToString: tex => '<math>' + PR.esc(tex) + '</math>' },
-  });
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/vendor/markdown-it.js"), "utf8"), ctx);
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/js/common/markup.js"), "utf8"), ctx);
   return PR;
 }
 
@@ -63,7 +65,7 @@ test("titles preserve literal punctuation, links and code while rendering only m
 
 test("inline external links preserve labels and URLs without linking code or unsafe schemes", () => {
   const PR = markup();
-  const html = PR.md("Read [here](https://example.com/docs?q=1&lang=en), [此处](https://example.com/other), and `[here](https://example.com/code)`.");
+  const html = PR.md("Read [here](https://example.com/docs?q=1&lang=en), [此處](https://example.com/other), and `[here](https://example.com/code)`.");
   assert.equal((html.match(/class=\"external-link\"/g) || []).length, 2);
   assert.ok(html.includes('href="https://example.com/docs?q=1&amp;lang=en"'));
   assert.ok(html.includes('rel="noopener noreferrer">here</a>'));
@@ -76,15 +78,15 @@ test("inline external links preserve labels and URLs without linking code or uns
 });
 
 test("bilingual headings render without requiring blank lines before the answer", () => {
-  const html = markup().mdBlocks("## English (ASD-STE100)\nThe device calculates $y=Wx$.\n## 中文解释\n器件计算 $y=Wx$。");
+  const html = markup().mdBlocks("## English (ASD-STE100)\nThe device calculates $y=Wx$.\n## 中文解釋\n器件計算 $y=Wx$。");
   assert.equal((html.match(/class="md-h"/g) || []).length, 2);
   assert.ok(!html.includes("##"));
-  assert.ok(html.indexOf("English") < html.indexOf("中文解释"));
+  assert.ok(html.indexOf("English") < html.indexOf("中文解釋"));
   assert.equal((html.match(/<math>y=Wx<\/math>/g) || []).length, 2);
 });
 
 test("both inline math delimiter styles render inside Chinese text and bold text", () => {
-  const html = markup().md(String.raw`衰减常数 **\(\alpha\)**，相位常数 $\beta$，因子 \(\left|\frac{\sinh q}{q}\right|\)。`);
+  const html = markup().md(String.raw`衰減常數 **\(\alpha\)**，相位常數 $\beta$，因子 \(\left|\frac{\sinh q}{q}\right|\)。`);
   assert.ok(html.includes(String.raw`<strong><math>\alpha</math></strong>`));
   assert.ok(html.includes(String.raw`<math>\beta</math>`));
   assert.ok(html.includes(String.raw`<math>\left|\frac{\sinh q}{q}\right|</math>`));
@@ -94,19 +96,19 @@ test("both inline math delimiter styles render inside Chinese text and bold text
 test("display math is extracted before paragraph splitting, including blank lines within TeX", () => {
   const tex = String.raw`\frac{1}{L}\int_0^L e^{-(a+j\beta)z}\,dz`;
   for (const [left, right] of [["$$", "$$"], ["\\[", "\\]"]]) {
-    const html = markup().mdBlocks("积分：\n" + left + "\n" + tex + "\n\n= I\n" + right + "\n\n取模后。\n" + left + String.raw`\left|\frac{\sinh q}{q}\right|` + right);
+    const html = markup().mdBlocks("積分：\n" + left + "\n" + tex + "\n\n= I\n" + right + "\n\n取模後。\n" + left + String.raw`\left|\frac{\sinh q}{q}\right|` + right);
     assert.equal((html.match(/class="eq"/g) || []).length, 2);
     assert.ok(html.includes('<div class="eq"><math>' + tex + '\n\n= I</math></div>'));
-    assert.ok(html.includes("<p>取模后。</p>"));
+    assert.ok(html.includes("<p>取模後。</p>"));
     assert.ok(!html.includes(left));
   }
 });
 
 test("table pipes inside parenthesized math or code do not create extra cells", () => {
-  const html = markup().mdBlocks(String.raw`| 变量 | 定义 |
+  const html = markup().mdBlocks(String.raw`| 變數 | 定義 |
 | --- | --- |
 | \(q\) | \(\left|\frac{\sinh q}{q}\right|\) |
-| 代码 | \`a|b\` |
+| 程式碼 | \`a|b\` |
 | 文字 | a\|b |`.replace(/\\`/g, "`"));
   assert.equal((html.match(/<td/g) || []).length, 6);
   assert.ok(html.includes(String.raw`<math>\left|\frac{\sinh q}{q}\right|</math>`));
@@ -125,17 +127,17 @@ test("math delimiter examples inside code remain literal and HTML stays escaped"
 
 test("unfinished streamed delimiters stay readable until the matching close arrives", () => {
   const PR = markup();
-  const answer = "积分：\n\\[\n\\frac{1}{L}\\int_0^L e^{-(a+j\\beta)z}\\,dz\n\\]";
+  const answer = "積分：\n\\[\n\\frac{1}{L}\\int_0^L e^{-(a+j\\beta)z}\\,dz\n\\]";
   for (let i = 0; i < answer.length; i++) {
     const html = PR.mdBlocks(answer.slice(0, i));
     assert.ok(!html.includes("<math>"));
   }
   assert.equal((PR.mdBlocks(answer).match(/<math>/g) || []).length, 1);
-  assert.ok(!PR.md(String.raw`价格 \$5；未闭合 \(x；转义 \\(y\\)`).includes("<math>"));
+  assert.ok(!PR.md(String.raw`價格 \$5；未閉合 \(x；轉義 \\(y\\)`).includes("<math>"));
 });
 
 test("the integral, logarithm and hyperbolic expressions use the bundled KaTeX renderer", () => {
-  const html = markup(true).mdBlocks(String.raw`\(\alpha\) 与 $\beta$。
+  const html = markup(true).mdBlocks(String.raw`\(\alpha\) 與 $\beta$。
 \[
 20\lg\left\{e^{-\alpha L/4}R^{1/2}\right\}.
 \]
@@ -149,7 +151,7 @@ $$\left|\frac{\sinh q}{q}\right|$$`);
 });
 
 test("headings can precede tables and lists; their text still escapes HTML", () => {
-  const html = markup().mdBlocks("## <script>unsafe</script>\n| Metric | Value |\n| --- | --- |\n| Error | 2% |\n## 中文解释\n- 误差为 **2%**。\n- 保留原值。");
+  const html = markup().mdBlocks("## <script>unsafe</script>\n| Metric | Value |\n| --- | --- |\n| Error | 2% |\n## 中文解釋\n- 誤差為 **2%**。\n- 保留原值。");
   assert.ok(html.includes('&lt;script&gt;unsafe&lt;/script&gt;'));
   assert.ok(!html.includes("<script>"));
   assert.ok(html.includes('<table class="tbl">'));
@@ -159,10 +161,11 @@ test("headings can precede tables and lists; their text still escapes HTML", () 
 });
 
 test("blank lines between numbered steps do not reset each displayed number to one", () => {
-  const html = markup().mdBlocks("1. 准备器件。\n\n2. 输入 $x$。\n\n3. 读取结果。");
-  assert.ok(html.includes('<ol><li>准备器件。</li></ol>'));
-  assert.ok(html.includes('<ol start="2"><li>输入 <math>x</math>。</li></ol>'));
-  assert.ok(html.includes('<ol start="3"><li>读取结果。</li></ol>'));
+  const html = markup().mdBlocks("1. 準備器件。\n\n2. 輸入 $x$。\n\n3. 讀取結果。");
+  assert.equal((html.match(/<ol>/g) || []).length, 1);
+  assert.equal((html.match(/<li>/g) || []).length, 3);
+  assert.ok(html.includes("輸入 <math>x</math>。"));
+  assert.ok(html.includes("讀取結果。"));
 });
 
 test("highlightSnippet renders KaTeX math formulas in excerpts while highlighting keywords", () => {
@@ -192,10 +195,67 @@ test("margin cards contain wide display math and lists without overflowing into 
   ].join("\n");
   const html = PR.mdBlocks(body);
   assert.ok(html.includes('<div class="eq"><span class="katex-display">'), "Display math must be wrapped in .eq and .katex-display");
-  assert.ok(html.includes("<ul><li>"), "Bullet list must render inside <ul><li>");
+  assert.ok(html.includes("<ul>") && html.includes("<li>"), "Bullet list must render inside <ul><li>");
 
   const readerCss = fs.readFileSync(path.join(__dirname, "../easyread/web/css/reader.css"), "utf8");
   assert.match(readerCss, /\.card\s+\.body\s*\{[^}]*overflow-x:\s*auto/, ".card .body must constrain horizontal overflow");
   assert.match(readerCss, /\.card\s+\.body\s+\.eq[^{]*\{[^}]*overflow-x:\s*auto/, ".card .body .eq must scroll horizontally if needed");
   assert.match(readerCss, /\.card\s+\.katex-display\s*>\s*\.katex[^{]*\{[^}]*white-space:\s*normal/, ".card .katex-display > .katex must allow wrapping between top-level .base chunks");
+});
+
+test("links chapter-numbered equations in prose including grouped references", () => {
+  const PR = markup();
+  PR.xindex = { sec: {}, fig: {}, tab: {}, eq: { "5.23": "eq523", "5.24": "eq524" }, alg: {}, lst: {} };
+  const html = PR.md("由公式 (5.23) 和 (5.24) 以及 Eq. (5.23) 可知。");
+  assert.ok(html.includes('data-kind="eq" data-key="5.23"'));
+  assert.ok(html.includes('data-kind="eq" data-key="5.24"'));
+  assert.equal((html.match(/data-kind="eq"/g) || []).length, 3);
+});
+
+test("AI chat renders nested lists, horizontal rules, task lists, strikethrough and CJK bold cleanly", () => {
+  const PR = markup();
+  PR.xindex = { sec: { "1": "s1" }, fig: { "1": "fig1" }, tab: { "1": "tab1" }, eq: {}, alg: {}, lst: {} };
+  const sample = String.raw`2. **源任務刷高分不代表真正學會推理（第 [1](#sec:1) 節、[圖 1](#fig:1)）**
+   論文用 Qwen3-8B 在 MuSiQue 上訓練的對比把這個問題具體化了：
+   - **僅答案監督**：從 $34.2\%$ 升到 **56.2%**，但這是**「重要」**的對比。
+   - **原始學生軌跡監督**：見**（第 1 節）**，~~舊假設~~不再成立。
+   - **公式推導**：$$a = b$$ 收尾。
+
+---
+
+- [x] 已驗證項
+- [ ] 待補充項
+
+> 多段引用第一段
+>
+> - 引用中的列表項
+>
+> ` + "```python\n> y = 2\n> ```";
+  const html = PR.mdBlocks(sample);
+  assert.ok(html.includes('<ol start="2">'));
+  assert.ok(html.includes("<ul>"));
+  assert.ok(html.includes("<strong>「重要」</strong>"));
+  assert.ok(html.includes('<strong>（<a class="xref" data-kind="sec" data-key="1">第 1 節</a>）</strong>'));
+  assert.ok(html.includes("<s>舊假設</s>"));
+  assert.ok(html.includes("<hr>"));
+  assert.ok(html.includes('<div class="eq"><math>a = b</math></div>'));
+  assert.ok(html.includes("<pre><code>y = 2\n</code></pre>"));
+  assert.ok(html.includes('class="task-list-item"'));
+  assert.ok(html.includes('disabled checked'));
+  assert.ok(html.includes('data-kind="sec" data-key="1"'));
+  assert.ok(html.includes('data-kind="fig" data-key="1"'));
+  assert.ok(html.includes("<blockquote>"));
+});
+
+test("markdown-it integration preserves HTML/URL XSS protection and fenced code inside lists", () => {
+  const PR = markup();
+  const unsafe = "Text <script>alert(1)</script> and <img src=x onerror=alert(1)> and [bad](<javascript:alert(1)>) and [bad2](javascript:alert(1)).\n\n1. 示例：\n   ```python\n   x = 1\n   ```";
+  const html = PR.mdBlocks(unsafe);
+  assert.ok(!html.includes("<script>"));
+  assert.ok(!html.includes("<img"));
+  assert.ok(!html.includes('href="javascript:'));
+  assert.ok(!html.includes("<a "));
+  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+  assert.ok(html.includes("<ol>"));
+  assert.ok(html.includes("<pre><code>x = 1\n</code></pre>"));
 });

@@ -254,6 +254,24 @@ def keyword_unlink(root: Path, keyword_id: str, paper_id: str) -> dict:
         return {"removed": int(removed), "auto_remaining": int(remaining)}
 
 
+def keyword_visible_counts(root: Path, keyword_ids: list[str], paper_ids: list[str]) -> dict[str, int]:
+    """Count keyword links only for papers currently visible in the library."""
+    keywords = list(dict.fromkeys(str(value) for value in keyword_ids if str(value)))
+    papers = list(dict.fromkeys(str(value) for value in paper_ids if str(value)))
+    if not keywords or not papers:
+        return {}
+    keyword_marks = ",".join("?" for _ in keywords)
+    paper_marks = ",".join("?" for _ in papers)
+    with _db(root) as db:
+        rows = db.execute(
+            f"SELECT l.keyword_id, COUNT(DISTINCT l.paper_id) papers FROM keyword_links l "
+            f"WHERE l.keyword_id IN ({keyword_marks}) AND l.paper_id IN ({paper_marks}) AND {_VISIBLE_LINK} "
+            "GROUP BY l.keyword_id",
+            (*keywords, *papers),
+        ).fetchall()
+    return {str(row["keyword_id"]): int(row["papers"]) for row in rows}
+
+
 def keyword_matches(root: Path, keyword_ids: list[str], mode: str = "all", manual_only: bool = False) -> list[dict]:
     ids = [str(x) for x in keyword_ids if str(x)]
     if not ids:
@@ -323,13 +341,13 @@ def statuses(root: Path) -> list[dict]:
 def validate_statuses(values: list[dict]) -> list[tuple[str, str, str, int, int]]:
     visible_builtins = {s["id"] for s in DEFAULT_STATUSES if s["id"] != "paused"}
     if not isinstance(values, list) or len(values) < len(visible_builtins) or len(values) > 30:
-        raise ValueError("狀態欄設定不正確")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+        raise ValueError("狀態列設定不正確")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
     known = visible_builtins
     ids = set()
     rows = []
     for pos, item in enumerate(values):
         if not isinstance(item, dict):
-            raise ValueError("狀態欄設定不正確")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            raise ValueError("狀態列設定不正確")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         sid = str(item.get("id", ""))[:40]
         label = str(item.get("label", "")).strip()[:32]
         if not sid or sid in ids or not label:
@@ -492,7 +510,7 @@ def candidate_summary_status(root: Path, paper_key: str, status: str, error: str
 def recover_candidate_summaries(root: Path) -> int:
     """Requeue jobs interrupted by an application shutdown."""
     with _db(root) as db:
-        cur = db.execute("UPDATE candidates SET summary_status='queued',summary_error='上次整理中斷，已重新排入佇列。',updated=? WHERE summary_status='running'", # i18n-dom: 固定保存繁中，前端顯示時翻譯。
+        cur = db.execute("UPDATE candidates SET summary_status='queued',summary_error='上次整理中斷，已重新排入佇列。',updated=? WHERE summary_status='running'", # i18n-dom: 固定儲存繁中，前端顯示時翻譯。
                          (_now(),))
         db.commit()
         return cur.rowcount
@@ -697,7 +715,7 @@ def delete_milestone(root: Path, mid: str, whole_series: bool = False):
 
 def add_follow(root: Path, kind: str, value: str, label: str = "") -> dict:
     if kind not in ("topic", "author") or not value.strip():
-        raise ValueError("追蹤項目需要主題或作者資料")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+        raise ValueError("追蹤專案需要主題或作者資料")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
     if kind == "author":
         value = value.rstrip("/").split("/")[-1]
         if not re.fullmatch(r"A\d+", value):

@@ -44,7 +44,7 @@ class InlineLinksTest(unittest.TestCase):
 
     def test_old_original_is_backfilled_without_changing_translation_or_notes(self):
         en = 'Read docs here and details. Use einx here for examples.'
-        zh = '已有译文保持不变'
+        zh = '已有譯文保持不變'
         write_json_atomic(self.root / 'paper.json', {'blocks': [{'id': 'p1', 'type': 'para', 'page': 1, 'en': en, 'zh': zh, 'sents': [[26, 4], [len(en), len(zh)]]}]})
         write_json_atomic(self.root / 'reader.json', {'notes': {'n1': {'quote': 'here', 'body': 'Keep'}}})
         before = (self.root / 'reader.json').read_bytes()

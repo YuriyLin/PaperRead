@@ -1,10 +1,10 @@
-/* 导出引用：导出哪些论文由批量操作（batch.js）或侧栏分类决定；这里选格式、选顺序（作者 / 年份 / 自己拖）、预览、复制。 */
+/* 匯出引用：匯出哪些論文由批次操作（batch.js）或側欄分類決定；這裡選格式、選順序（作者 / 年份 / 自己拖）、預覽、複製。 */
 (function (PR) {
   "use strict";
   const L = PR.lib, dlg = PR.$("#citeExportDlg");
   const styles = [["gb", "GB/T 7714"], ["apa", "APA"], ["bibtex", "BibTeX"], ["zotero", "Zotero RDF"]];
-  // 学位论文多用顺序编码制：按正文里第一次引用的先后编号，所以要能自己排
-  const ORDERS = [["author", PR.t("按作者")], ["year", PR.t("按年份")], ["custom", PR.t("自己排（拖动）")]];
+  // 學位論文多用順序編碼制：按正文裡第一次引用的先後編號，所以要能自己排
+  const ORDERS = [["author", PR.t("按作者")], ["year", PR.t("按年份")], ["custom", PR.t("自己排（拖動）")]];
   let items = [], style = "gb", order = "author", title = "", previousFocus = null, dragging = -1;
   const $ = (selector) => PR.$(selector, dlg);
   const close = () => { dlg.classList.remove("open"); if (previousFocus && previousFocus.isConnected) previousFocus.focus(); };
@@ -18,18 +18,18 @@
     $("textarea").value = PR.citeBatch(items, style, "keep");
     $("[data-copy]").disabled = $("[data-save]").disabled = !items.length;
     $(".cite-note").textContent = style === "zotero"
-      ? PR.t("保存为 .rdf 文件，再到 Zotero 的“文件 → 导入”中选择它，保留预印本类型、仓库编号和 DOI。")
-      : style === "bibtex" ? PR.t("BibTeX 可用于 LaTeX / Overleaf；导入 Zotero 并保留预印本类型时，请选 Zotero RDF。")
-      : PR.t("引用由论文信息按格式规则生成，不经过 AI。提交前请核对作者、年份和出处。");
+      ? PR.t("儲存為 .rdf 檔案，再到 Zotero 的“檔案 → 匯入”中選擇它，保留預印本型別、倉庫編號和 DOI。")
+      : style === "bibtex" ? PR.t("BibTeX 可用於 LaTeX / Overleaf；匯入 Zotero 並保留預印本型別時，請選 Zotero RDF。")
+      : PR.t("引用由論文資訊按格式規則生成，不經過 AI。提交前請核對作者、年份和出處。");
   }
 
   function renderRows() {
     $(".cite-items").innerHTML = items.map((i, index) => {
       const missing = PR.citeMissing(i, style);
-      return '<div class="cite-row" draggable="true" data-row="' + index + '"><span class="cite-grip" title="' + PR.t("拖动调整顺序") + '">⋮⋮</span>' +
+      return '<div class="cite-row" draggable="true" data-row="' + index + '"><span class="cite-grip" title="' + PR.t("拖動調整順序") + '">⋮⋮</span>' +
         '<span class="cite-t">' + PR.esc(i.title_en || i.title_zh || PR.t("（未命名）")) + "</span>" +
-        (missing.length ? '<span class="hint">' + PR.esc(PR.t("缺{fields}", { fields: missing.join(PR.t("、")) })) + '</span><button class="linkish" data-edit="' + index + '">' + PR.t("去补") + "</button>" : "") + "</div>";
-    }).join("") || '<p class="hint">' + PR.t("没有符合条件的论文") + "</p>";
+        (missing.length ? '<span class="hint">' + PR.esc(PR.t("缺{fields}", { fields: missing.join(PR.t("、")) })) + '</span><button class="linkish" data-edit="' + index + '">' + PR.t("去補") + "</button>" : "") + "</div>";
+    }).join("") || '<p class="hint">' + PR.t("沒有符合條件的論文") + "</p>";
     preview();
   }
 
@@ -43,13 +43,13 @@
     order = ORDERS.some(([key]) => key === savedOrder) ? savedOrder : "author";
     sortItems();
     previousFocus = document.activeElement;
-    $(".dialog").innerHTML = '<h2 id="citeExportTitle">' + PR.esc(PR.t("导出引用 · {title}（{n} 篇）", { title, n: items.length })) + "</h2>" +
+    $(".dialog").innerHTML = '<h2 id="citeExportTitle">' + PR.esc(PR.t("匯出引用 · {title}（{n} 篇）", { title, n: items.length })) + "</h2>" +
       '<div class="cite-bar"><div class="seg">' + styles.map(([key, name]) => '<button data-style="' + key + '" class="' + (key === style ? "on" : "") + '" aria-pressed="' + (key === style) + '">' + name + "</button>").join("") + "</div>" +
-      '<label class="cite-pick"><span>' + PR.t("顺序") + "</span>" + select("data-order", ORDERS, order) + "</label></div>" +
+      '<label class="cite-pick"><span>' + PR.t("順序") + "</span>" + select("data-order", ORDERS, order) + "</label></div>" +
       '<div class="cite-items"></div>' +
-      '<label class="field"><span>' + PR.t("预览") + '</span><textarea class="input cite-preview" rows="9" readonly spellcheck="false"></textarea></label>' +
-      '<div class="actions"><button class="btn accent" data-copy>' + PR.t("复制") + '</button><button class="btn line" data-save>' + PR.t("保存为文件") + '</button><button class="btn" data-close>' + PR.t("关闭") + '</button></div><p class="hint cite-note">' +
-      PR.t("引用由论文信息按格式规则生成，不经过 AI。提交前请核对作者、年份和出处。") + "</p>";
+      '<label class="field"><span>' + PR.t("預覽") + '</span><textarea class="input cite-preview" rows="9" readonly spellcheck="false"></textarea></label>' +
+      '<div class="actions"><button class="btn accent" data-copy>' + PR.t("複製") + '</button><button class="btn line" data-save>' + PR.t("儲存為檔案") + '</button><button class="btn" data-close>' + PR.t("關閉") + '</button></div><p class="hint cite-note">' +
+      PR.t("引用由論文資訊按格式規則生成，不經過 AI。提交前請核對作者、年份和出處。") + "</p>";
     renderRows(); dlg.classList.add("open"); $("[data-style='" + style + "']").focus();
   };
 
@@ -69,7 +69,7 @@
     if (sel && sel.value !== order) sel.value = order;
   }
 
-  /* 拖一行到另一行的位置：顺序自动切到“自己排” */
+  /* 拖一行到另一行的位置：順序自動切到“自己排” */
   PR.citeMove = function (from, to) {
     if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return;
     const [moved] = items.splice(from, 1);
@@ -100,8 +100,8 @@
     if (edit) { close(); if (L.endPick) L.endPick(); L.select(items[Number(edit.dataset.edit)].id); }
     if (e.target.closest("[data-save]") && items.length) saveFile();
     if (e.target.closest("[data-copy]") && items.length) {
-      try { await navigator.clipboard.writeText($("textarea").value); PR.toast(PR.t("已复制引用")); }
-      catch (error) { $("textarea").focus(); $("textarea").select(); PR.toast(PR.t("复制失败，请手动选中")); }
+      try { await navigator.clipboard.writeText($("textarea").value); PR.toast(PR.t("已複製引用")); }
+      catch (error) { $("textarea").focus(); $("textarea").select(); PR.toast(PR.t("複製失敗，請手動選中")); }
     }
   });
   dlg.addEventListener("keydown", (e) => {

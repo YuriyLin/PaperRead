@@ -1,4 +1,4 @@
-"""句子级对齐：模型插的 ‖ 去掉后记成 sents；旧数据没有 sents 照常；补译、重译、修正都兼容。  python -m unittest tests.test_sentences"""
+"""句子級對齊：模型插的 ‖ 去掉後記成 sents；舊資料沒有 sents 照常；補譯、重譯、修正都相容。  python -m unittest tests.test_sentences"""
 import json
 import re
 import shutil
@@ -12,10 +12,10 @@ from tests.test_translate import make_ws
 
 class UnmarkTest(unittest.TestCase):
     def test_para_gets_sents_and_clean_text(self):
-        b = {"id": "p1-1", "type": "para", "en": "We study X. ‖ It works (see Fig. 2).", "zh": "我们研究 X。‖它有效（见图 2）。"}
+        b = {"id": "p1-1", "type": "para", "en": "We study X. ‖ It works (see Fig. 2).", "zh": "我們研究 X。‖它有效（見圖 2）。"}
         sentences.attach([b])
         self.assertEqual(b["en"], "We study X. It works (see Fig. 2).")
-        self.assertEqual(b["zh"], "我们研究 X。它有效（见图 2）。")
+        self.assertEqual(b["zh"], "我們研究 X。它有效（見圖 2）。")
         self.assertEqual(b["sents"], [[11, 7], [34, 17]])
         self.assertTrue(sentences.valid(b))
 
@@ -23,14 +23,14 @@ class UnmarkTest(unittest.TestCase):
         b = {"id": "p1-1", "type": "para", "en": "A. ‖ B. ‖ C.", "zh": "甲。‖乙丙。", "sents": [[1, 1], [2, 2]]}
         sentences.attach([b])
         self.assertEqual((b["en"], b["zh"]), ("A. B. C.", "甲。乙丙。"))
-        self.assertNotIn("sents", b)  # 对不上就不记，旧的也去掉
+        self.assertNotIn("sents", b)  # 對不上就不記，舊的也去掉
 
     def test_empty_sentence_is_not_alignment(self):
         self.assertEqual(sentences.unmark("A. ‖‖ B."), ("A. B.", None))
         self.assertEqual(sentences.unmark("A. ‖"), ("A.", None))
 
     def test_mark_inside_math_is_kept(self):
-        b = {"id": "p", "type": "para", "en": "Let $\\|x‖$ be small. ‖ Done.", "zh": "设 $\\|x‖$ 很小。‖完成。"}
+        b = {"id": "p", "type": "para", "en": "Let $\\|x‖$ be small. ‖ Done.", "zh": "設 $\\|x‖$ 很小。‖完成。"}
         sentences.attach([b])
         self.assertIn("‖$", b["en"])
         self.assertEqual(len(b["sents"]), 2)
@@ -51,13 +51,13 @@ class UnmarkTest(unittest.TestCase):
     def test_utf16_offsets_for_astral_chars(self):
         b = {"id": "p", "type": "para", "en": "𝑥 is big. ‖ Yes.", "zh": "𝑥 很大。‖是的。"}
         sentences.attach([b])
-        self.assertEqual(b["sents"][0], [10, 6])  # 𝑥 在 JS 里占 2
+        self.assertEqual(b["sents"][0], [10, 6])  # 𝑥 在 JS 裡佔 2
         self.assertTrue(sentences.valid(b))
 
     def test_list_items_and_stray_marks(self):
-        blocks = [{"id": "l", "type": "list", "items": [{"en": "One. ‖ Two.", "zh": "一。‖二。"}, {"en": "Solo.", "zh": "单独。"}]},
+        blocks = [{"id": "l", "type": "list", "items": [{"en": "One. ‖ Two.", "zh": "一。‖二。"}, {"en": "Solo.", "zh": "單獨。"}]},
                   {"id": "s1", "type": "heading", "en": "Intro ‖", "zh": "引言"},
-                  {"id": "f1", "type": "figure", "caption_en": "Figure 1: a. ‖ b.", "caption_zh": "图 1：甲。‖乙。"}]
+                  {"id": "f1", "type": "figure", "caption_en": "Figure 1: a. ‖ b.", "caption_zh": "圖 1：甲。‖乙。"}]
         sentences.attach(blocks)
         self.assertEqual(blocks[0]["items"][0]["sents"], [[4, 2], [9, 4]])
         self.assertNotIn("sents", blocks[0]["items"][1])
@@ -67,9 +67,9 @@ class UnmarkTest(unittest.TestCase):
     def test_valid_rejects_changed_text(self):
         b = {"en": "A. B.", "zh": "甲。乙。", "sents": [[2, 2], [5, 4]]}
         self.assertTrue(sentences.valid(b))
-        self.assertFalse(sentences.valid(dict(b, zh="甲。乙乙。")))  # 译文被改过
+        self.assertFalse(sentences.valid(dict(b, zh="甲。乙乙。")))  # 譯文被改過
         self.assertFalse(sentences.valid(dict(b, sents=[[5, 4]])))
-        self.assertFalse(sentences.valid({"en": "A.", "zh": "甲。"}))  # 旧数据
+        self.assertFalse(sentences.valid({"en": "A.", "zh": "甲。"}))  # 舊資料
 
 
 class SplitTest(unittest.TestCase):
@@ -109,7 +109,7 @@ class MergeTest(unittest.TestCase):
 
     def test_set_block_text_replaces_or_drops_sents(self):
         paperdata.merge_blocks(self.ws, {"blocks": [{"id": "p1-1", "type": "para", "page": 1, "en": "A. ‖ B.", "zh": "甲。‖乙。"}]})
-        paperdata.set_block_text(self.ws, "p1-1", "新译文")
+        paperdata.set_block_text(self.ws, "p1-1", "新譯文")
         self.assertNotIn("sents", self.ws.load("paper")["blocks"][0])
         paperdata.set_block_text(self.ws, "p1-1", "新甲。新乙。", [[2, 3], [5, 6]])
         self.assertEqual(self.ws.load("paper")["blocks"][0]["sents"], [[2, 3], [5, 6]])
@@ -144,8 +144,8 @@ class PipelineTest(unittest.TestCase):
 
     def test_translate_batch_and_check_quote(self):
         def run(cfg, prompt, cwd, images=None, cancel=None, meter=None, json_mode=False):
-            self.assertTrue(any(mark in prompt for mark in ("句子對齊", "句子对齐")))
-            page = int(re.search(r"(?:這次只處理第|这次只处理第) ([\d, ]+) (?:頁|页)", prompt)[1].split(",")[0])
+            self.assertTrue(any(mark in prompt for mark in ("句子對齊", "句子對齊")))
+            page = int(re.search(r"(?:這次只處理第|這次只處理第) ([\d, ]+) (?:頁|頁)", prompt)[1].split(",")[0])
             return json.dumps({"blocks": [{"id": f"p{page}-1", "type": "para", "page": page, "en": "One. ‖ Two.", "zh": "一。‖二。"}],
                                "checks": [{"anchor": f"p{page}-1", "quote": "一。‖二", "body": "x"}]})
         with mock.patch.object(engines, "run", run):
@@ -156,22 +156,22 @@ class PipelineTest(unittest.TestCase):
 
     def test_fill_after_read_aligns_with_program_split(self):
         def structure(cfg, prompt, cwd, images=None, cancel=None, meter=None, json_mode=False):
-            page = int(re.search(r"(?:這次只處理第|这次只处理第) ([\d, ]+) (?:頁|页)", prompt)[1].split(",")[0])
+            page = int(re.search(r"(?:這次只處理第|這次只處理第) ([\d, ]+) (?:頁|頁)", prompt)[1].split(",")[0])
             return json.dumps({"blocks": [{"id": f"p{page}-1", "type": "para", "page": page, "en": "First. Second one."},
                                           {"id": f"s{page}", "type": "heading", "page": page, "en": "Intro. Part"}]})
         seen = []
 
         def fill(cfg, prompt, cwd, images=None, cancel=None, meter=None, json_mode=False):
-            marker = next(m for m in ("要翻譯的內容（鍵 → 英文）：\n", "要翻译的内容（键 → 英文）：\n") if m in prompt)
+            marker = next(m for m in ("要翻譯的內容（鍵 → 英文）：\n", "要翻譯的內容（鍵 → 英文）：\n") if m in prompt)
             items = json.loads(prompt.split(marker, 1)[1])
             seen.append(items)
             self.assertIn("‖ 是句子分界", prompt)
-            return json.dumps({"zh": {k: ("第一。‖第二。" if "‖" in v else "标题") for k, v in items.items()}})
+            return json.dumps({"zh": {k: ("第一。‖第二。" if "‖" in v else "標題") for k, v in items.items()}})
         with mock.patch.object(engines, "run", structure):
             translate.translate_pages(self.ws, self.cfg, [1, 2], threading.Event(), lambda *a: None, read=True)
         with mock.patch.object(engines, "run", fill):
             self.assertEqual(translate.translate_pages(self.ws, self.cfg, [1, 2], threading.Event(), lambda *a: None), {})
-        self.assertEqual(seen[0], {"p1-1": "First. ‖ Second one.", "s1": "Intro. Part"})  # 标题不切
+        self.assertEqual(seen[0], {"p1-1": "First. ‖ Second one.", "s1": "Intro. Part"})  # 標題不切
         p = next(b for b in self.ws.load("paper")["blocks"] if b["id"] == "p1-1")
         self.assertEqual((p["en"], p["zh"], p["sents"]), ("First. Second one.", "第一。第二。", [[6, 3], [18, 6]]))
         self.assertEqual(next(b for b in self.ws.load("paper")["blocks"] if b["id"] == "s1")["zh"], "標題")

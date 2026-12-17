@@ -9,7 +9,7 @@
       if (!images.length) return "";
       return '<div class="ch-images">' + images.map((image, index) => {
         const url = imageUrl(draft ? image.data : image);
-        return url ? '<div class="ch-image"><img src="' + PR.esc(url) + '" alt="' + PR.t("提问附图 {n}", {n:index + 1}) + '">' + (draft ? '<button type="button" data-c="unimage" data-i="' + index + '" aria-label="' + PR.t("移除图片 {n}", {n:index + 1}) + '">×</button>' : '') + '</div>' : '';
+        return url ? '<div class="ch-image"><img src="' + PR.esc(url) + '" alt="' + PR.t("提問附圖 {n}", {n:index + 1}) + '">' + (draft ? '<button type="button" data-c="unimage" data-i="' + index + '" aria-label="' + PR.t("移除圖片 {n}", {n:index + 1}) + '">×</button>' : '') + '</div>' : '';
       }).join('') + '</div>';
     }
 
@@ -19,16 +19,16 @@
       if (!files.length) return; // Plain text keeps the browser's normal paste behavior.
       event.preventDefault();
       if (st.imageLoading) return;
-      if (st.streaming) { st.imageError = PR.t("请先停止当前回答后再粘贴图片"); render(); return; }
+      if (st.streaming) { st.imageError = PR.t("請先停止當前回答後再貼上圖片"); render(); return; }
       const ticket = generation;
       st.imageError = ""; st.imageLoading = true; render();
       try {
-        if (st.images.length + files.length > 4) throw Error(PR.t("每次最多粘贴 4 张图片"));
+        if (st.images.length + files.length > 4) throw Error(PR.t("每次最多貼上 4 張圖片"));
         const pending = [];
         for (const file of files) {
-          if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw Error(PR.t("仅支持 PNG、JPEG 或 WebP 图片"));
-          if (file.size > 8 * 1024 * 1024) throw Error(PR.t("图片过大，单张最多 8 MB"));
-          const data = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(Error(PR.t("图片读取失败，请重新粘贴"))); reader.readAsDataURL(file); });
+          if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw Error(PR.t("僅支援 PNG、JPEG 或 WebP 圖片"));
+          if (file.size > 8 * 1024 * 1024) throw Error(PR.t("圖片過大，單張最多 8 MB"));
+          const data = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(Error(PR.t("圖片讀取失敗，請重新貼上"))); reader.readAsDataURL(file); });
           if (ticket !== generation) return;
           pending.push({data});
         }

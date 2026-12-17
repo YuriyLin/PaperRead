@@ -59,7 +59,7 @@ class SmartAnnotationTests(unittest.TestCase):
             "meta": {"title_zh": "測試"},
             "blocks": [
                 {"id": "p1", "type": "para", "page": 1, "zh": "原始譯文", "en": "Original English"},
-                {"id": "l1", "type": "list", "page": 1, "items_en": ["Item 1"], "items_zh": ["項目一"]},
+                {"id": "l1", "type": "list", "page": 1, "items_en": ["Item 1"], "items_zh": ["專案一"]},
                 {"id": "fig1", "type": "figure", "page": 2, "caption_en": "Figure 1", "caption_zh": "圖一"},
             ],
         }
@@ -170,7 +170,7 @@ class SmartAnnotationTests(unittest.TestCase):
             "anchor": "p1", "quote_en": "We propose a new method", "quote_zh": "我們提出一個新的方法。",
             "type": "highlight", "color": "green", "note": "方法核心",
         }, sources, "test-model", "", "2026-01-01")
-        # 模擬舊版資料：只保存英文 quote，沒有 source_quote_* 欄位。
+        # 模擬舊版資料：只儲存英文 quote，沒有 source_quote_* 欄位。
         legacy = dict(current, side="en", quote="We propose a new method")
         legacy.pop("source_quote_en", None)
         legacy.pop("source_quote_zh", None)

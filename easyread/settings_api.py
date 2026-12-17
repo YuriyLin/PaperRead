@@ -1,14 +1,15 @@
-"""设置页的保存类接口（POST）。server.py 按路径转过来，每个函数收请求体、返回要回给页面的 JSON。"""
+"""設定頁的儲存類介面（POST）。server.py 按路徑轉過來，每個函式收請求體、返回要回給頁面的 JSON。"""
 from __future__ import annotations
 
-from . import chat_models, config, engines, langs, mineru, openai_api
+from . import answer_styles, chat_models, config, engines, langs, mineru, openai_api
 from .i18n import tr
 
 
 def save_config(patch: dict) -> dict:
     patch.pop("library_dir", None)
+    patch.pop("answer_prompts", None)  # 範本變更走獨立端點，避免開啟設定頁覆蓋範本。
     if "page_cap" in patch and (type(patch["page_cap"]) is not int or patch["page_cap"] < 0):
-        raise ValueError(tr("页数确认上限必须是非负整数"))
+        raise ValueError(tr("頁數確認上限必須是非負整數"))
     if "local_references" in patch:
         patch["local_references"] = bool(patch["local_references"])
     if "target" in patch:
@@ -20,15 +21,42 @@ def save_config(patch: dict) -> dict:
     return {"config": config.public(config.save(patch))}
 
 
+def save_answer_template(body: dict) -> dict:
+    action = body.get("action", "create")
+    key = body.get("id")
+    if action not in ("create", "update", "delete") or not answer_styles.custom_id(key):
+        raise ValueError(tr("無效的回答方式"))
+    row = None if action == "delete" else answer_styles.validate_prompts({"templates": [body]})["templates"][0]
+    with config.write_lock:
+        saved = dict(config.load().get("answer_prompts") or {"templates": [], "default": answer_styles.DEFAULT})
+        entries = {t["id"]: t for t in saved.get("templates", [])}
+        existing = entries.get(key)
+        if existing == row:
+            return saved
+        if (action == "create" and existing is not None) or (action == "update" and existing is None):
+            raise ValueError(tr("範本已變更，請重新開啟範本管理"))
+        if action != "create" and "previous" in body and body["previous"] != existing:
+            raise ValueError(tr("範本已變更，請重新開啟範本管理"))
+        if action == "delete":
+            del entries[key]
+            if saved.get("default") == key:
+                saved["default"] = answer_styles.DEFAULT
+        else:
+            entries[key] = row
+        saved["templates"] = list(entries.values())
+        config.save({"answer_prompts": saved})
+        return saved
+
+
 def save_chat_models(body: dict) -> dict:
-    """保存“问 AI”的名单和默认模型；或面板里只改默认。"""
+    """儲存“問 AI”的名單和預設模型；或面板裡只改預設。"""
     patch = {}
     if "models" in body:
         patch["models"] = chat_models.sanitize(body["models"])
     if body.get("default"):
         patch["default"] = str(body["default"])
     full = {"chat": patch}
-    if isinstance(body.get("keys"), dict):  # 设置里给某家 API 填的 Key，和翻译那边共用
+    if isinstance(body.get("keys"), dict):  # 設定裡給某家 API 填的 Key，和翻譯那邊共用
         keys = dict(config.load()["openai"].get("keys") or {})
         keys.update({str(k): str(v).strip() for k, v in body["keys"].items() if v and not str(v).startswith("••••")})
         full["openai"] = {"keys": keys}
@@ -40,7 +68,7 @@ def test_engine(body: dict) -> dict:
     cfg = config.load()
     engine = body.get("engine") or cfg.get("engine")
     if not engine or engine == "none":
-        return {"ok": False, "message": tr("没有配置翻译引擎（设置 → 模型）")}
+        return {"ok": False, "message": tr("沒有配置翻譯引擎（設定 → 模型）")}
     cfg["engine"] = engine
     if isinstance(body.get(engine), dict):
         cfg.setdefault(engine, {}).update(body[engine])
@@ -52,7 +80,7 @@ def test_engine(body: dict) -> dict:
 
 
 def list_models(body: dict) -> dict:
-    """设置页“获取模型列表”：{base_url, preset, api_key}；Key 留空或打码时用这家已存的。"""
+    """設定頁“獲取模型列表”：{base_url, preset, api_key}；Key 留空或打碼時用這家已存的。"""
     key = str(body.get("api_key") or "").strip()
     if not key or key.startswith("••••"):
         key = (config.load()["openai"].get("keys") or {}).get(str(body.get("preset") or ""), "")
@@ -72,5 +100,6 @@ def test_mineru(body: dict) -> dict:
 
 
 POST = {"/api/config": save_config, "/api/chat/models": save_chat_models,
+        "/api/chat/templates": save_answer_template,
         "/api/config/test": test_engine, "/api/models/list": list_models,
         "/api/mineru/test": test_mineru}

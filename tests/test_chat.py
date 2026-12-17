@@ -1,4 +1,4 @@
-"""“问 AI”的流式输出、推理等级、存储管理、工具调用与 Markdown 导出。
+"""“問 AI”的流式輸出、推理等級、儲存管理、工具呼叫與 Markdown 匯出。
 python -m unittest tests.test_chat"""
 import base64
 import copy
@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from easyread import chat, chat_markdown, chat_models, chat_options, chat_store, engines, translate
 from easyread.store import Workspace, write_json_atomic
 
-PIECES = ["<think>先想", "一想</think>", "标准误差", "除以 $\\sqrt{n}$", "。"]
+PIECES = ["<think>先想", "一想</think>", "標準誤差", "除以 $\\sqrt{n}$", "。"]
 
 
 class FakeAPI(BaseHTTPRequestHandler):
@@ -41,11 +41,11 @@ class ChatStreamTest(unittest.TestCase):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
             cfg = {"engine": "openai", "openai": {"base_url": f"http://127.0.0.1:{srv.server_address[1]}/v1", "model": "fake", "api_key": "k"}}
-            out = "".join(chat.stream(cfg, "问题", None, threading.Event()))
+            out = "".join(chat.stream(cfg, "問題", None, threading.Event()))
         finally:
             srv.shutdown()
             srv.server_close()
-        self.assertEqual(out, "标准误差除以 $\\sqrt{n}$。")
+        self.assertEqual(out, "標準誤差除以 $\\sqrt{n}$。")
 
     def test_model_list_picks_preset_key(self):
         cfg = {"engine": "claude", "claude": {"model": ""}, "codex": {"model": ""},
@@ -58,11 +58,11 @@ class ChatStreamTest(unittest.TestCase):
         root = Path(tempfile.mkdtemp())
         try:
             write_json_atomic(root / "paper.json", {"blocks": []})
-            write_json_atomic(root / "chat.json", {"messages": [{"role": "user", "content": "旧问题"}, {"role": "assistant", "content": "旧回答"}]})
+            write_json_atomic(root / "chat.json", {"messages": [{"role": "user", "content": "舊問題"}, {"role": "assistant", "content": "舊回答"}]})
             ws = Workspace(root)
-            chat_store.append(ws, "t2", {"content": "新问题"}, "新回答", "opus", "Claude Opus 5.5")
+            chat_store.append(ws, "t2", {"content": "新問題"}, "新回答", "opus", "Claude Opus 5.5")
             ts = chat_store.threads(ws)
-            self.assertEqual([t["title"] for t in ts], ["新问题", "旧问题"])
+            self.assertEqual([t["title"] for t in ts], ["新問題", "舊問題"])
             chat_store.delete(ws, "t-first")
             self.assertEqual(len(chat_store.threads(ws)), 1)
         finally:
@@ -73,17 +73,17 @@ class ChatStreamTest(unittest.TestCase):
         try:
             blocks = [{"id": "a", "type": "p", "zh": "甲段 $x$"}, {"id": "b", "type": "p", "zh": "乙段"}, {"id": "c", "type": "p", "zh": "丙段"}]
             write_json_atomic(root / "paper.json", {"meta": {}, "blocks": blocks})
-            write_json_atomic(root / "reader.json", {"notes": {"n1": {"anchor": "a", "quote": "红色重点", "color": "pink", "kind": "highlight"},
-                                                                "n2": {"anchor": "b", "quote": "黄色句子", "color": "yellow", "kind": "highlight"}}})
+            write_json_atomic(root / "reader.json", {"notes": {"n1": {"anchor": "a", "quote": "紅色重點", "color": "pink", "kind": "highlight"},
+                                                                "n2": {"anchor": "b", "quote": "黃色句子", "color": "yellow", "kind": "highlight"}}})
             ws = Workspace(root)
             refs = [{"anchor": "b", "quote": ""}, {"anchor": "c", "quote": "丙"}]
-            plain = chat.prompt(ws, [{"role": "user", "content": "这两段什么关系"}], "b", "", "openai", refs)
-            self.assertNotIn("红色重点", plain)           # 没问到标记，就不带
+            plain = chat.prompt(ws, [{"role": "user", "content": "這兩段什麼關係"}], "b", "", "openai", refs)
+            self.assertNotIn("紅色重點", plain)           # 沒問到標記，就不帶
             self.assertIn("2 處標記", plain)
             self.assertIn("[c] 讀者選取：「丙」", plain)   # 引用的第二段也在
-            red = chat.prompt(ws, [{"role": "user", "content": "我标红的那些有什么联系"}], None, "", "openai")
-            self.assertIn("红色重点", red)
-            self.assertNotIn("黄色句子", red)              # 只带问到的颜色
+            red = chat.prompt(ws, [{"role": "user", "content": "我標紅的那些有什麼聯絡"}], None, "", "openai")
+            self.assertIn("紅色重點", red)
+            self.assertNotIn("黃色句子", red)              # 只帶問到的顏色
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
@@ -224,7 +224,7 @@ class OtherPathsLeanTest(unittest.TestCase):
 
         def run(cfg, prompt, cwd, images=None, cancel=None, meter=None):
             seen.append(cfg)
-            return '{"zh": "新译文"}'
+            return '{"zh": "新譯文"}'
 
         cfg = {"engine": "codex", "codex": {"model": "m"}}
         with mock.patch.object(engines, "run", run), mock.patch.object(chat.netcheck, "problem", lambda c: ""):
@@ -336,6 +336,24 @@ class ChatMarkdownTests(unittest.TestCase):
         (tmp_path / "chat.json").write_text(json.dumps({"threads": []}), encoding="utf-8")
         with self.assertRaises(ValueError):
             chat_markdown.export(ws, {"thread": "t1", "id": "nonexistent"})
+
+    def test_codex_prompt_allows_local_paper_text_read(self):
+        tmp_path = self.tmp_path
+        ws = Workspace(tmp_path)
+        write_json_atomic(tmp_path / "paper.json", {"meta": {}, "blocks": [{"id": "a", "type": "p", "zh": "段落"}]})
+        codex_p = chat.prompt(ws, [{"role": "user", "content": "問題"}], "a", "", "codex")
+        claude_p = chat.prompt(ws, [{"role": "user", "content": "問題"}], "a", "", "claude")
+        openai_p = chat.prompt(ws, [{"role": "user", "content": "問題"}], "a", "", "openai")
+        self.assertIn("paper.json", codex_p)
+        self.assertIn("extract/page-*.txt", codex_p)
+        self.assertIn("Read 工具", claude_p)
+        self.assertNotIn("extract/page-*.txt", openai_p)
+
+    def test_wants_marks_supports_simplified_and_traditional_chinese(self):
+        self.assertEqual(chat.wants_marks("我标红的那些段落"), (True, {"紅"}))
+        self.assertEqual(chat.wants_marks("我標紅的那些段落"), (True, {"紅"}))
+        self.assertEqual(chat.wants_marks("我画线的和我的笔记"), (True, None))
+        self.assertEqual(chat.wants_marks("黄色高亮和批注"), (True, {"黃", "無顏色"}))
 
 
 if __name__ == "__main__":

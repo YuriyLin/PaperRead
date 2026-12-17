@@ -1,11 +1,11 @@
-"""界面文字对账：哪些中文还没套 PR.t / tr，哪些词条缺英文。
+"""介面文字對賬：哪些中文還沒套 PR.t / tr，哪些詞條缺英文。
 
-    python scripts/i18n_check.py            # 列出问题，有问题时退出码 1
-    python scripts/i18n_check.py --missing  # 只输出缺英文的词条（JSON，补翻译时用）
+    python scripts/i18n_check.py            # 列出問題，有問題時退出碼 1
+    python scripts/i18n_check.py --missing  # 只輸出缺英文的詞條（JSON，補翻譯時用）
 
-规则：前端界面文字写 PR.t("中文")，后端会显示到界面上的写 tr("中文")。
-确实不该翻译的中文（匹配后端输出的正则、给模型的提示词……）在那一行末尾写注释 i18n-ok。
-由共用 DOM 翻译器在渲染后翻译的字串，可标记 i18n-dom；此标记仅适用于已載入 common/i18n.js 的頁面。
+規則：前端介面文字寫 PR.t("中文")，後端會顯示到介面上的寫 tr("中文")。
+確實不該翻譯的中文（匹配後端輸出的正則、給模型的提示詞……）在那一行末尾寫註釋 i18n-ok。
+由共用 DOM 翻譯器在渲染後翻譯的字串，可標記 i18n-dom；此標記僅適用於已載入 common/i18n.js 的頁面。
 """
 from __future__ import annotations
 
@@ -18,9 +18,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "easyread" / "web"
 EN = WEB / "i18n" / "en.json"
-CJK = re.compile("[、-〿一-鿿！-～]")  # 汉字和全角标点
+CJK = re.compile("[、-〿一-鿿！-～]")  # 漢字和全形標點
 
-# 后端里只检查会显示到界面上的模块；cli（命令行）、prompts*（给模型的提示词）不翻
+# 後端裡只檢查會顯示到介面上的模組；cli（命令列）、prompts*（給模型的提示詞）不翻
 PY_SKIP = {"cli.py", "prompts.py", "prompts_en.py", "front_context.py", "i18n.py", "log.py", "__main__.py"}
 
 _JS_STR = r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|`(?:[^`\\]|\\.)*`'
@@ -87,7 +87,7 @@ def scan_py(path: Path, keys: set, raw: list):
                 continue
             if re.search(r"\btr\(\s*$", code[:m.start()]) and not m[1]:
                 keys.add(_unquote(lit))
-            elif not re.search(r"\blog\.\w+\(\s*$", code[:m.start()]):  # 日志给人排查用，不翻
+            elif not re.search(r"\blog\.\w+\(\s*$", code[:m.start()]):  # 日誌給人排查用，不翻
                 raw.append(f"{path.relative_to(ROOT)}:{no}: {m[0][:70]}")
 
 
@@ -119,6 +119,8 @@ def collect():
     for path in sorted((WEB / "js").rglob("*.js")):
         if path.name != "i18n.js":
             scan_js(path, keys, raw)
+    for path in sorted((WEB / "src").rglob("*.js")):
+        scan_js(path, keys, raw)
     for path in sorted(WEB.glob("*.html")):
         parser = _Html()
         parser.feed(path.read_text(encoding="utf-8"))
@@ -139,12 +141,12 @@ def main():
         return
     unused = sorted(set(en) - keys)
     for line in raw:
-        print("没套 PR.t / tr：", line)
+        print("沒套 PR.t / tr：", line)
     for k in missing:
         print("缺英文：", k)
     for k in unused:
-        print("用不到的英文（可以删）：", k)
-    print(f"词条 {len(keys)}，缺英文 {len(missing)}，没套的中文 {len(raw)}，用不到 {len(unused)}")
+        print("用不到的英文（可以刪）：", k)
+    print(f"詞條 {len(keys)}，缺英文 {len(missing)}，沒套的中文 {len(raw)}，用不到 {len(unused)}")
     sys.exit(1 if raw or missing else 0)
 
 

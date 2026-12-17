@@ -175,7 +175,7 @@ def _plan(root: Path, documents: list[dict], index: dict) -> tuple[list[dict], d
         identity = _identity(doc)
         kind = str(doc.get("kind") or "")
         if kind not in EXPORT_FOLDERS:
-            raise ValueError("匯出資料類型不受支援。")  # i18n-ok: export validation message is fixed Traditional Chinese.
+            raise ValueError("匯出資料型別不受支援。")  # i18n-ok: export validation message is fixed Traditional Chinese.
         body = str(doc.get("body") or "")
         if len(body.encode("utf-8")) > MAX_DOCUMENT_SIZE:
             raise ValueError("單一匯出檔案過大，請拆分後再匯出。")  # i18n-ok: export validation message is fixed Traditional Chinese.

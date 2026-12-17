@@ -61,7 +61,7 @@ def create(title: str, kind: str, task: str, library, model: str = "", paper_id:
     if not task.strip():
         raise ValueError(tr("請描述要整理的研究內容。"))
     if kind not in workflows.KIND_GUIDANCE:
-        raise ValueError(tr("不支援的研究筆記類型。"))
+        raise ValueError(tr("不支援的研究筆記型別。"))
     title = re.sub(r"[\r\n\t]", " ", title or "").strip()[:180] or task.strip()[:100]
     found = workflows.gather(task, library, paper_id, block_id, limit)
     sources = list(found["sources"])
@@ -476,7 +476,7 @@ def decide(identity: str, accept: bool) -> dict:
                                      str(generated_meta.get("type") or proposal.get("kind") or ""),
                                      str(proposal.get("title") or ""), str(proposal.get("written_path") or ""))
     try:
-        index.index_vault(rebuild=False)
+        index.index_vault(rebuild=False, semantic=False)
     except Exception:  # Keep the accepted note even if the derived index is unavailable.
         pass
     return {**_public_proposal(proposal), "path": proposal.get("written_path"), "backup": proposal.get("backup")}

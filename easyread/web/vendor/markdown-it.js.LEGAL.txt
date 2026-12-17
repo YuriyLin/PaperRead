@@ -1,0 +1,4 @@
+Bundled license information:
+
+markdown-it/dist/markdown-it.mjs:
+  /*! markdown-it 15.1.0 https://github.com/markdown-it/markdown-it @license MIT */

@@ -65,7 +65,7 @@ test("shared confirmation hides first-pages when the frozen plan has no pages be
 test("page limit options include a translated page unit and keep numeric values", () => {
   const PR = {
     settingsTabs: {}, esc: String, icon: () => "", $: () => ({ addEventListener() {} }),
-    t: (key, args = {}) => key === "{n} 页" ? args.n + " pages" : key,
+    t: (key, args = {}) => key === "{n} 頁" ? args.n + " pages" : key,
     opt: (items, selected) => items.map(([value, label]) => '<option value="' + value + '"' +
       (value === selected ? " selected" : "") + '>' + label + '</option>').join(""),
   };

@@ -1,6 +1,6 @@
-/* 正文显示方式：原文 / 译文 / 双语，双语旁边的 ▾ 选原文在前还是译文在前。只改排列顺序和显隐，
-   .zh 始终是译文、data-key 不变，笔记、高亮和改过的译文都还对应原来的内容。
-   偏好：mode（zh 单语 / bi 双语），lead 单语看哪种，biOrder 双语哪种在前，两者互不影响。 */
+/* 正文顯示方式：原文 / 譯文 / 雙語，雙語旁邊的 ▾ 選原文在前還是譯文在前。只改排列順序和顯隱，
+   .zh 始終是譯文、data-key 不變，筆記、高亮和改過的譯文都還對應原來的內容。
+   偏好：mode（zh 單語 / bi 雙語），lead 單語看哪種，biOrder 雙語哪種在前，兩者互不影響。 */
 (function (PR) {
   "use strict";
   const S = PR.state;
@@ -10,11 +10,11 @@
   PR.viewLabels = function () {
     const lang = PR.targetName(targetCode());
     return {
-      original: PR.t("原文"), translation: PR.t("译文"), both: PR.t("双语"),
-      originalFull: PR.t("{lang}原文", { lang: PR.t("英文") }), translationFull: PR.t("{lang}译文", { lang }),
+      original: PR.t("原文"), translation: PR.t("譯文"), both: PR.t("雙語"),
+      originalFull: PR.t("{lang}原文", { lang: PR.t("英文") }), translationFull: PR.t("{lang}譯文", { lang }),
     };
   };
-  /* 切换显示方式：mode 和 lead / biOrder 一起改，再走 setPref 保住阅读位置 */
+  /* 切換顯示方式：mode 和 lead / biOrder 一起改，再走 setPref 保住閱讀位置 */
   PR.setView = function (view) {
     if (view !== "both") PR.prefs.lead = view;
     PR.setPref("mode", view === "both" ? "bi" : "zh");
@@ -27,16 +27,16 @@
   const CARET = '<svg class="i sm" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg>';
   function viewTitle(k, L) {
     if (k !== "both") return L[k + "Full"];
-    return PR.t("双语，{what}在前（B）", { what: PR.prefs.biOrder === "original" ? L.original : L.translation });
+    return PR.t("雙語，{what}在前（B）", { what: PR.prefs.biOrder === "original" ? L.original : L.translation });
   }
-  /* 顶栏和窄屏 Aa 共用一份按钮；窄屏没地方弹菜单，顺序直接排成第二行 */
+  /* 頂欄和窄屏 Aa 共用一份按鈕；窄屏沒地方彈選單，順序直接排成第二行 */
   PR.viewSegHtml = function (narrow) {
     const L = PR.viewLabels(), v = PR.readingView();
     const b = (k) => '<button data-view="' + k + '" class="' + (v === k ? "on" : "") + '" title="' + PR.esc(viewTitle(k, L)) + '">' + PR.esc(L[k]) + "</button>";
     if (!narrow) return '<div class="seg view-seg">' + b("original") + b("translation") + b("both") + "</div>";
     const o = (k) => '<button data-order="' + k + '" class="' + (PR.prefs.biOrder === k ? "on" : "") + '">' + PR.esc(PR.t("{what}在前", { what: L[k] })) + "</button>";
     return '<div class="seg view-seg">' + b("original") + b("translation") + b("both") + "</div>" +
-      '<div class="order-line"><span>' + PR.t("双语顺序") + '</span><div class="seg">' + o("original") + o("translation") + "</div></div>";
+      '<div class="order-line"><span>' + PR.t("雙語順序") + '</span><div class="seg">' + o("original") + o("translation") + "</div></div>";
   };
 
   const menu = PR.el("div", { id: "orderMenu", class: "menu menu-list", role: "menu" });
@@ -82,7 +82,7 @@
     if (caret) {
       caret.innerHTML = CARET;
       caret.classList.toggle("on", v === "both");
-      caret.title = PR.t("双语顺序");
+      caret.title = PR.t("雙語順序");
       caret.setAttribute("aria-label", caret.title);
     }
     if (menu.classList.contains("open")) renderMenu();
@@ -93,7 +93,7 @@
     document.body.classList.toggle("original-first", first);
     syncBar();
     if (!S.paper) return;
-    // 标题里的英文（.en-title）拆成和译文同级的一行，才能整体换先后
+    // 標題裡的英文（.en-title）拆成和譯文同級的一行，才能整體換先後
     PR.$$("#paper .en-title").forEach((en) => {
       const zh = en.parentElement;
       const original = document.createElement(zh.tagName);
@@ -120,14 +120,14 @@
       title.dataset.titleKey = first ? "title_en" : "title_zh";
       secondary.dataset.titleKey = first ? "title_zh" : "title_en";
       secondary.innerHTML = PR.titleHtml(first ? meta.title_zh : meta.title_en);
-      const orig = meta.target === "en" ? "" : "en";  // 译成英文时原标题不一定是英文
+      const orig = meta.target === "en" ? "" : "en";  // 譯成英文時原標題不一定是英文
       title.lang = first ? orig : "";
       secondary.lang = first ? "" : orig;
     }
     const description = PR.$(".reading-language-description");
     if (description && !document.body.classList.contains("en-only") && !((S.paper.translation || {}).en_pages || []).length) {
       const v = PR.readingView();
-      description.textContent = v === "both" ? PR.t("正文是原文和译文") : v === "original" ? PR.t("正文是英文原文") : PR.t("正文是译文");
+      description.textContent = v === "both" ? PR.t("正文是原文和譯文") : v === "original" ? PR.t("正文是英文原文") : PR.t("正文是譯文");
     }
     PR.hideBlockbar && PR.hideBlockbar();
   };

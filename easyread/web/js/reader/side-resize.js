@@ -1,5 +1,5 @@
-/* 右侧面板（PDF 原页 / 笔记 / 问 AI）宽度：拖面板左边缘调整，双击恢复默认，记在本机。
-   把手单独挂在 body 上，面板内容重绘不会把它冲掉。 */
+/* 右側面板（PDF 原頁 / 筆記 / 問 AI）寬度：拖面板左邊緣調整，雙擊恢復預設，記在本機。
+   把手單獨掛在 body 上，面板內容重繪不會把它沖掉。 */
 (function (PR) {
   "use strict";
   const body = document.body;
@@ -9,8 +9,9 @@
   const setW = (w) => w ? root.style.setProperty("--side-w", clamp(w) + "px") : root.style.removeProperty("--side-w");
   let saved = PR.ls.get(KEY, 0);
   setW(saved);
+  const left = () => body.classList.contains("dock-left");
 
-  /* 宽度变了：正文重排并停在刚才读的段，原页按新宽度换合适清晰度的图 */
+  /* 寬度變了：正文重排並停在剛才讀的段，原頁按新寬度換合適清晰度的圖 */
   function anchorPosition() {
     const anchor = PR.readingBlock && PR.readingBlock();
     const node = anchor && document.getElementById("b-" + anchor);
@@ -23,8 +24,8 @@
     if (PR.dockVisible?.("pages") && PR.refreshPages) PR.refreshPages();
   }
 
-  const grip = PR.el("div", { class: "panel-grip", title: PR.t("拖动调整面板宽度（双击恢复）"),
-    role: "separator", tabindex: "0", "aria-label": PR.t("调整侧栏宽度"), "aria-orientation": "vertical" });
+  const grip = PR.el("div", { class: "panel-grip", title: PR.t("拖動調整面板寬度（雙擊恢復）"),
+    role: "separator", tabindex: "0", "aria-label": PR.t("調整側欄寬度"), "aria-orientation": "vertical" });
   function describeWidth() {
     grip.setAttribute("aria-valuemin", "320"); grip.setAttribute("aria-valuemax", String(root.clientWidth));
     const dock = PR.$("#readerDock");
@@ -35,7 +36,7 @@
   grip.addEventListener("keydown", e => {
     const dock = PR.$("#readerDock");
     const width = dock ? dock.getBoundingClientRect().width : 420;
-    const widths = { ArrowLeft: width + 32, ArrowRight: width - 32, Home: 320, End: root.clientWidth };
+    const widths = { ArrowLeft: left() ? width - 32 : width + 32, ArrowRight: left() ? width + 32 : width - 32, Home: 320, End: root.clientWidth };
     if (!(e.key in widths)) return;
     e.preventDefault();
     const position = anchorPosition();
@@ -52,7 +53,8 @@
   });
   grip.addEventListener("pointermove", e => {
     if (!grip.hasPointerCapture(e.pointerId)) return;
-    saved = clamp(root.clientWidth - (e.clientX < 6 ? 0 : e.clientX));
+    const w = left() ? (e.clientX > root.clientWidth - 6 ? root.clientWidth : e.clientX) : root.clientWidth - (e.clientX < 6 ? 0 : e.clientX);
+    saved = clamp(w);
     setW(saved);
   });
   grip.addEventListener("lostpointercapture", () => {

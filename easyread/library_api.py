@@ -1,4 +1,4 @@
-"""云文献库接口与迁移写入闸门；切换后保持旧库只读，直到后端重启。"""
+"""雲文獻庫介面與遷移寫入閘門；切換後保持舊庫只讀，直到後端重啟。"""
 from __future__ import annotations
 
 import threading
@@ -19,8 +19,8 @@ class LibraryLocation:
         self.marker = LibraryMarker(app.lib.root)
 
     def _error(self):
-        return ValueError(tr("文献库正在迁移，请稍后再试") if self.status == "moving"
-                          else tr("文献库位置已更改，请重启 PaperRead 后再修改"))
+        return ValueError(tr("文獻庫正在遷移，請稍後再試") if self.status == "moving"
+                          else tr("文獻庫位置已更改，請重啟 PaperRead 後再修改"))
 
     def begin(self):
         with self.lock:
@@ -41,7 +41,7 @@ class LibraryLocation:
         entered = False
         if protected:
             with self.lock:
-                # 重启前阅读接口继续提供只读数据；_get 不再做 state/图片的惰性写入。
+                # 重啟前閱讀介面繼續提供只讀資料；_get 不再做 state/圖片的惰性寫入。
                 if self.status == "restart_required" and method in ("GET", "HEAD"):
                     protected = False
                 else:
@@ -61,8 +61,8 @@ class LibraryLocation:
                 self.app.presence.enter()
 
     def _busy(self):
-        # Jobs.bulk.get() 与登记 cancels 之间有短暂空档；持久 job 状态也必须核对。
-        mig = getattr(self.app, "bulk", None)  # 正在从 Zotero 迁移或导入文件夹
+        # Jobs.bulk.get() 與登記 cancels 之間有短暫空檔；持久 job 狀態也必須核對。
+        mig = getattr(self.app, "bulk", None)  # 正在從 Zotero 遷移或匯入資料夾
         return self.app.jobs.busy() or bool(mig and mig.busy()) or any((ws.load("job") or {}).get("state") in ("queued", "running")
                                            for ws in self.app.lib.all())
 
@@ -71,16 +71,16 @@ class LibraryLocation:
             if self.status != "idle":
                 raise self._error()
             if config.temp_library():
-                raise ValueError(tr("临时文献库不能更改位置"))
+                raise ValueError(tr("臨時文獻庫不能更改位置"))
             if self._busy():
-                raise ValueError(tr("还有翻译或 AI 任务在运行，请等任务结束再更改文献库位置"))
+                raise ValueError(tr("還有翻譯或 AI 任務在執行，請等任務結束再更改文獻庫位置"))
             presence = self.app.presence
             if presence:
                 with presence.lock:
                     if presence.pages > 1:
-                        raise ValueError(tr("请先保存并关闭其他阅读页或文献库窗口，再更改文献库位置"))
+                        raise ValueError(tr("請先儲存並關閉其他閱讀頁或文獻庫視窗，再更改文獻庫位置"))
             if self.active:
-                raise ValueError(tr("文献库仍在保存或生成页面，请稍后再试"))
+                raise ValueError(tr("文獻庫仍在儲存或生成頁面，請稍後再試"))
             self.status = "moving"
         try:
             result = cloudlib.move(self.app.lib.root, body.get("path", ""), body.get("mode", ""))
@@ -109,18 +109,18 @@ class LibraryLocation:
     def shutdown(self):
         with self.lock:
             if self.status == "moving" or self.active or self._busy():
-                raise ValueError(tr("文献库仍有操作未完成，请稍后再重启"))
+                raise ValueError(tr("文獻庫仍有操作未完成，請稍後再重啟"))
             self.status = "restart_required"
             stop = getattr(self.app, "shutdown", None)
             if not stop:
-                raise ValueError(tr("当前服务无法自动重启，请关闭后重新打开"))
+                raise ValueError(tr("當前服務無法自動重啟，請關閉後重新開啟"))
             self.marker.close()
             threading.Thread(target=stop, daemon=True).start()
         return {"ok": True}
 
 
 def incomplete(e: "cloudlib.Incomplete") -> dict:
-    """没搬完的目标：不报错，交给页面显示“清理”按钮。"""
+    """沒搬完的目標：不報錯，交給頁面顯示“清理”按鈕。"""
     return {"path": e.path, "exists": True, "writable": False, "papers": 0, "bytes": 0, "incomplete": str(e)}
 
 
@@ -138,9 +138,9 @@ def get(app, path: str):
 def post(app, path: str, body: dict):
     if path == "/api/library/inspect":
         return inspect(body)
-    if path == "/api/library/pick-folder":  # 浏览器版：后端弹系统的选文件夹窗口
+    if path == "/api/library/pick-folder":  # 瀏覽器版：後端彈系統的選資料夾視窗
         from .folder_pick import pick
-        chosen = pick(str(body.get("title") or "")[:100] or tr("选择放文献库的文件夹"))
+        chosen = pick(str(body.get("title") or "")[:100] or tr("選擇放文獻庫的資料夾"))
         return {"supported": chosen is not None, "path": chosen or ""}
     if path == "/api/library/cleanup":
         return cloudlib.cleanup(body.get("path", ""), app.lib.root)

@@ -1,5 +1,5 @@
-/* 阅读页 · 正文与边注
-   译文是正文（衬线、墨色），AI 讨论在边注（黑体小字、青色细线），我的笔记用赭色细线。 */
+/* 閱讀頁 · 正文與邊注
+   譯文是正文（襯線、墨色），AI 討論在邊注（黑體小字、青色細線），我的筆記用赭色細線。 */
 :root {
   --fs: 21px;
   --lh: 1.9;
@@ -15,7 +15,7 @@ body { font-size: 15px; }
 #progress { position: fixed; top: var(--bar-h); left: 0; right: 0; height: 2px; z-index: 49; pointer-events: none; }
 #progress i { display: block; height: 100%; width: 0; background: var(--accent); opacity: .5; transition: width .2s linear; }
 
-/* 顶栏里的阅读页元素 */
+/* 頂欄裡的閱讀頁元素 */
 .bar-titles { display: flex; align-items: baseline; gap: 0; min-width: 0; margin-left: 4px; }
 .bar-title { font: 500 14px/1.2 var(--serif-zh); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 26vw; }
 .bar-section { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -45,7 +45,7 @@ body { font-size: 15px; }
 #paper.landing,
 #stage:has(#paper.landing) > #margin-left,
 #stage:has(#paper.landing) > #margin,
-#stage:has(#paper.landing) > #inkLayer { visibility: hidden; }  /* 回到上次读到的地方期间先不显示正文与边注 */
+#stage:has(#paper.landing) > #inkLayer { visibility: hidden; }  /* 回到上次讀到的地方期間先不顯示正文與邊注 */
 #margin { grid-column: 4; position: relative; min-width: 0; font-size: 15px; overflow-anchor: none; }
 #margin-left { display: none; position: relative; min-width: 0; font-size: 15px; overflow-anchor: none; }
 #inkLayer { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; overflow: visible; pointer-events: none; overflow-anchor: none; }
@@ -95,7 +95,7 @@ body { font-size: 15px; }
 :root[data-theme="dark"] #paper :is(h1, h2, h3, strong, th, .label) { font-weight: 600; }
 body.font-sans #paper { font-family: var(--sans-zh); letter-spacing: .01em; }
 
-/* 题头 */
+/* 題頭 */
 .paper-head { margin: 0 0 3.2em; }
 .paper-head .kicker { font: 12.5px/1.6 var(--ui); letter-spacing: .06em; color: var(--ink-3); margin-bottom: 1.4em; }
 .paper-head h1 { position: relative; font-size: 1.72em; line-height: 1.42; font-weight: 600; margin: 0 0 .5em; letter-spacing: .02em; text-wrap: pretty; display: flex; align-items: flex-start; gap: 8px; cursor: text; }
@@ -116,10 +116,10 @@ body.font-sans #paper { font-family: var(--sans-zh); letter-spacing: .01em; }
 .legend-agent { background: var(--accent); }
 .legend-mine { background: var(--mine); }
 
-/* 块 */
+/* 塊 */
 .blk { position: relative; margin: 0 0 .95em; border-radius: 4px; }
-/* 长论文切换原文 / 译文 / 双语时整篇重排很慢（上千段要几百毫秒）：屏幕外的段落先不排版，滚到附近再排。
-   页边色条、页码、笔记角标画在段落框外，clip-margin 留出位置免得被裁掉 */
+/* 長論文切換原文 / 譯文 / 雙語時整篇重排很慢（上千段要幾百毫秒）：螢幕外的段落先不排版，滾到附近再排。
+   頁邊色條、頁碼、筆記角標畫在段落框外，clip-margin 留出位置免得被裁掉 */
 #paper .blk { content-visibility: auto; contain-intrinsic-size: auto 120px; overflow-clip-margin: 80px; }
 .blk::before { content: ""; position: absolute; left: -16px; top: .3em; bottom: .3em; width: 3px; border-radius: 2px; background: transparent; transition: background .15s; }
 .blk.current::before { background: var(--accent); opacity: .55; }
@@ -131,14 +131,14 @@ body.font-sans #paper { font-family: var(--sans-zh); letter-spacing: .01em; }
 .zh { text-align: justify; text-justify: inter-character; hanging-punctuation: allow-end; overflow-wrap: break-word; }
 .abstract { margin: 0 0 2.4em; padding: 0 0 0 1.1em; border-left: 1px solid var(--rule-2); font-size: .95em; }
 
-/* 原文页码：每到新的一页，在右边留白标一下 */
+/* 原文頁碼：每到新的一頁，在右邊留白標一下 */
 .pgmark {
   position: absolute; left: calc(100% + 10px); top: .35em; font: 11px/1 var(--serif-en); color: var(--ink-3); opacity: .7;
   padding: 3px 5px; border-radius: 5px; font-variant-numeric: lining-nums; white-space: nowrap;
 }
 .pgmark:hover { opacity: 1; color: var(--accent); background: var(--accent-soft); }
 
-/* 英文原文：对照模式或单段展开时出现 */
+/* 英文原文：對照模式或單段展開時出現 */
 .en {
   display: none; margin: .55em 0 .2em; padding: 0 0 0 .9em; border-left: 2px solid var(--rule);
   font: .84em/1.66 var(--serif-en); color: var(--ink-2); letter-spacing: 0; text-align: left; hyphens: auto; font-variant-numeric: lining-nums;
@@ -146,13 +146,13 @@ body.font-sans #paper { font-family: var(--sans-zh); letter-spacing: .01em; }
 body.mode-bi .en, .blk.show-en .en { display: block; }
 .en .katex { font-size: 1.04em; }
 
-/* 只读原文（不翻译）：没译的地方正文直接是英文，用英文衬线、左对齐、断词 */
+/* 只讀原文（不翻譯）：沒譯的地方正文直接是英文，用英文襯線、左對齊、斷詞 */
 .zh.en-main { font-family: var(--serif-en); text-align: left; hyphens: auto; letter-spacing: 0; font-variant-numeric: lining-nums; }
 .zh.en-main .katex { font-size: 1.04em; }
 body.en-only #bar .mode-seg { display: none; }
-body.en-only #paper { font-family: var(--serif-en); }  /* 只读英文原文：用西文字体排 */
+body.en-only #paper { font-family: var(--serif-en); }  /* 只讀英文原文：用西文字型排 */
 
-/* 标题 */
+/* 標題 */
 .blk-heading { margin: 2.4em 0 1em; }
 .blk-heading.h1 { margin-top: 3em; }
 .blk-heading .zh { font-weight: 600; text-align: left; line-height: 1.5; margin: 0; }
@@ -161,7 +161,7 @@ body.en-only #paper { font-family: var(--serif-en); }  /* 只读英文原文：�
 .blk-heading .num { color: var(--ink-3); font-weight: 500; margin-right: .7em; }
 .blk-heading .en-title { display: block; font: italic .74em/1.4 var(--serif-en); color: var(--ink-3); margin-top: .25em; letter-spacing: 0; font-weight: 400; }
 .blk-heading.appendix-start { margin-top: 4.5em; padding-top: 2.2em; border-top: 1px solid var(--rule); }
-.blk-heading.appendix-start::after { content: "附录"; position: absolute; top: .6em; left: 0; font: 12px/1 var(--ui); letter-spacing: .3em; color: var(--ink-3); }
+.blk-heading.appendix-start::after { content: "附錄"; position: absolute; top: .6em; left: 0; font: 12px/1 var(--ui); letter-spacing: .3em; color: var(--ink-3); }
 
 .blk-list ol, .blk-list ul { margin: 0; padding-left: 1.6em; }
 .blk-list li { margin: .25em 0; padding-left: .2em; }
@@ -188,7 +188,7 @@ body.en-only #paper { font-family: var(--serif-en); }  /* 只读英文原文：�
 .katex { font-size: 1.06em; }
 .zh .katex, .caption .katex { font-size: 1.02em; }
 
-/* 表格：三线表 */
+/* 表格：三線表 */
 .blk-table { margin: 1.8em 0 2em; }
 .table-media { position: relative; }
 .tbl-reparse-btn { position: absolute; top: -30px; right: 0; width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--rule); border-radius: 7px; background: var(--surface); color: var(--ink-3); cursor: pointer; box-shadow: 0 1px 3px rgb(0 0 0 / .05); opacity: .68; transition: opacity .15s ease, color .15s ease, border-color .15s ease, background-color .15s ease, transform .15s ease; z-index: 2; }
@@ -211,7 +211,7 @@ table.tbl td .sub { color: var(--ink-3); }
 .caption .zh { display: table; margin: 0 auto; }
 .caption .en { width: fit-content; margin-left: auto; margin-right: auto; }
 .caption .label { font-weight: 600; color: var(--ink); margin-right: .15em; }
-/* 图片保持原色，透明区域按 PDF 的白纸底色显示。 */
+/* 圖片保持原色，透明區域按 PDF 的白紙底色顯示。 */
 .blk-figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 2px; background: #fff; }
 .figure-media { margin: 0 auto; }
 .figure-translation { margin: .8em auto 0; padding: .65em .85em .7em; max-width: 42em; border-left: 2px solid var(--accent); border-radius: 4px; background: var(--accent-soft); font-size: .86em; line-height: 1.7; }
@@ -222,7 +222,7 @@ table.tbl td .sub { color: var(--ink-3); }
 .inline-note { padding: .6em 1em; border-left: 2px solid var(--accent); font: 14px/1.75 var(--ui); color: var(--ink-2); min-width: 0; max-width: 100%; overflow-wrap: break-word; }
 .inline-note .lbl { font-size: 11.5px; color: var(--accent); }
 
-/* 参考文献 */
+/* 參考文獻 */
 .refs { margin-top: .6em; font: .8em/1.62 var(--serif-en); color: var(--ink-2); letter-spacing: 0; }
 .refs .note { font: 12.5px/1.6 var(--ui); color: var(--ink-3); margin: -.2em 0 1.2em; }
 .refs ol { list-style: none; margin: 0; padding: 0; }
@@ -231,7 +231,7 @@ table.tbl td .sub { color: var(--ink-3); }
 .refs li .n { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .refs li.flash { animation: flash 1.6s ease; }
 
-/* 未译的页 */
+/* 未譯的頁 */
 .pending { margin: 3em 0 1.5em; padding: 1em 1.2em; border: 1px dashed var(--rule-2); border-radius: 10px; font: 14px/1.7 var(--ui); color: var(--ink-2); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pending.bad { border-color: color-mix(in srgb, var(--danger) 45%, transparent); color: var(--danger); }
 .pending .hint { flex-basis: 100%; }
@@ -247,7 +247,7 @@ table.tbl td .sub { color: var(--ink-3); }
 .pdf-text-content span { position: absolute; white-space: pre; transform-origin: 0 0; cursor: text; user-select: text; }
 .pdf-text-content span::selection { color: transparent; background: rgba(70, 130, 220, .35); }
 
-/* 行内：引用、交叉引用、划线 */
+/* 行內：引用、交叉引用、劃線 */
 a.cite, a.xref { color: var(--accent); text-decoration: none; border-bottom: 1px dotted color-mix(in srgb, var(--accent) 45%, transparent); cursor: pointer; font-variant-numeric: lining-nums; }
 a.cite:hover, a.xref:hover { border-bottom-style: solid; }
 mark.hl { background: var(--hl-yellow); color: inherit; border-radius: .22em; padding: .03em .1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; cursor: pointer; }
@@ -255,7 +255,7 @@ mark.hl.math-hl { display: inline-block; vertical-align: baseline; line-height: 
 mark.hl.c-green { background: var(--hl-green); }
 mark.hl.c-blue { background: var(--hl-blue); }
 mark.hl.c-pink { background: var(--hl-pink); }
-/* 下划线笔：不涂底色，只画一条有颜色的实线（和 AI 讨论的细线区分：更粗、有颜色） */
+/* 下劃線筆：不塗底色，只畫一條有顏色的實線（和 AI 討論的細線區分：更粗、有顏色） */
 mark.hl.s-ul { background: transparent; box-shadow: inset 0 -2.5px 0 var(--ul-yellow); padding-bottom: .02em; }
 mark.hl.s-ul.c-green { box-shadow: inset 0 -2.5px 0 var(--ul-green); }
 mark.hl.s-ul.c-blue { box-shadow: inset 0 -2.5px 0 var(--ul-blue); }
@@ -275,7 +275,7 @@ code { font: .86em var(--mono); background: var(--accent-soft); padding: .1em .3
 .edited-dot { position: absolute; top: .72em; left: -24px; width: 5px; height: 5px; border-radius: 50%; background: var(--mine); opacity: .8; }
 .stale-tag { display: inline-block; margin-left: .5em; font: 11.5px/1.6 var(--ui); color: var(--mine); cursor: pointer; }
 
-/* 编辑译文 */
+/* 編輯譯文 */
 .editor-wrap { margin: -.35em -.6em; padding: .35em .6em .5em; border-radius: 6px; background: var(--surface); box-shadow: 0 0 0 1px var(--rule-2), var(--shadow); }
 textarea.editor { display: block; width: 100%; resize: none; overflow: hidden; border: 0; outline: 0; background: transparent; font: inherit; line-height: var(--lh); color: var(--ink); padding: 0; letter-spacing: inherit; }
 .editor-bar { display: flex; align-items: center; gap: 6px; margin-top: .4em; font: 12px/1 var(--ui); color: var(--ink-3); }
@@ -284,7 +284,7 @@ textarea.editor { display: block; width: 100%; resize: none; overflow: hidden; b
 .editor-bar button:hover { background: var(--accent-soft); color: var(--ink); }
 .editor-bar button.primary { background: var(--ink); color: var(--bg); }
 
-/* ---------------- 边注卡片 ---------------- */
+/* ---------------- 邊注卡片 ---------------- */
 .card { position: absolute; left: 0; right: 0; max-width: 100%; min-width: 0; padding: 1px 0 2px 12px; border-left: 2px solid var(--accent); font: 13.5px/1.72 var(--ui); color: var(--ink-2); overflow-wrap: break-word; transition: top .25s ease, opacity .2s; }
 .card.mine { border-left-color: var(--mine); }
 .card.check { border-left-style: dashed; }
@@ -294,16 +294,16 @@ textarea.editor { display: block; width: 100%; resize: none; overflow: hidden; b
 .card:hover .lbl .meta { opacity: 1; }
 .card .ttl { font-weight: 600; color: var(--ink); font-size: 13.5px; margin: 0 0 2px; max-width: 100%; min-width: 0; overflow-wrap: break-word; }
 .card .q { color: var(--ink); margin: 0 0 4px; max-width: 100%; min-width: 0; overflow-wrap: break-word; }
-.card .q::before { content: "问　"; color: var(--ink-3); }
+.card .q::before { content: "問　"; color: var(--ink-3); }
 .card .quote { font: 12.5px/1.6 var(--serif-zh); color: var(--ink-3); margin: 0 0 3px; max-width: 100%; min-width: 0; overflow-wrap: break-word; }
 .card.mine.c-green .quote { box-shadow: inset 3px 0 0 var(--hl-green); padding-left: 6px; }
 .card.mine.c-blue .quote { box-shadow: inset 3px 0 0 var(--hl-blue); padding-left: 6px; }
 .card.mine.c-pink .quote { box-shadow: inset 3px 0 0 var(--hl-pink); padding-left: 6px; }
-.card .quote.lost::after { content: "（译文已改，未找到这段话）"; font-size: 11px; }
+.card .quote.lost::after { content: "（譯文已改，未找到這段話）"; font-size: 11px; }
 .card .body { max-width: 100%; min-width: 0; overflow-x: auto; overflow-wrap: break-word; scrollbar-width: thin; }
 .card .body p, .inline-note p { margin: 0 0 .5em; }
 .card .body p:last-child, .inline-note p:last-child { margin-bottom: 0; }
-.card .body .md-h, .inline-note .md-h { font-weight: 600; color: var(--ink); margin: .55em 0 .25em; }
+.card .body .md-h, .inline-note .md-h { font-weight: 600; font-family: var(--ui); font-size: 1em; margin: .6em 0 .25em; }
 .card .body .md-h:first-child, .inline-note .md-h:first-child { margin-top: 0; }
 .card .body ul, .card .body ol, .inline-note ul, .inline-note ol { margin: .25em 0 .5em; padding-left: 1.3em; }
 .card .body ul:last-child, .card .body ol:last-child, .inline-note ul:last-child, .inline-note ol:last-child { margin-bottom: 0; }
@@ -314,13 +314,15 @@ textarea.editor { display: block; width: 100%; resize: none; overflow: hidden; b
 .card .body .katex-display, .card .quote.formula-quote .katex-display, .inline-note .katex-display { margin: .45em 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 .card .body .eq .katex-display, .card .quote.formula-quote .katex-display, .inline-note .eq .katex-display { margin: 0; }
 .card .katex-display > .katex, .inline-note .katex-display > .katex { white-space: normal; line-height: 1.5; }
-.card .body pre, .inline-note pre { max-width: 100%; overflow-x: auto; margin: .45em 0; padding: .55em .75em; background: var(--accent-soft); border-radius: 4px; text-align: left; scrollbar-width: thin; }
-.card .body pre code, .inline-note pre code { display: block; padding: 0; background: none; white-space: pre; }
+.card .body pre, .inline-note pre { max-width: 100%; overflow-x: auto; padding: .6em .8em; margin: .45em 0; background: var(--accent-soft); border-radius: 6px; text-align: left; scrollbar-width: thin; }
+.card .body pre code, .inline-note pre code { display: block; padding: 0; background: none; white-space: pre; font-size: .86em; line-height: 1.55; }
 .card .body .tbl-wrap, .inline-note .tbl-wrap { margin: .5em 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
 .card .body table.tbl, .inline-note table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.5; margin: 0; }
 .card .body table.tbl th, .card .body table.tbl td, .inline-note table.tbl th, .inline-note table.tbl td { padding: 4px 8px; white-space: normal; word-break: break-word; }
 .card .body blockquote, .inline-note blockquote { margin: .4em 0; padding: .3em .7em; border-left: 2px solid var(--accent); background: var(--accent-soft); color: var(--ink-2); border-radius: 0 4px 4px 0; font-size: 13px; }
-.card .body blockquote p, .inline-note blockquote p { margin: 0; }
+.card .body blockquote p, .inline-note blockquote p { margin: 0 0 .35em; }
+.card .body blockquote p:last-child, .inline-note blockquote p:last-child { margin-bottom: 0; }
+.card .body hr, .inline-note hr { border: 0; border-top: 1px solid var(--rule); margin: .7em 0; }
 .card.clamp .body { max-height: 12em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
 .card .more { font-size: 12px; color: var(--accent); margin-top: 2px; }
 .card:hover, .card.linked { color: var(--ink); }
@@ -343,7 +345,7 @@ textarea.editor { display: block; width: 100%; resize: none; overflow: hidden; b
 .dots button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink-3); }
 .dot-yellow { background: var(--hl-yellow); } .dot-green { background: var(--hl-green); } .dot-blue { background: var(--hl-blue); } .dot-pink { background: var(--hl-pink); }
 
-/* 窄屏或开着侧面板：边注收成角标，点开在段落下方 */
+/* 窄屏或開著側面板：邊注收成角標，點開在段落下方 */
 .note-pin { display: none; position: absolute; top: .45em; left: calc(100% + 14px); min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; font: 11.5px/20px var(--ui); color: var(--accent); background: var(--accent-soft); }
 .note-pin.mine { color: var(--mine); background: var(--mine-soft); }
 .blk:has(> .pgmark) > .note-pin { top: 2.2em; }
@@ -392,7 +394,7 @@ body.dual-margin.no-margin #margin-left, body.dual-margin.no-margin #margin { di
   #bar .btn > span, #bar .save-state > span, #jobState { display: none; }
   #bar .btn { padding: 0 8px; }
   #bar .bar-titles { min-width: 0; flex: 1; overflow: hidden; }
-  #bar > .seg { display: none; }  /* 译文/对照 移到 Aa 里 */
+  #bar > .seg { display: none; }  /* 譯文/對照 移到 Aa 裡 */
   .pgmark { left: auto; right: 0; top: -1.2em; }
   .blk::before { left: -10px; }
   .edited-dot { left: -12px; }
@@ -402,14 +404,14 @@ body.dual-margin.no-margin #margin-left, body.dual-margin.no-margin #margin { di
   .topbar, #drawer, .side-panel, #margin, #margin-left, .note-pin, #progress, .pgmark { display: none !important; }
   #stage { display: block; padding: 0; width: auto; }
 }
-/* 在线演示的顶栏标记 */
+/* 線上演示的頂欄標記 */
 .demo-pill { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; color: var(--accent); background: var(--accent-soft-2); text-decoration: none; white-space: nowrap; }
 .demo-pill:hover { background: var(--accent); color: #fff; }
 @media (max-width: 760px) { .demo-pill span { display: none; } }
 .demo-credit { font-size: 12.5px; color: var(--ink-3); margin: 8px 0 0; line-height: 1.7; }
 .demo-credit a { color: var(--ink-2); }
 
-/* 页内搜索 */
+/* 頁內搜尋 */
 .reader-nav { position: fixed; top: calc(var(--bar-h) + 10px); right: 16px; z-index: 65; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 8px 30px #0002; padding: 10px; font: 13px var(--ui); max-width: calc(100vw - 24px); }
 .reader-nav[hidden] { display: none; }
 .find-panel { display: flex; align-items: center; gap: 4px; width: 420px; }
@@ -422,3 +424,8 @@ body.dual-margin.no-margin #margin-left, body.dual-margin.no-margin #margin { di
 .blk.footnote { font-size: .88em; color: var(--ink-2); padding-left: 1.6em; border-left: 2px solid var(--ink-3); }
 .footnote-label { position: absolute; left: .3em; }
 .footnote-ref { text-decoration: none; cursor: pointer; }
+.ref-tools { display: flex; flex-wrap: wrap; gap: .3em 1em; margin-top: .3em; font: 12px/1.5 var(--ui); }
+.ref-tools a { color: var(--accent); text-decoration: none; }
+.ref-tools a:hover, .ref-back:hover { text-decoration: underline; }
+.ref-back { font: inherit; color: var(--ink-3); background: none; border: 0; padding: 0; cursor: pointer; }
+.ref-back:hover, .ref-back:focus-visible { color: var(--accent); }

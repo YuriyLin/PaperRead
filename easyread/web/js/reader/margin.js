@@ -1,12 +1,12 @@
-/* 边注：共读讨论（discussion.json）和我的笔记（reader.json）。
-   宽屏分置正文两侧；窄屏或开着侧面板时收成段尾角标，点开在段落下方。 */
+/* 邊注：共讀討論（discussion.json）和我的筆記（reader.json）。
+   寬屏分置正文兩側；窄屏或開著側面板時收成段尾角標，點開在段落下方。 */
 (function (PR) {
   "use strict";
   const S = PR.state;
-  const KIND_LABEL = { explain: PR.t("AI · 解释"), qa: PR.t("AI · 问答"), insight: PR.t("AI · 补充"), reply: PR.t("AI · 回答你的问题"), check: PR.t("原文核对提示") };
+  const KIND_LABEL = { explain: PR.t("AI · 解釋"), qa: PR.t("AI · 問答"), insight: PR.t("AI · 補充"), reply: PR.t("AI · 回答你的問題"), check: PR.t("原文核對提示") };
   const expanded = new Set();
   PR.editingNote = null;
-  PR.asking = new Set();   // 正在等模型回答的问题
+  PR.asking = new Set();   // 正在等模型回答的問題
 
   PR.myNotes = () => Object.values(S.reader.notes || {}).filter((n) => !n.deleted);
   PR.repliesTo = (nid) => (S.discussion.entries || []).filter((e) => e.reply_to === nid);
@@ -14,7 +14,7 @@
   const noteTargetSelector = (id) => 'mark[data-note="' + id + '"], [data-mirror="' + id + '"], .math-body[data-note="' + id + '"]';
   PR.anchorOfEntry = (e) => anchorOf(e.anchor || (((S.reader.notes || {})[e.reply_to] || {}).anchor));
 
-  /* 按锚点分组：组内按时间，agent 的回复紧跟在被回复的笔记后面 */
+  /* 按錨點分組：組內按時間，agent 的回覆緊跟在被回覆的筆記後面 */
   function collect() {
     const groups = {};
     const push = (anchor, item) => { item.anchor = anchor; (groups[anchor] = groups[anchor] || []).push(item); };
@@ -53,21 +53,21 @@
         (d.q ? '<div class="q">' + PR.md(d.q) + "</div>" : "") +
         '<div class="body">' + PR.mdBlocks(d.body) + "</div>" +
         (PR.store.mode !== "server" ? "" : '<div class="acts">' + (d.reply_to && (S.reader.notes || {})[d.reply_to] && PR.canChat && PR.canChat() ? '<button data-a="regen">' + PR.t("重新回答") + "</button>" : "") +
-        '<button data-a="adel">' + PR.t("删除") + "</button></div>") + "</div>";
+        '<button data-a="adel">' + PR.t("刪除") + "</button></div>") + "</div>";
     }
     const answered = PR.repliesTo(d.id).length > 0;
     const asking = PR.asking.has(d.id);
-    const lbl = d.kind === "question" ? PR.t("我的问题") + " · " + (answered ? PR.t("已回复") : asking ? PR.t("模型思考中") : PR.t("待回答")) : d.kind === "highlight" ? PR.t("我的划线") : PR.t("我的笔记");
+    const lbl = d.kind === "question" ? PR.t("我的問題") + " · " + (answered ? PR.t("已回覆") : asking ? PR.t("模型思考中") : PR.t("待回答")) : d.kind === "highlight" ? PR.t("我的劃線") : PR.t("我的筆記");
     const editing = (editingId !== undefined ? editingId : PR.editingNote) === d.id;
-    const askLabel = d.kind === "question" ? (answered ? PR.t("追问 AI") : PR.t("让 AI 回答")) : PR.t("让 AI 点评");
+    const askLabel = d.kind === "question" ? (answered ? PR.t("追問 AI") : PR.t("讓 AI 回答")) : PR.t("讓 AI 點評");
     const ask = d.kind !== "highlight" && d.body && PR.canChat && PR.canChat() && PR.feature("chat")
       ? '<button data-a="ask" class="ask"' + (asking ? " disabled" : "") + ">" + (asking ? '<span class="spin"></span> ' + PR.t("正在回答") : PR.icon("sparkle", "sm") + askLabel) + "</button>" : "";
     const body = editing
-      ? '<textarea placeholder="' + (d.kind === "question" ? PR.t("想问什么？可以点“让模型回答”，也可以留给下次和 agent 讨论") : PR.t("写下你的理解、疑问或联想…（支持 $公式$、**粗体**）")) + '">' + PR.esc(d.body || "") + "</textarea>" +
-        '<div class="kinds"><button data-k="note" class="' + (d.kind !== "question" ? "on" : "") + '">' + PR.t("笔记") + '</button><button data-k="question" class="' + (d.kind === "question" ? "on" : "") + '">' + PR.t("问题") + "</button>" +
-        colorDots(d) + '<span class="hint">' + PR.t("自动保存 · Esc 收起") + "</span></div>"
+      ? '<textarea placeholder="' + (d.kind === "question" ? PR.t("想問什麼？可以點“讓模型回答”，也可以留給下次和 agent 討論") : PR.t("寫下你的理解、疑問或聯想…（支援 $公式$、**粗體**）")) + '">' + PR.esc(d.body || "") + "</textarea>" +
+        '<div class="kinds"><button data-k="note" class="' + (d.kind !== "question" ? "on" : "") + '">' + PR.t("筆記") + '</button><button data-k="question" class="' + (d.kind === "question" ? "on" : "") + '">' + PR.t("問題") + "</button>" +
+        colorDots(d) + '<span class="hint">' + PR.t("自動儲存 · Esc 收起") + "</span></div>"
       : '<div class="body">' + PR.mdBlocks(d.body) + "</div>" + (ask ? '<div class="ask-row">' + ask + "</div>" : "") +
-        '<div class="acts"><button data-a="edit">' + PR.t("编辑") + '</button><button data-a="kind">' + (d.kind === "question" ? PR.t("改成笔记") : PR.t("改成问题")) + '</button><button data-a="del">' + PR.t("删除") + "</button></div>";
+        '<div class="acts"><button data-a="edit">' + PR.t("編輯") + '</button><button data-a="kind">' + (d.kind === "question" ? PR.t("改成筆記") : PR.t("改成問題")) + '</button><button data-a="del">' + PR.t("刪除") + "</button></div>";
     return '<div class="card mine' + sideClass + (d.ai_generated ? " ai-generated" : "") + (editing ? " editing" : "") + (d.color ? " c-" + d.color : "") + '" data-note="' + PR.esc(d.id) + '" data-anchor="' + PR.esc(item.anchor) + '">' +
       '<div class="lbl"><span>' + lbl + '</span><span class="meta">' + PR.shortTime(d.updated || d.created) + "</span></div>" +
       quoteHtml + body + "</div>";
@@ -77,7 +77,7 @@
   function colorDots(d) {
     if (!d.quote) return "";
     return '<span class="dots">' + ["yellow", "green", "blue", "pink"].map((c) =>
-      '<button data-color="' + c + '" class="dot-' + c + ((d.color || "yellow") === c ? " on" : "") + '" title="' + PR.t("换颜色") + '"></button>').join("") + "</span>";
+      '<button data-color="' + c + '" class="dot-' + c + ((d.color || "yellow") === c ? " on" : "") + '" title="' + PR.t("換顏色") + '"></button>').join("") + "</span>";
   }
 
   PR.marginWide = () => window.matchMedia("(min-width: 1240px)").matches &&
@@ -110,7 +110,7 @@
       else {
         const html = items.map((it) => cardHtml(it)).join("");
         const mine = items.every((i) => i.src === "mine");
-        host.appendChild(PR.el("button", { class: "note-pin" + (mine ? " mine" : ""), title: PR.t("讨论与笔记"), "data-t": "pin", text: String(items.length) }));
+        host.appendChild(PR.el("button", { class: "note-pin" + (mine ? " mine" : ""), title: PR.t("討論與筆記"), "data-t": "pin", text: String(items.length) }));
         host.appendChild(PR.el("div", { class: "inline-notes" }, html));
       }
     }
@@ -122,16 +122,16 @@
   function prepCard(card) {
     const body = card.querySelector(".body");
     const id = card.dataset.card || card.dataset.note;
-    if (body && body.scrollHeight > 220) {  // 长的先收起；展开过的也留一个“收起全文”（#31）
+    if (body && body.scrollHeight > 220) {  // 長的先收起；展開過的也留一個“收起全文”（#31）
       const open = expanded.has(id);
       card.classList.toggle("clamp", !open);
-      card.insertAdjacentHTML("beforeend", '<button class="more" data-a="more">' + (open ? PR.t("收起全文") : PR.t("展开全文")) + "</button>");
+      card.insertAdjacentHTML("beforeend", '<button class="more" data-a="more">' + (open ? PR.t("收起全文") : PR.t("展開全文")) + "</button>");
     }
     const ta = card.querySelector("textarea");
     if (ta) PR.autosize(ta);
   }
 
-  /* 宽屏：卡片贴着锚点，放不下就往下顺延 */
+  /* 寬屏：卡片貼著錨點，放不下就往下順延 */
   PR.layoutMargin = function (opts) {
     if (!PR.marginWide()) return;
     const instant = !!(opts && opts.instant);
@@ -174,7 +174,7 @@
     }
   };
 
-  /* ---------- 笔记的增删改 ---------- */
+  /* ---------- 筆記的增刪改 ---------- */
   const noteById = (id) => (S.reader.notes || {})[id];
   PR.saveNote = function (note) { note.updated = PR.nowIso(); PR.commit({ op: "note", note }); };
 
@@ -212,7 +212,7 @@
     PR.renderMargin();
     PR.applyMarks && PR.applyMarks();
   };
-  /* 结束编辑：空笔记有原话就退回成划线，没有就删掉 */
+  /* 結束編輯：空筆記有原話就退回成劃線，沒有就刪掉 */
   PR.finishNote = function (n, value) {
     const body = value.trim();
     if (!body && n.kind !== "highlight") {
@@ -232,7 +232,7 @@
     }
   }, 600);
 
-  /* 笔记卡片上的“让 AI 回答 / 点评 / 追问”：在右侧“问 AI”面板里实时回答，答案同时成为这条笔记的回复 */
+  /* 筆記卡片上的“讓 AI 回答 / 點評 / 追問”：在右側“問 AI”面板裡實時回答，答案同時成為這條筆記的回覆 */
   PR.askModel = function (nid) {
     const n = noteById(nid);
     if (!n) return;
@@ -244,11 +244,11 @@
   PR.on("job-finished", (j) => {
     if (j.kind !== "answer") return;
     PR.asking.delete(j.note);
-    if (j.state === "error") PR.toast(PR.t("模型回答失败：{msg}", { msg: PR.esc(j.message) }));
+    if (j.state === "error") PR.toast(PR.t("模型回答失敗：{msg}", { msg: PR.esc(j.message) }));
     PR.renderMargin(); PR.notesPanelOpen && PR.notesPanelOpen() && PR.renderNotesPanel();
   });
 
-  /* ---------- 卡片上的交互（边注和笔记面板共用） ---------- */
+  /* ---------- 卡片上的互動（邊注和筆記面板共用） ---------- */
   document.addEventListener("input", (e) => {
     if (e.target.matches("#margin .card textarea, #margin-left .card textarea, .inline-notes .card textarea")) { PR.autosize(e.target); PR.autosaveNote(); PR.layoutMargin(); }
   });
@@ -261,7 +261,7 @@
     if (!e.target.matches("#margin .card textarea, #margin-left .card textarea, .inline-notes .card textarea")) return;
     setTimeout(() => {
       const card = e.target.closest(".card");
-      if (!card || !card.isConnected) return;   // 卡片被重排替换掉了，新卡片已接手编辑
+      if (!card || !card.isConnected) return;   // 卡片被重排替換掉了，新卡片已接手編輯
       if (card.contains(document.activeElement)) return;
       if (PR.editingNote === card.dataset.note) { PR.autosaveNote.flush(); PR.closeNoteEditor(); }
     }, 150);
@@ -277,9 +277,9 @@
       const id = card.dataset.card || nid, open = !expanded.has(id);
       open ? expanded.add(id) : expanded.delete(id);
       card.classList.toggle("clamp", !open);
-      a.textContent = open ? PR.t("收起全文") : PR.t("展开全文");
+      a.textContent = open ? PR.t("收起全文") : PR.t("展開全文");
       PR.layoutMargin();
-      if (!open && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: "nearest" });  // 收起后卡片顶端跑到屏幕上方了，拉回来
+      if (!open && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: "nearest" });  // 收起後卡片頂端跑到螢幕上方了，拉回來
       return true;
     }
     if (card.dataset.card && a && (a.dataset.a === "adel" || a.dataset.a === "regen")) { delAgent(card.dataset.card, a.dataset.a === "regen", a); return true; }
@@ -291,7 +291,7 @@
       else if (a.dataset.a === "del") {
         PR.commit({ op: "note_del", id: nid });
         PR.renderMargin(); PR.applyMarks(); inPanel && PR.renderNotesPanel();
-        PR.toast(PR.t("已删除这条笔记"), { label: PR.t("撤销"), fn: () => { PR.saveNote(Object.assign({}, n, { deleted: false })); PR.renderMargin(); PR.applyMarks(); inPanel && PR.renderNotesPanel(); } });
+        PR.toast(PR.t("已刪除這條筆記"), { label: PR.t("撤銷"), fn: () => { PR.saveNote(Object.assign({}, n, { deleted: false })); PR.renderMargin(); PR.applyMarks(); inPanel && PR.renderNotesPanel(); } });
       }
       return true;
     }
@@ -310,14 +310,14 @@
   };
   document.addEventListener("click", (e) => { if (e.target.closest("#margin, #margin-left, .inline-notes")) PR.cardClick(e, false); });
 
-  /* AI 写的卡片：删除；回答类的还能重新回答（删掉旧的，再问一次） */
+  /* AI 寫的卡片：刪除；回答類的還能重新回答（刪掉舊的，再問一次） */
   async function delAgent(id, regen, btn) {
     const e = (S.discussion.entries || []).find((x) => x.id === id);
     if (!e) return;
-    if (!regen && !(await PR.confirm({ title: PR.t("删除这条 AI 内容？"), body: PR.t("删了不能撤销。"), ok: PR.t("删除"), danger: true, at: btn }))) return;
+    if (!regen && !(await PR.confirm({ title: PR.t("刪除這條 AI 內容？"), body: PR.t("刪了不能撤銷。"), ok: PR.t("刪除"), danger: true, at: btn }))) return;
     try {
       await PR.api("/api/p/" + PR.pid + "/discussion_del", { method: "POST", body: { id } });
-    } catch (err) { return PR.toast(PR.t("删除失败：{msg}", { msg: PR.esc(err.message) })); }
+    } catch (err) { return PR.toast(PR.t("刪除失敗：{msg}", { msg: PR.esc(err.message) })); }
     S.discussion.entries = S.discussion.entries.filter((x) => x.id !== id);
     PR.renderMargin(); PR.applyMarks();
     if (PR.notesPanelOpen && PR.notesPanelOpen()) PR.renderNotesPanel();

@@ -11,6 +11,11 @@ _MARK = re.compile(r"(?<!\\)\[\^(\d{1,3})\]")
 _CALL = re.compile(r"((?:[A-Za-z][\w'-]*[, \t\r\n]+){1,3}[A-Za-z][\w'-]*[.!?])(\d{1,3})(?=\s|$)")
 
 
+def separate_sentence_calls(source, numbers):
+    # Keep line offsets for glyph-based table and figure boundaries.
+    return _CALL.sub(lambda m: m[1] + " " * len(m[2]) if m[2] in numbers else m[0], source)
+
+
 def markers(text):
     return Counter(_MARK.findall(prose(text))) if isinstance(text, str) else Counter()
 
@@ -63,8 +68,8 @@ def expected(ws, blocks):
 
 def missing(key, text, required, hints=None):
     absent = required - markers(text)
-    return [f"{key}：请在对应原文位置保留脚注标记 [^{n}]"  # i18n-ok
-            + (f"（原页位置：{hints[key, n]}）" if hints and (key, n) in hints else "")  # i18n-ok
+    return [f"{key}：請在對應原文位置保留腳註標記 [^{n}]"  # i18n-ok
+            + (f"（原頁位置：{hints[key, n]}）" if hints and (key, n) in hints else "")  # i18n-ok
             for n in absent]
 
 

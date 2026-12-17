@@ -9,12 +9,12 @@ export async function insertNoteImages(editor, files, position = editor.state.se
   if (!selected.length || editor.isDestroyed) return false;
   const fail = message => { PR.toast(message); return false; };
   if (selected.some(file => file.size > MAX_IMAGE_BYTES)) {
-    return fail(PR.t('笔记图片每张不能超过 2 MiB，请压缩后重试'));
+    return fail(PR.t('筆記圖片每張不能超過 2 MiB，請壓縮後重試'));
   }
   // Reject oversized batches before allocating their base64 copies.
   const estimated = selected.reduce((sum, file) => sum + Math.ceil(file.size / 3) * 4 + byteLength(file.name || '') + 128, 0);
   if (byteLength(editor.getMarkdown()) + estimated > MAX_NOTE_BYTES) {
-    return fail(PR.t('插入图片后笔记不能超过 4 MiB，请减少图片或压缩后重试'));
+    return fail(PR.t('插入圖片後筆記不能超過 4 MiB，請減少圖片或壓縮後重試'));
   }
   let at = position;
   const track = ({ transaction }) => { at = transaction.mapping.map(at, 1); };
@@ -30,16 +30,16 @@ export async function insertNoteImages(editor, files, position = editor.state.se
         reader.readAsDataURL(file);
       });
       if (editor.isDestroyed) return false;
-      images.push({ type: 'image', attrs: { src, alt: file.name || PR.t('图片') } });
+      images.push({ type: 'image', attrs: { src, alt: file.name || PR.t('圖片') } });
     }
     const added = images.reduce((sum, image) => sum + byteLength(image.attrs.src) + byteLength(image.attrs.alt) * 2 + 16, 0);
     if (byteLength(editor.getMarkdown()) + added > MAX_NOTE_BYTES) {
-      return fail(PR.t('插入图片后笔记不能超过 4 MiB，请减少图片或压缩后重试'));
+      return fail(PR.t('插入圖片後筆記不能超過 4 MiB，請減少圖片或壓縮後重試'));
     }
     at = Math.max(0, Math.min(at, editor.state.doc.content.size));
     return editor.chain().focus().insertContentAt(at, images).run();
   } catch (_) {
-    if (!editor.isDestroyed) fail(PR.t('读取笔记图片失败，请重新选择图片'));
+    if (!editor.isDestroyed) fail(PR.t('讀取筆記圖片失敗，請重新選擇圖片'));
     return false;
   } finally {
     editor.off('transaction', track);

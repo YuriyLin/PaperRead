@@ -1,6 +1,6 @@
-/* 选页翻译（#55）：文献库详情里点“选页翻译…”，列出还没译的页，点几个页码再点“翻译”。
-   只列没译的页：已经译好的不会被误点重译（要整篇重来用“全部重新翻译”）。
-   i.todo 是服务端给的 "3-5,9"。Esc 或点外面关掉。 */
+/* 選頁翻譯（#55）：文獻庫詳情裡點“選頁翻譯…”，列出還沒譯的頁，點幾個頁碼再點“翻譯”。
+   只列沒譯的頁：已經譯好的不會被誤點重譯（要整篇重來用“全部重新翻譯”）。
+   i.todo 是服務端給的 "3-5,9"。Esc 或點外面關掉。 */
 (function (PR) {
   "use strict";
   let cur = null;
@@ -26,18 +26,18 @@
     close();
     const todo = pages(i.todo), picked = new Set();
     const box = PR.el("div", { class: "popover confirm pick-pages", role: "dialog" },
-      '<div class="cf-title">' + PR.t("选几页翻译") + "</div>" +
-      '<div class="cf-body">' + PR.t("这里只列还没译的 {n} 页，点页码选中。", { n: todo.length }) + "</div>" +
+      '<div class="cf-title">' + PR.t("選幾頁翻譯") + "</div>" +
+      '<div class="cf-body">' + PR.t("這裡只列還沒譯的 {n} 頁，點頁碼選中。", { n: todo.length }) + "</div>" +
       '<div class="pp-grid">' + todo.map((n) => '<button class="pp-page" data-pp="' + n + '">' + n + "</button>").join("") + "</div>" +
-      '<div class="cf-acts"><button class="btn sm pp-all" data-pp-all>' + PR.t("全选") + '</button><span class="pp-gap"></span>' +
+      '<div class="cf-acts"><button class="btn sm pp-all" data-pp-all>' + PR.t("全選") + '</button><span class="pp-gap"></span>' +
       '<button class="btn sm" data-pp-cancel>' + PR.t("取消") + '</button><button class="btn sm accent" data-pp-go disabled></button></div>');
     document.body.appendChild(box);
     const go = box.querySelector("[data-pp-go]"), all = box.querySelector("[data-pp-all]");
     const sync = () => {
       box.querySelectorAll("[data-pp]").forEach((b) => b.classList.toggle("on", picked.has(+b.dataset.pp)));
       go.disabled = !picked.size;
-      go.textContent = picked.size ? PR.t("翻译这 {n} 页", { n: picked.size }) : PR.t("翻译");
-      all.textContent = picked.size === todo.length ? PR.t("全不选") : PR.t("全选");
+      go.textContent = picked.size ? PR.t("翻譯這 {n} 頁", { n: picked.size }) : PR.t("翻譯");
+      all.textContent = picked.size === todo.length ? PR.t("全不選") : PR.t("全選");
     };
     sync();
     box.addEventListener("click", async (e) => {
@@ -50,7 +50,7 @@
         close();
         try {
           await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: { pages: spec } });
-          PR.toast(PR.t("已开始翻译")); PR.lib.load();
+          PR.toast(PR.t("已開始翻譯")); PR.lib.load();
         } catch (err) { PR.toast(PR.esc(err.message)); }
       }
     });

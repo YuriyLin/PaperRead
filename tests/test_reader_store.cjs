@@ -26,7 +26,7 @@ test("progress keeps the block, the position inside it and the ratio", async () 
   assert.equal(PR.state.reader.progress.block, "p2");
   assert.equal(PR.state.reader.progress.off, 0.32);
   assert.equal(PR.state.reader.progress.ratio, 0.43);
-  PR.commit({ op: "progress", block: "p9", off: 0.1, ratio: 0.8 });  // 后到的位置说了算
+  PR.commit({ op: "progress", block: "p9", off: 0.1, ratio: 0.8 });  // 後到的位置說了算
   assert.equal(PR.state.reader.progress.block, "p9");
   assert.equal(PR.state.reader.progress.off, 0.1);
   PR.commit({ op: "progress", block: "p10", ratio: 0.9 });

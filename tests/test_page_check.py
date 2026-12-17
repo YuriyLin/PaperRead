@@ -1,4 +1,4 @@
-"""一批几页里模型整页漏掉一页（#55）：漏的页不算译完，单独再译一次。  python -m unittest tests.test_page_check"""
+"""一批幾頁裡模型整頁漏掉一頁（#55）：漏的頁不算譯完，單獨再譯一次。  python -m unittest tests.test_page_check"""
 import json
 import shutil
 import threading
@@ -14,7 +14,7 @@ PAGE2 = ("Install the filter cartridge before turning on the water supply. Rotat
 
 
 def block(page, en="x"):
-    return {"id": f"p{page}-1", "type": "para", "page": page, "en": en, "zh": "译文"}
+    return {"id": f"p{page}-1", "type": "para", "page": page, "en": en, "zh": "譯文"}
 
 
 class MissingPagesTest(unittest.TestCase):
@@ -27,7 +27,7 @@ class MissingPagesTest(unittest.TestCase):
         self.assertEqual(page_check.missing_pages(self.ws, [1, 2], {"blocks": [block(1)]}), [2])
 
     def test_continuation_or_wrong_page_number_is_not_missing(self):
-        # 上一页那段接着写到这页，或者模型把块标成了第 1 页：原文在块里能找到
+        # 上一頁那段接著寫到這頁，或者模型把塊標成了第 1 頁：原文在塊裡能找到
         en = "Some text on page one. " + PAGE2.replace("clockwise", "clock-\nwise")
         self.assertEqual(page_check.missing_pages(self.ws, [1, 2], {"blocks": [block(1, en)]}), [])
 
@@ -42,7 +42,7 @@ class MissingPagesTest(unittest.TestCase):
 
 
 class RepairOldPapersTest(unittest.TestCase):
-    """旧版本按批记完成，漏掉的页也在 done_pages 里：文献库列表里查一次，改回没译。"""
+    """舊版本按批記完成，漏掉的頁也在 done_pages 裡：文獻庫列表裡查一次，改回沒譯。"""
 
     def setUp(self):
         self.ws = make_ws(3)
@@ -51,7 +51,7 @@ class RepairOldPapersTest(unittest.TestCase):
                  "and never use solvents, because they damage the coating and void the warranty.")
         (self.ws.root / "extract" / "page-002.txt").write_text(other, encoding="utf-8")
         (self.ws.root / "extract" / "page-003.txt").write_text(PAGE2, encoding="utf-8")
-        # 第 3 页的原文其实在第 1 页那段里（续文），不算漏
+        # 第 3 頁的原文其實在第 1 頁那段裡（續文），不算漏
         cont = "Intro. " + PAGE2
         self.ws.update("paper", lambda p: p.update(blocks=[block(1, cont)], translation={"done_pages": [1, 2, 3]}))
 
@@ -61,7 +61,7 @@ class RepairOldPapersTest(unittest.TestCase):
         self.assertEqual(sorted(self.ws.load("paper")["translation"]["done_pages"]), [1, 3])
         self.assertEqual((item["done_pages"], item["todo"]), (2, "2"))
         self.ws.update("paper", lambda p: p["translation"].update(done_pages=[1, 2, 3]))
-        lib.summary(self.ws)  # 已经查过，不再动
+        lib.summary(self.ws)  # 已經查過，不再動
         self.assertEqual(sorted(self.ws.load("paper")["translation"]["done_pages"]), [1, 2, 3])
 
 

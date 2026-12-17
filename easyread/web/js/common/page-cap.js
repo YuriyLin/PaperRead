@@ -1,4 +1,4 @@
-/* 超页数确认：文献库和阅读页共用，确认只对这一篇、这一次任务有效。 */
+/* 超頁數確認：文獻庫和閱讀頁共用，確認只對這一篇、這一次任務有效。 */
 (function (PR) {
   "use strict";
   const pending = new Set();
@@ -6,12 +6,12 @@
   PR.pageCapHtml = function (job) {
     if (!job || job.state !== "confirm") return "";
     const cap = job.page_cap || 60;
-    const message = job.read ? PR.t("这篇要整理 {n} 页，超过了你设的 {cap} 页，确认后再开始", { n: job.total, cap })
-      : PR.t("这篇要译 {n} 页，超过了你设的 {cap} 页，确认后再开始", { n: job.total, cap });
-    return '<div class="pending page-cap" role="status"><b>' + PR.t("等你确认") + '</b><p>' + PR.esc(message) + '</p><div class="page-cap-actions">' +
-      '<button class="btn sm accent" data-page-cap="all">' + (job.read ? PR.t("全部整理") : PR.t("全部翻译")) + '</button>' +
-      (hasFirstPages(job) ? '<button class="btn sm line" data-page-cap="first">' + (job.read ? PR.t("只整理前 {cap} 页", { cap }) : PR.t("只译前 {cap} 页", { cap })) + '</button>' : '') +
-      '<button class="btn sm" data-page-cap="skip">' + (job.read ? PR.t("先不整理") : PR.t("先不译")) + '</button></div></div>';
+    const message = job.read ? PR.t("這篇要整理 {n} 頁，超過了你設的 {cap} 頁，確認後再開始", { n: job.total, cap })
+      : PR.t("這篇要譯 {n} 頁，超過了你設的 {cap} 頁，確認後再開始", { n: job.total, cap });
+    return '<div class="pending page-cap" role="status"><b>' + PR.t("等你確認") + '</b><p>' + PR.esc(message) + '</p><div class="page-cap-actions">' +
+      '<button class="btn sm accent" data-page-cap="all">' + (job.read ? PR.t("全部整理") : PR.t("全部翻譯")) + '</button>' +
+      (hasFirstPages(job) ? '<button class="btn sm line" data-page-cap="first">' + (job.read ? PR.t("只整理前 {cap} 頁", { cap }) : PR.t("只譯前 {cap} 頁", { cap })) + '</button>' : '') +
+      '<button class="btn sm" data-page-cap="skip">' + (job.read ? PR.t("先不整理") : PR.t("先不譯")) + '</button></div></div>';
   };
   PR.handlePageCap = async function (button, id, job, refresh) {
     if (!job || job.state !== "confirm" || pending.has(id)) return;

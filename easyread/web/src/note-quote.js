@@ -19,7 +19,7 @@ export const NoteQuote = Blockquote.extend({
         const long = !!href && contentDOM.scrollHeight > line * 2 + 2;
         dom.classList.toggle('pn-quote-collapsed', long && !expanded);
         controls.hidden = !href; toggle.hidden = !long;
-        toggle.textContent = window.PR.t(expanded ? '收起引用' : '展开引用');
+        toggle.textContent = window.PR.t(expanded ? '收起引用' : '展開引用'); // i18n-ok: both labels are translated by PR.t
         toggle.setAttribute('aria-expanded', String(expanded));
         source.href = href; source.textContent = title;
       };
@@ -31,7 +31,7 @@ export const NoteQuote = Blockquote.extend({
           if (link) { if (!href) href = link.attrs.href; anchors.push(link.attrs.href.slice(3)); const page = window.PR.blockById[link.attrs.href.slice(3)]?.page; if (page) pages.push(page); }
         });
         const unique = [...new Set(pages)].sort((a, b) => a - b);
-        title = unique.length ? '↗ ' + window.PR.t('第 {page} 页', { page: unique.length === 1 ? unique[0] : unique[0] + '–' + unique[unique.length - 1] }) : window.PR.t('来源');
+        title = unique.length ? '↗ ' + window.PR.t('第 {page} 頁', { page: unique.length === 1 ? unique[0] : unique[0] + '–' + unique[unique.length - 1] }) : window.PR.t('來源');
         source.dataset.noteSources = [...new Set(anchors)].join(' ');
         dom.classList.toggle('pn-source-quote', !!href);
         requestAnimationFrame(measure);

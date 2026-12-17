@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="/web/vendor/note-libraries.css">
 <link rel="stylesheet" href="/web/css/paper-note-editor.css">
 <link rel="stylesheet" href="/web/css/reader-chat.css">
+<link rel="stylesheet" href="/web/css/chat-sources.css">
 <link rel="stylesheet" href="/web/css/research.css">
 <link rel="stylesheet" href="/web/css/settings.css">
 <link rel="stylesheet" href="/web/css/page-cap.css">
@@ -31,7 +32,8 @@
 <div id="progress" aria-hidden="true"><i></i></div>
 
 <header class="topbar" id="bar">
-  <a class="btn brand-back" id="backBtn" href="/" title="回文献库"></a>
+  <a class="btn brand-back" id="backBtn" href="/" title="回文獻庫"></a>
+  <a class="btn citation-return" id="citationBack" hidden></a>
   <button class="btn icon" data-act="drawer" title="目錄（T）"></button>
   <div class="bar-titles">
     <span class="bar-title"></span>
@@ -39,7 +41,7 @@
   </div>
   <span class="grow"></span>
   <span class="job-state" id="jobState"></span>
-  <div class="seg view-seg" role="group" aria-label="正文显示">
+  <div class="seg view-seg" role="group" aria-label="正文顯示">
     <button data-view="original"></button>
     <button data-view="translation"></button>
     <button data-view="both"></button>
@@ -53,15 +55,16 @@
   <button class="btn" title="研究（R）" data-act="research"></button>
 
 
-  <button class="btn" data-act="settings" title="字號、版心、字體（=、- 調字號）">Aa</button>
-  <button class="save-state" data-act="about" title="保存状态"><i></i><span>…</span></button>
+  <button class="btn" data-act="settings" title="字號、版心、字型（=、- 調字號）">Aa</button>
+  <button class="save-state" data-act="about" title="儲存狀態"><i></i><span>…</span></button>
 </header>
 
-<aside id="drawer" aria-label="目录">
+<aside id="drawer" aria-label="目錄">
   <div class="drawer-tabs" role="tablist">
-    <button data-tab="toc" class="on">目录</button>
-    <button data-tab="terms">术语</button>
-    <button data-tab="about">说明</button>
+    <button data-tab="toc" class="on">目錄</button>
+    <button data-tab="terms">術語</button>
+    <button data-tab="citations" class="server-only">引用</button>
+    <button data-tab="about">說明</button>
     <button data-tab="recent" class="server-only">最近</button>
   </div>
   <div class="drawer-body"></div>
@@ -71,7 +74,7 @@
 <main id="stage">
   <aside id="margin-left" aria-label="我的註記"></aside>
   <article id="paper" lang="zh-CN"></article>
-  <aside id="margin" aria-label="讨论与笔记"></aside>
+  <aside id="margin" aria-label="討論與筆記"></aside>
   <svg id="inkLayer" aria-label="手寫註記畫布"></svg>
 </main>
 <div id="inkTools" role="toolbar" aria-label="手寫工具" hidden>
@@ -97,37 +100,72 @@
 
 <section id="stickerPanel" role="dialog" aria-label="貼紙素材庫" hidden></section>
 <div id="stickerTools" role="toolbar" aria-label="貼紙工具" hidden></div>
-<section id="pageview" class="side-panel" aria-label="PDF 原页">
+<section id="pageview" class="side-panel" aria-label="PDF 原頁">
   <div class="pv-head">
     <button class="btn icon" data-pv="prev" title="上一頁（[）">‹</button>
     <span class="pv-label"></span>
     <button class="btn icon" data-pv="next" title="下一頁（]）">›</button>
     <span class="grow"></span>
-    <label class="pv-follow" title="左右双向跟随阅读位置"><input type="checkbox" checked> 跟随</label>
+    <label class="pv-follow" title="左右雙向跟隨閱讀位置"><input type="checkbox" checked> 跟隨</label>
 
     <a class="btn sm" data-pv="pdf" target="_blank" rel="noopener">PDF</a>
     <button class="btn icon" data-pv="close" title="關閉（O）">×</button>
   </div>
-  <div class="pv-zoom" role="group" aria-label="PDF 缩放">
-    <button class="btn icon" data-pv-zoom="out" title="缩小 PDF">−</button>
+  <div class="pv-zoom" role="group" aria-label="PDF 縮放">
+    <button class="btn icon" data-pv-zoom="out" title="縮小 PDF">−</button>
     <span class="pv-zoom-value" aria-live="polite">100%</span>
     <button class="btn icon" data-pv-zoom="in" title="放大 PDF">+</button>
-    <button class="btn sm" data-pv-zoom="fit" title="恢复适合宽度">适合宽度</button>
+    <button class="btn sm" data-pv-zoom="fit" title="恢復適合寬度">適合寬度</button>
   </div>
   <div class="pv-scroll"><div class="pv-page"><img alt=""><div class="pv-hl"></div></div></div>
 </section>
 
-<section id="notespanel" class="side-panel" aria-label="笔记"></section>
-<section id="chatpanel" class="side-panel" aria-label="问 AI"></section>
-<section id="researchpanel" class="side-panel" aria-label="研究知识工作区"></section>
-<aside id="readerDock" aria-label="阅读侧栏" hidden></aside>
+<section id="notespanel" class="side-panel" aria-label="筆記"></section>
+<section id="chatpanel" class="side-panel" aria-label="問 AI"></section>
+<section id="researchpanel" class="side-panel" aria-label="研究知識工作區"></section>
+<aside id="readerDock" aria-label="閱讀側欄" hidden></aside>
 <div class="dialog-backdrop" id="readerDlg"><div class="dialog" role="dialog"></div></div>
-<div class="dialog-backdrop" id="settingsDlg"><div class="dialog" role="dialog" aria-label="设置"></div></div>
+<dialog id="chatTemplateDialog" class="confirm" aria-labelledby="chatTemplateTitle">
+  <header><button type="button" class="btn icon" data-back hidden aria-label="返回範本清單"></button><h2 id="chatTemplateTitle">範本管理</h2><button type="button" class="btn icon" data-close aria-label="關閉">×</button></header>
+  <div data-overview>
+    <h3>內建範本</h3>
+    <ul data-builtins></ul>
+    <div class="template-heading"><h3>我的範本</h3><button type="button" class="btn sm" data-add>新增範本</button></div>
+    <ul data-custom></ul>
+  </div>
+  <section data-detail hidden>
+    <h3>回答要求</h3>
+    <div class="template-prompt" data-prompt tabindex="0"></div>
+    <div class="cf-acts"><button type="button" class="btn sm" data-copy>以此新增</button></div>
+  </section>
+  <form hidden>
+    <label>範本名稱<input name="name" class="input" placeholder="例如：重點條列摘要" required></label>
+    <label>回答要求<textarea name="prompt" class="input" rows="4" placeholder="例如：先用三點條列核心結論，再說明方法限制與實驗條件；保留原文專有名詞與關鍵數值。" required></textarea></label>
+    <p class="hint">回答要求會傳給模型。模型與思考強度在提問框中選擇。</p>
+    <div class="cf-acts"><button type="button" class="btn sm" data-delete>刪除</button><button type="button" class="btn sm" data-cancel>取消</button><button type="submit" class="btn sm accent">儲存</button></div>
+  </form>
+  <p role="alert" hidden></p>
+</dialog>
+<dialog id="chatSources" aria-labelledby="chatSourcesTitle">
+  <header><h2 id="chatSourcesTitle">參考範圍</h2><button type="button" class="btn sm" data-cancel>取消</button></header>
+  <div class="source-modes" role="radiogroup" aria-labelledby="chatSourcesTitle">
+    <label><input type="radio" name="source-mode" value="paper" checked>當前論文</label>
+    <label><input type="radio" name="source-mode" value="manual">手動選擇</label>
+  </div>
+  <section data-picker hidden>
+    <input class="input" data-search type="search" aria-label="搜尋分類或論文標題" placeholder="搜尋分類或論文標題">
+    <label class="source-all"><input type="checkbox" data-all>全選當前列表</label>
+    <div class="source-list"></div>
+    <span class="hint" data-count></span>
+  </section>
+  <footer><span class="hint" role="status"></span><button class="btn accent" type="button" data-apply>使用此範圍</button></footer>
+</dialog>
+<div class="dialog-backdrop" id="settingsDlg"><div class="dialog" role="dialog" aria-label="設定"></div></div>
 <div class="dialog-backdrop" id="textDlg"><div class="dialog wide" role="dialog"></div></div>
 <div class="dialog-backdrop" id="mindmapDlg"><div class="dialog mm-dialog" role="dialog" aria-label="論文心智圖"></div></div>
 <div class="dialog-backdrop" id="deepReportDlg"><div class="dialog deep-dialog" role="dialog" aria-label="論文深度剖析報告"></div></div>
 
-<div id="settings" class="menu" role="dialog" aria-label="阅读设置"></div>
+<div id="settings" class="menu" role="dialog" aria-label="閱讀設定"></div>
 <div id="popover" class="popover" role="tooltip"></div>
 <div id="selbar" class="popover" role="toolbar"></div>
 <div id="blockbar" class="popover" role="toolbar"></div>
@@ -135,6 +173,7 @@
 
 <!--PR:DATA-->
 <script src="/web/vendor/katex/katex.min.js"></script>
+<script src="/web/vendor/markdown-it.js"></script>
 <script src="/web/js/common/desktop-bridge.js"></script>
 <script src="/web/js/common/i18n.js"></script>
 <script src="/web/js/common/util.js"></script>
@@ -158,8 +197,11 @@
 <script src="/web/js/reader/render.js"></script>
 <script src="/web/js/reader/sentences.js"></script>
 <script src="/web/js/reader/margin.js"></script>
+<script src="/web/js/reader/selection-text.js"></script>
 <script src="/web/js/reader/anchor.js"></script>
 <script src="/web/js/reader/actions.js"></script>
+<script src="/web/js/reader/citations.js"></script>
+<script src="/web/js/reader/citation-import.js"></script>
 <script src="/web/js/reader/editor.js"></script>
 <script src="/web/js/reader/panels.js"></script>
 <script src="/web/js/reader/reading-language.js"></script>
@@ -177,16 +219,23 @@
 <script src="/web/js/reader/paper-note-sources.js"></script>
 <script src="/web/js/reader/notespanel.js"></script>
 <script src="/web/js/reader/chat-effort.js"></script>
+<script src="/web/js/reader/chat-answer-styles.js"></script>
 <script src="/web/js/reader/chat-images.js"></script>
 <script src="/web/js/reader/chat-documents.js"></script>
+<script src="/web/js/library/cat-tree.js"></script>
+<script src="/web/js/reader/chat-sources.js"></script>
+<script src="/web/js/reader/chat-references.js"></script>
+<script src="/web/js/reader/chat-composer.js"></script>
 <script src="/web/js/reader/chat.js"></script>
 <script src="/web/js/reader/notehelp.js"></script>
 <script src="/web/js/reader/jumpback.js"></script>
 <script src="/web/js/reader/find.js"></script>
 <script src="/web/js/reader/progress.js"></script>
+<script src="/web/js/reader/citation-nav.js"></script>
 <script src="/web/js/reader/figure-zoom.js"></script>
 <script src="/web/js/reader/figure-crop.js"></script>
 <script src="/web/js/reader/media-preview.js"></script>
+<script src="/web/js/reader/media-export.js"></script>
 
 <script src="/web/js/reader/keys.js"></script>
 <script src="/web/js/reader/export.js"></script>

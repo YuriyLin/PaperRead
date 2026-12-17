@@ -1,6 +1,6 @@
-"""PDF 相关的机械活：渲染原页、抽文字和字符坐标、裁图、给译文段落定位原页区域。
+"""PDF 相關的機械活：渲染原頁、抽文字和字元座標、裁圖、給譯文段落定位原頁區域。
 
-这里不做任何翻译，也不调用模型。
+這裡不做任何翻譯，也不呼叫模型。
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ _LAYOUT_LOCK = threading.RLock()
 
 @contextmanager
 def open_pdf(pdf: Path | bytes):
-    """所有 PDFium 调用与资源释放共用一把锁，包括操作不同文档的线程。"""
+    """所有 PDFium 呼叫與資源釋放共用一把鎖，包括操作不同文件的執行緒。"""
     import pypdfium2 as pdfium
     with _PDFIUM_LOCK, closing(pdfium.PdfDocument(pdf if isinstance(pdf, bytes) else str(pdf))) as doc:
         yield doc
@@ -48,7 +48,7 @@ def render_pages(pdf: Path, out_dir: Path, scale: float = 2.4, quality: int = 84
 
 
 def extract_text(pdf: Path, out_dir: Path) -> int:
-    """每页一份 .txt（给 agent 读）和 .chars.json（给定位用，坐标按页宽高归一化）。"""
+    """每頁一份 .txt（給 agent 讀）和 .chars.json（給定位用，座標按頁寬高歸一化）。"""
     from pypdfium2 import raw as pdfium_c
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -104,7 +104,7 @@ def _char_box(box, bounds, rotation: int) -> list[float] | None:
 
 
 def crop(root: Path, page: int, box: list[float], out_name: str, scale: float = 3.0) -> str:
-    """box 是按页宽高归一化的 [x0, y0, x1, y1]；输出到 figures/，返回相对路径。"""
+    """box 是按頁寬高歸一化的 [x0, y0, x1, y1]；輸出到 figures/，返回相對路徑。"""
     with open_pdf(Workspace(root).source_pdf) as doc:
         with closing(doc[page - 1]) as pdf_page, closing(pdf_page.render(scale=scale)) as bitmap:
             with bitmap.to_pil() as raw, raw.convert("RGB") as img:
@@ -117,7 +117,7 @@ def crop(root: Path, page: int, box: list[float], out_name: str, scale: float = 
     return rel
 
 
-# ---------- 定位：译文段落 -> 原页区域 ----------
+# ---------- 定位：譯文段落 -> 原頁區域 ----------
 
 _MATH = re.compile(r"\$[^$]*\$")
 _ALNUM = re.compile(r"[a-z0-9]")
@@ -135,7 +135,7 @@ def _page_stream(extract_dir: Path, n: int):
     chars = json.loads(path.read_text(encoding="utf-8"))
     text, idx = [], []
     for k, c in enumerate(chars):
-        for t in _norm(c[0]):  # 连字 ﬁ/ﬂ 会展开成两个字母，指向同一个字符框
+        for t in _norm(c[0]):  # 連字 ﬁ/ﬂ 會展開成兩個字母，指向同一個字元框
             text.append(t)
             idx.append(k)
     return "".join(text), idx, chars
@@ -160,7 +160,7 @@ def _bounds(boxes: list[list[float]]) -> list[float]:
 
 
 def _boxes(chars, idx, a: int, b: int) -> list[list[float]]:
-    """保留栏间空白：横向不相连的字符分组各有一个框，而不是取整段的外接框。"""
+    """保留欄間空白：橫向不相連的字元分組各有一個框，而不是取整段的外接框。"""
     selected = [chars[i][1:5] for i in set(idx[a:min(b + 1, len(idx))])]
     selected = [box for box in selected if box[2] > box[0] and box[3] > box[1]]
     if not selected:
@@ -175,18 +175,12 @@ def _boxes(chars, idx, a: int, b: int) -> list[list[float]]:
     return boxes
 
 
-_MD_LINK = re.compile(r"\[((?:\\.|[^\]\\\n])*)\]\([^)\s]*\)")
+from .block_text import MARKDOWN_LINK, source_texts
 
 
 def block_english(block: dict) -> str:
     """The block's original text as printed: link targets ([words](#tab:3), [words](https://…)) are not on the page."""
-    if block.get("type") == "list":
-        text = " ".join(it.get("en", "") for it in block.get("items", []))
-    elif block.get("type") in ("table", "figure"):
-        text = block.get("caption_en", "")
-    else:
-        text = block.get("en", "")
-    return _MD_LINK.sub(lambda m: m.group(1), text or "")
+    return " ".join(MARKDOWN_LINK.sub(lambda m: m.group(1), text) for text in source_texts(block))
 
 
 def locate(root: Path) -> dict:
@@ -220,7 +214,7 @@ def _locate(root: Path) -> dict:
                 continue
         head, tail = _anchors(block_english(block))
         if not head:
-            if manual:  # 没有题注可找：只能按模型给的框
+            if manual:  # 沒有題注可找：只能按模型給的框
                 layout[bid] = manual
             continue
         heads = [head]
@@ -268,7 +262,7 @@ def _locate(root: Path) -> dict:
     _extend_captioned(paper.get("blocks", []), layout, root, stream)
     _clamp_overlaps(layout)
     ids = float_order.order(paper.get("blocks", []), layout)
-    if ids:  # 图表挪回原页位置；公式的估算框按块顺序算，要在这之后
+    if ids:  # 圖表挪回原頁位置；公式的估算框按塊順序算，要在這之後
         paper = Workspace(root).update("paper", lambda p: (float_order.apply(p, ids), p)[1])
     _fill_gaps(paper.get("blocks", []), layout)
     write_json_atomic(root / "layout.json", layout)
@@ -277,7 +271,7 @@ def _locate(root: Path) -> dict:
 
 
 def refresh_layout(root: Path) -> None:
-    """沿用上游的版本标记；并发打开同一篇论文时只重算一次。"""
+    """沿用上游的版本標記；併發開啟同一篇論文時只重算一次。"""
     with _LAYOUT_LOCK:
         marker = root / "extract" / "locate.version"
         if not (root / "layout.json").exists() or not (root / "paper.json").exists():
@@ -290,7 +284,7 @@ def refresh_layout(root: Path) -> None:
 
 
 def _clamp_overlaps(layout: dict):
-    """只匹配到开头的块按长度估了结尾，可能压到同一栏的下一块；截到它的上沿。"""
+    """只匹配到開頭的塊按長度估了結尾，可能壓到同一欄的下一塊；截到它的上沿。"""
     by_page = {page: _page_locs(layout, page) for page in {loc["page"] for loc in layout.values()}}
     for locs in by_page.values():
         locs.sort(key=lambda l: l["box"][1])
@@ -308,7 +302,7 @@ def _clamp_overlaps(layout: dict):
 
 
 def _fill_gaps(blocks: list[dict], layout: dict):
-    """公式这类没有英文可匹配的块：放在同一栏里下一块之上、上方最近一块之下。"""
+    """公式這類沒有英文可匹配的塊：放在同一欄裡下一塊之上、上方最近一塊之下。"""
     for i, block in enumerate(blocks):
         bid = block.get("id")
         if not bid or bid in layout or not block.get("page"):
@@ -329,7 +323,7 @@ def _fill_gaps(blocks: list[dict], layout: dict):
         col = _column(locs, ref["box"]) if ref else None
         x0, x1 = col if col else (0.12, 0.88)
         if nxt and not _overlap_x(nxt["box"], x0, x1):
-            nxt = None  # 下一块在另一栏，不能拿它当下沿
+            nxt = None  # 下一塊在另一欄，不能拿它當下沿
         bottom = nxt["box"][1] if nxt else 0.92
         above = [l["box"][3] for l in locs if _overlap_x(l["box"], x0, x1) and l["box"][3] <= bottom + 0.001]
         top = max(above) if above else 0.08
@@ -339,7 +333,7 @@ def _fill_gaps(blocks: list[dict], layout: dict):
 
 
 def engine_image(root: Path, n: int) -> Path:
-    """给翻译模型看的原页图（JPEG，模型工具普遍支持），按需生成。"""
+    """給翻譯模型看的原頁圖（JPEG，模型工具普遍支援），按需生成。"""
     out = root / "extract" / f"page-{n:03d}.jpg"
     with _PDFIUM_LOCK:
         if not out.exists():
@@ -352,7 +346,7 @@ def engine_image(root: Path, n: int) -> Path:
 
 
 def page_variant(root: Path, rel: str, width: int) -> Path | None:
-    """原页图的缩小版（原图 2.4 倍渲染、约 1500 像素宽，右侧面板用不着那么大）。生成一次缓存在 pages/w{宽}/。"""
+    """原頁圖的縮小版（原圖 2.4 倍渲染、約 1500 畫素寬，右側面板用不著那麼大）。生成一次快取在 pages/w{寬}/。"""
     width = max(400, min(2000, width // 100 * 100))
     src = (root / rel).resolve()
     if not src.is_relative_to((root / "pages").resolve()) or not src.is_file():
@@ -368,11 +362,11 @@ def page_variant(root: Path, rel: str, width: int) -> Path | None:
     return out
 
 
-PANEL_WIDTH = 1000  # 原页面板默认要的宽度（阅读页按面板宽度只会要 1000 或 1600）
+PANEL_WIDTH = 1000  # 原頁面板預設要的寬度（閱讀頁按面板寬度只會要 1000 或 1600）
 
 
 def warm_variants(root: Path, width: int = PANEL_WIDTH) -> None:
-    """后台把整篇的面板图都先生成好，打开原页面板时不用等。"""
+    """後臺把整篇的面板圖都先生成好，開啟原頁面板時不用等。"""
     pages_dir = root / "pages"
     if not pages_dir.exists():
         return
@@ -382,7 +376,7 @@ def warm_variants(root: Path, width: int = PANEL_WIDTH) -> None:
 
 
 def prepare(root: Path) -> list[dict]:
-    """渲染原页 + 抽文字，返回 meta.pages。"""
+    """渲染原頁 + 抽文字，返回 meta.pages。"""
     pages = render_pages(root / "source.pdf", root / "pages")
     extract_text(root / "source.pdf", root / "extract")
     return pages

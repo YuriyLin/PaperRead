@@ -192,7 +192,7 @@ class ObsidianExportTest(unittest.TestCase):
             'paper_id': 'p1',
             'title': '測試論文 - 深度剖析',
             'filename': 'test-paper-deep-analysis',
-            'body': '## 1. 核心假說\n充分支持。',
+            'body': '## 1. 核心假說\n充分支援。',
         }
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

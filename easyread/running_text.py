@@ -1,9 +1,9 @@
-"""页眉、页脚、出版商水印：在多页的页首页尾反复出现的行，送给模型前去掉。
+"""頁首、頁尾、出版商水印：在多頁的頁首頁尾反覆出現的行，送給模型前去掉。
 
-不按出版商写规则（Cambridge、Elsevier、arXiv……各家格式不同，列不完），只看统计：
-同一行（数字归一成 #、去掉程序标出的 Markdown 后）出现在足够多页的边缘，就当成版面杂讯。
-奇偶页不同的页眉（左页作者名、右页期刊名）各占约一半页数，比例门槛要低于 1/2。
-只动送给模型的文字，磁盘上的 extract/page-*.txt 不变（emphasis、xrefs、links 的偏移都基于原文）。
+不按出版商寫規則（Cambridge、Elsevier、arXiv……各家格式不同，列不完），只看統計：
+同一行（數字歸一成 #、去掉程式標出的 Markdown 後）出現在足夠多頁的邊緣，就當成版面雜訊。
+奇偶頁不同的頁首（左頁作者名、右頁期刊名）各佔約一半頁數，比例門檻要低於 1/2。
+只動送給模型的文字，磁碟上的 extract/page-*.txt 不變（emphasis、xrefs、links 的偏移都基於原文）。
 """
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ import re
 import threading
 from pathlib import Path
 
-EDGE_LINES = 4          # 每页只看头尾各几行非空行
-MIN_PAGES = 3           # 少于这么多页的论文不判断（样本太少）
-REPEAT_RATIO = 0.3      # 出现在至少这个比例的页上才算重复（奇偶页页眉约 0.5）
+EDGE_LINES = 4          # 每頁只看頭尾各幾行非空行
+MIN_PAGES = 3           # 少於這麼多頁的論文不判斷（樣本太少）
+REPEAT_RATIO = 0.3      # 出現在至少這個比例的頁上才算重複（奇偶頁頁首約 0.5）
 
 _MD_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 _DIGITS = re.compile(r"\d+")
@@ -24,7 +24,7 @@ _lock = threading.Lock()
 
 
 def normalize(line: str) -> str:
-    """比较用的形式：去掉 Markdown 链接和粗斜体标记，数字归一（页码、日期、IP 每页不同）。"""
+    """比較用的形式：去掉 Markdown 連結和粗斜體標記，數字歸一（頁碼、日期、IP 每頁不同）。"""
     plain = _MD_LINK.sub(r"\1", line).replace("*", "").strip()
     return _DIGITS.sub("#", plain).lower()
 
@@ -40,7 +40,7 @@ def _signature(files: list[Path]) -> tuple:
 
 
 def repeated_lines(extract_dir: Path) -> frozenset[str]:
-    """在足够多页边缘重复出现的行（normalize 之后的形式）。按抽取文件的修改时间缓存。"""
+    """在足夠多頁邊緣重複出現的行（normalize 之後的形式）。按抽取檔案的修改時間快取。"""
     files = sorted(extract_dir.glob("page-*.txt")) if extract_dir.exists() else []
     if len(files) < MIN_PAGES:
         return frozenset()
@@ -53,7 +53,7 @@ def repeated_lines(extract_dir: Path) -> frozenset[str]:
     for f in files:
         lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
         for norm in {normalize(ln) for ln in _edges(lines)}:
-            if norm.strip("# "):  # 只有数字的行另外处理（见 is_page_number）
+            if norm.strip("# "):  # 只有數字的行另外處理（見 is_page_number）
                 counts[norm] = counts.get(norm, 0) + 1
     need = max(MIN_PAGES, math.ceil(REPEAT_RATIO * len(files)))
     found = frozenset(k for k, v in counts.items() if v >= need)
@@ -67,7 +67,7 @@ def is_page_number(norm: str) -> bool:
 
 
 def strip(text: str, extract_dir: Path) -> str:
-    """去掉这页头尾连续出现的重复行和孤立页码；碰到第一行正文就停，且至少保留一行非空正文。"""
+    """去掉這頁頭尾連續出現的重複行和孤立頁碼；碰到第一行正文就停，且至少保留一行非空正文。"""
     if not text.strip():
         return text
     repeated = repeated_lines(extract_dir)

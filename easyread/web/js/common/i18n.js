@@ -1,32 +1,31 @@
-/* 界面语言。代码里只写中文：PR.t("已导入 {n} 篇", { n })；中文原文就是键，英文在 web/i18n/en.json。
-   后端返回页面时按系统语言（或设置里选的）写好 <html lang>，英文时把词典塞进 #pr-i18n。 */
+/* 介面語言。代碼裡只寫中文：PR.t("已匯入 {n} 篇", { n })；中文原文就是鍵，英文在 web/i18n/en.json。
+   後端回傳頁面時依系統語言（或設定裡選的）寫好 <html lang>，英文時把字典塞進 #pr-i18n。 */
 window.PR = window.PR || {};
 (function (PR) {
   "use strict";
 
-  let dict = {}, zhTw = {};
+  let dict = {};
   try { dict = JSON.parse((document.getElementById("pr-i18n") || {}).textContent || "{}"); } catch (e) { dict = {}; }
-  try { zhTw = JSON.parse((document.getElementById("pr-zh-tw") || {}).textContent || "{}"); } catch (e) { zhTw = {}; }
-  PR.lang = document.documentElement.lang === "en" ? "en" : document.documentElement.lang.toLowerCase() === "zh-cn" ? "zh" : "zh-TW";
+  PR.lang = document.documentElement.lang === "en" ? "en" : ["zh", "zh-cn"].includes(document.documentElement.lang.toLowerCase()) ? "zh" : "zh-TW";
   PR.langChoice = document.documentElement.dataset.langChoice || "zh-TW";
-  PR.target = document.documentElement.dataset.target || "zh-TW";  // 译文语言（论文翻成什么），名字表在 util.js
+  PR.target = document.documentElement.dataset.target || "zh-TW";  // 譯文語言（論文翻成什麼），名字表在 util.js
 
   const fill = (s, vars) => vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : s;
-  PR.t = (zh, vars) => fill(PR.lang === "en" ? dict[zh] || zh : PR.lang === "zh-TW" ? zhTw[zh] || zh : zh, vars);
+  PR.t = (zh, vars) => fill(PR.lang === "en" ? dict[zh] || zh : zh, vars);
 
-  /* 写死在 HTML 里的中文：按原文整句对照替换，HTML 不用改 */
+  /* 寫死在 HTML 裡的中文：按原文整句對照替換，HTML 不用改 */
   const CJK = /[一-鿿]/;
   const ATTRS = ["placeholder", "title", "aria-label", "alt"];
   const USER_CONTENT = "[data-no-i18n], #paper .blk, #paper .paper-head h1, #paper .paper-head .kicker, #paper .paper-head .title-en, #paper .paper-head .byline, #paper .demo-credit, .rw-paper h3, .rw-paper .meta, .rw-paper .abstract, .rw-path-card h3, .rw-path-card .meta, .rw-path-card > div > p:not(.rw-source), .rp-node, .markdown-body";
   const isUserContent = (el) => el && el.closest && el.closest(USER_CONTENT);
   PR.translateDom = function (root) {
-    if (PR.lang !== "en" && PR.lang !== "zh-TW") return;
+    if (PR.lang !== "en") return;
     root = root || document.body;
     if (root.nodeType === Node.TEXT_NODE) {
       if (isUserContent(root.parentElement)) return;
       const raw = root.nodeValue, key = raw.trim();
       if (key && CJK.test(key)) {
-        const translated = PR.lang === "en" ? dict[key] : zhTw[key];
+        const translated = dict[key];
         if (translated && translated !== key) root.nodeValue = raw.replace(key, translated);
       }
       return;
@@ -36,7 +35,7 @@ window.PR = window.PR || {};
       if (isUserContent(n.parentElement)) continue;
       const raw = n.nodeValue, key = raw.trim();
       if (key && CJK.test(key)) {
-        const translated = PR.lang === "en" ? dict[key] : zhTw[key];
+        const translated = dict[key];
         if (translated && translated !== key) n.nodeValue = raw.replace(key, translated);
       }
     }
@@ -44,16 +43,15 @@ window.PR = window.PR || {};
     elements.forEach((el) => { if (isUserContent(el)) return; ATTRS.forEach((a) => {
       const v = el.getAttribute(a);
       if (v && CJK.test(v)) {
-        const translated = PR.lang === "en" ? dict[v.trim()] : zhTw[v.trim()];
-        // zh-TW entries often intentionally map a Traditional Chinese label to itself.
-        // Setting the same attribute still emits a MutationObserver record and would
-        // make the DOM translator observe itself forever.
+        const translated = dict[v.trim()];
+        // zh-TW 字條常刻意將繁體標籤對映到自身。
+        // 設定相同屬性仍會發出 MutationObserver 記錄，會讓 DOM 翻譯器無休止地自我觀察。
         if (translated && translated !== v) el.setAttribute(a, translated);
       }
     }); });
   };
-  if (PR.lang === "en" || PR.lang === "zh-TW") {
-    const translatedTitle = PR.lang === "en" ? dict[document.title] : zhTw[document.title];
+  if (PR.lang === "en") {
+    const translatedTitle = dict[document.title];
     if (translatedTitle) document.title = translatedTitle;
     const watchDom = () => {
       PR.translateDom(document.body);

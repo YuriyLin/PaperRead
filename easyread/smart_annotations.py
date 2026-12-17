@@ -24,7 +24,7 @@ HIGHLIGHT_SEMANTICS = {
 
 UNDERLINE_SEMANTICS = {
     "yellow": ("關鍵詞", "標記核心概念、模型名稱與專有名詞（建議 2～30 字，勿標普通單詞）"),  # i18n-ok: prompt
-    "green": ("數據指標", "標記具體數值、改善幅度與統計評估指標（建議 2～30 字）"),  # i18n-ok: prompt
+    "green": ("資料指標", "標記具體數值、改善幅度與統計評估指標（建議 2～30 字）"),  # i18n-ok: prompt
     "blue": ("引用來源", "標記重要作者、理論名稱、基準模型與文獻引用（建議 2～30 字）"),  # i18n-ok: prompt
     "red": ("疑點與風險", "標記不確定性推論、異常現象或潛在矛盾語句（建議 4～35 字）"),  # i18n-ok: prompt
 }
@@ -35,21 +35,21 @@ INTENSITY_MODES = {
         "chars_per_item": 500,
         "min_items": 4,
         "max_items": 10,
-        "guide": "【精簡模式（快速閱讀）】每段只保留最有價值的核心資訊（每段約 0～2 處），優先標記最關鍵的核心主張螢光筆與最重要的關鍵詞／數據底線，寧精勿多。",  # i18n-ok: prompt
+        "guide": "【精簡模式（快速閱讀）】每段只保留最有價值的核心資訊（每段約 0～2 處），優先標記最關鍵的核心主張螢光筆與最重要的關鍵詞／資料底線，寧精勿多。",  # i18n-ok: prompt
     },
     "standard": {
         "label": "標準",  # i18n-ok: prompt
         "chars_per_item": 260,
         "min_items": 8,
         "max_items": 18,
-        "guide": "【標準模式（一般研究）】保留各類重要資訊（每段約 1～3 處），均衡運用螢光筆（標記核心主張、方法證據、重要背景、研究限制的完整句子）與底線筆（標記句中關鍵詞、數據指標、引用來源、疑點風險）。",  # i18n-ok: prompt
+        "guide": "【標準模式（一般研究）】保留各類重要資訊（每段約 1～3 處），均衡運用螢光筆（標記核心主張、方法證據、重要背景、研究限制的完整句子）與底線筆（標記句中關鍵詞、資料指標、引用來源、疑點風險）。",  # i18n-ok: prompt
     },
     "detailed": {
         "label": "詳細",  # i18n-ok: prompt
         "chars_per_item": 160,
         "min_items": 14,
         "max_items": 28,
-        "guide": "【詳細模式（深入研究）】全面保留主次要證據與技術細節（每段約 2～5 處），除完整論點與方法實驗句子用螢光筆外，積極使用底線筆標出文中所有重要專有名詞、實驗數據指標、基準方法／文獻引用與假設限制。",  # i18n-ok: prompt
+        "guide": "【詳細模式（深入研究）】全面保留主次要證據與技術細節（每段約 2～5 處），除完整論點與方法實驗句子用螢光筆外，積極使用底線筆標出文中所有重要專有名詞、實驗資料指標、基準方法／文獻引用與假設限制。",  # i18n-ok: prompt
     },
 }
 
@@ -314,7 +314,7 @@ def _prompt(title: str, mode: str, purpose: str, chunk: list[dict], overview: st
     ul_rules = "；".join(f"{c}（{info[0]}：{info[1]}）" for c, info in UNDERLINE_SEMANTICS.items())  # i18n-ok: model prompt
 
     return (
-        "你是 PaperRead 的論文閱讀標註助手。只能根據提供的文字工作，不可補造論文內容、數據或引用。\n"  # i18n-ok: model prompt
+        "你是 PaperRead 的論文閱讀標註助手。只能根據提供的文字工作，不可補造論文內容、資料或引用。\n"  # i18n-ok: model prompt
         f"論文：{title}\n{overview_block}研究目的：{purpose or '未指定，依論文研究價值判斷'}\n{mode_text}\n"  # i18n-ok: model prompt
         f"{cfg_mode['guide']}\n\n"
         f"{prior_block}"
@@ -323,7 +323,7 @@ def _prompt(title: str, mode: str, purpose: str, chunk: list[dict], overview: st
         f"  - {hl_rules}。\n"  # i18n-ok: model prompt
         "二、底線筆（type: \"underline\"）：標記句子中的【特定詞彙、數字或關鍵短語】（建議 2～30 字）：\n"  # i18n-ok: model prompt
         f"  - {ul_rules}。\n"  # i18n-ok: model prompt
-        "三、雙工具組合：底線筆可標記在已經被螢光筆標記的句子內部之關鍵詞或數據上，形成層次豐富的閱讀焦點。\n\n"  # i18n-ok: model prompt
+        "三、雙工具組合：底線筆可標記在已經被螢光筆標記的句子內部之關鍵詞或資料上，形成層次豐富的閱讀焦點。\n\n"  # i18n-ok: model prompt
         "【嚴格品質規範】：\n"  # i18n-ok: model prompt
         "1. 禁止標註章節導覽、過渡句或空泛鋪陳（例如「本節將介紹…」、「結果如表 1 所示」、「總結而言」）。\n"  # i18n-ok: model prompt
         f"2. 禁止在 note 中單純重述或換句話抄寫原文；note 必須{lang_rule}點出「這句話或詞彙的學術角色與價值」（例如：指出方法瓶頸、創新機制、領先幅度或疑點）。\n"  # i18n-ok: model prompt
@@ -763,7 +763,7 @@ def generate(ws: Workspace, *, scope="all", section_id="", mode="auto", purpose=
     overview = _paper_overview(paper, all_sources)
     manual_notes = _manual_notes_by_anchor(reader)
     # 先把舊版本候選重新對照目前 blocks；重新翻譯後再按智慧標註時，
-    # 使用者會看到哪些項目仍有效、哪些必須重新分析，而不是沿用舊譯文位置。
+    # 使用者會看到哪些專案仍有效、哪些必須重新分析，而不是沿用舊譯文位置。
     refresh_after_translation(ws)
     generated = []
     existing = (ws.load("reader") or {}).get("ai_annotations") or {}

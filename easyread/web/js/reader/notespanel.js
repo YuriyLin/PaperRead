@@ -1,4 +1,4 @@
-/* 右侧笔记面板：全部批注按原文顺序排好（可筛选、可就地编辑），以及整篇的“论文笔记”。 */
+/* 右側筆記面板：全部批註按原文順序排好（可篩選、可就地編輯），以及整篇的“論文筆記”。 */
 (function (PR) {
   "use strict";
   const S = PR.state;
@@ -37,7 +37,7 @@
       if (b.type === "heading" || b.type === "references") cur = b;
       if (b.id === id) break;
     }
-    return cur ? (cur.num ? cur.num + " " : "") + PR.plain(PR.textFor(cur.id) || cur.zh) : PR.t("论文开头");
+    return cur ? (cur.num ? cur.num + " " : "") + PR.plain(PR.textFor(cur.id) || cur.zh) : PR.t("論文開頭");
   }
   PR.sectionOf = sectionOf;
 
@@ -96,7 +96,7 @@
     ];
     const underlines = [
       ["yellow", PR.t("關鍵詞"), PR.t("標記核心概念、專有名詞與新術語")],
-      ["green", PR.t("數據指標"), PR.t("標記數值、統計指標、百分比與實驗數據")],
+      ["green", PR.t("資料指標"), PR.t("標記數值、統計指標、百分比與實驗資料")],
       ["blue", PR.t("引用來源"), PR.t("標記作者、理論名稱、基準模型與文獻")],
       ["pink", PR.t("疑點與風險"), PR.t("標記不確定性、矛盾語句與潛在風險")],
     ];
@@ -151,7 +151,7 @@
               '<span class="seg-title">' + PR.t("標準") + '</span>' +
               '<span class="seg-sub">' + PR.t("一般研究") + '</span>' +
             '</button>' +
-            '<button type="button" class="smart-seg-btn" data-seg="smartIntensity" data-val="detailed" title="' + PR.esc(PR.t("增加次要證據與詳細數據，適合深入研究")) + '">' +
+            '<button type="button" class="smart-seg-btn" data-seg="smartIntensity" data-val="detailed" title="' + PR.esc(PR.t("增加次要證據與詳細資料，適合深入研究")) + '">' +
               '<span class="seg-title">' + PR.t("詳細") + '</span>' +
               '<span class="seg-sub">' + PR.t("深入研究") + '</span>' +
             '</button>' +
@@ -191,7 +191,7 @@
           '</div>' +
           '<dl class="smart-mode-dl">' +
             '<dt>' + PR.t("AI 自動標註") + '</dt>' +
-            '<dd>' + PR.t("由 AI 全面均衡分析全文，自動發掘最重要的核心主張、方法、關鍵詞與數據指標。") + '</dd>' +
+            '<dd>' + PR.t("由 AI 全面均衡分析全文，自動發掘最重要的核心主張、方法、關鍵詞與資料指標。") + '</dd>' +
             '<dt>' + PR.t("AI 建議標註") + '</dt>' +
             '<dd>' + PR.t("側重標註研究方法、架構設計、實驗結果與文獻引用，適合深化技術細節。") + '</dd>' +
             '<dt>' + PR.t("依研究目的標註") + '</dt>' +
@@ -257,7 +257,7 @@
     const color = a.color === "pink" ? PR.t("紅") : (PR.HL_COLORS.find(([key]) => key === a.color) || ["", a.color || PR.t("黃")])[1];
     const semanticRole = isUnderline ? ({
       yellow: PR.t("關鍵詞"),
-      green: PR.t("數據指標"),
+      green: PR.t("資料指標"),
       blue: PR.t("引用來源"),
       pink: PR.t("疑點與風險"),
     }[a.color] || PR.t("關鍵詞")) : ({
@@ -303,7 +303,7 @@
     const progressText = running
       ? (smartJob.total > 0
           ? PR.t("正在分析論文（第 {done} / {total} 批）…", { done: Math.min((smartJob.done || 0) + 1, smartJob.total), total: smartJob.total })
-          : PR.t("正在分析論文，完成後會顯示待確認項目…"))
+          : PR.t("正在分析論文，完成後會顯示待確認專案…"))
       : "";
 
     let batchButtons = '';
@@ -358,18 +358,18 @@
     if (editId !== undefined) { editing = editId; tab = "notes"; }
     const el = panel();
     if (editing && PR.noteMedia && PR.noteMedia.isChoosing && PR.noteMedia.isChoosing(editing) && editId === undefined) return;
-    if ((editing || tab === "paper") && el.contains(document.activeElement) && document.activeElement.matches("textarea") && editId === undefined) return; // 正在打字，不打断
+    if ((editing || tab === "paper") && el.contains(document.activeElement) && document.activeElement.matches("textarea") && editId === undefined) return; // 正在打字，不打斷
     if (tab === "paper" && el.querySelector(".pn-workspace")?.contains(document.activeElement) && editId === undefined) return;
     const list = items();
     const count = PR.myNotes().length + (S.discussion.entries || []).length;
-    let h = '<div class="np-head"><div class="seg"><button data-np="notes" class="' + (tab === "notes" ? "on" : "") + '">' + PR.t("批注 {n}", { n: count }) + '</button><button data-np="paper" class="' + (tab === "paper" ? "on" : "") + '">' + PR.t("论文笔记") + "</button></div>" +
-      '<span class="grow"></span><button class="btn sm" data-np-act="md" title="' + PR.t("导出 Markdown") + '">' + PR.t("导出") + '</button><button class="btn icon" data-np-act="close" title="' + PR.t("关闭（M）") + '">×</button></div>';
+    let h = '<div class="np-head"><div class="seg"><button data-np="notes" class="' + (tab === "notes" ? "on" : "") + '">' + PR.t("批註 {n}", { n: count }) + '</button><button data-np="paper" class="' + (tab === "paper" ? "on" : "") + '">' + PR.t("論文筆記") + "</button></div>" +
+      '<span class="grow"></span><button class="btn sm" data-np-act="md" title="' + PR.t("匯出 Markdown") + '">' + PR.t("匯出") + '</button><button class="btn icon" data-np-act="close" title="' + PR.t("關閉（M）") + '">×</button></div>';
     if (tab === "paper") {
       const body = (S.reader.paper_note || {}).body || "";
-      const tools = '<span class="hint">' + PR.t("整篇的感悟、总结、待办。自动保存。") + '</span><span class="grow"></span>' + PR.noteHelpButtons();
+      const tools = '<span class="hint">' + PR.t("整篇的感悟、總結、待辦。自動儲存。") + '</span><span class="grow"></span>' + PR.noteHelpButtons();
       const helper = PR.noteHelpBox();
       if (el.querySelector(".pn-workspace") && PR.paperNoteEditor.getBody() === body) {
-        // 保存或 AI 状态刷新时保留编辑器实例、选择位置和撤销记录。
+        // 儲存或 AI 狀態重新整理時保留編輯器例項、選擇位置和撤銷記錄。
         el.querySelector(".np-head").outerHTML = h;
         el.querySelector(".np-tools").innerHTML = tools;
         const old = el.querySelector(".np-ai");
@@ -379,17 +379,17 @@
       }
       h += '<div class="np-paper"><div class="np-tools">' + tools + '</div>' + PR.paperNoteEditor.html(body) + helper + '</div>';
     } else {
-      const chips = [["all", PR.t("全部")], ["mine", PR.t("我的笔记")], ["hl", PR.t("划线")], ["agent", "AI"], ["open", PR.t("待回答")]]
+      const chips = [["all", PR.t("全部")], ["mine", PR.t("我的筆記")], ["hl", PR.t("劃線")], ["agent", "AI"], ["open", PR.t("待回答")]]
         .map(([k, l]) => '<button data-nf="' + k + '" class="' + (filter === k ? "on" : "") + '">' + l + "</button>").join("");
       const checkCount = (S.discussion.entries || []).filter((entry) => entry.kind === "check").length;
-      h += '<div class="np-filters">' + chips + '</div><div class="np-add"><button class="btn sm line" data-np-act="add">' + PR.icon("plus", "sm") + PR.t("给当前段写笔记") + '</button><button class="btn sm line" data-np-act="smart">' + PR.icon("sparkle", "sm") + PR.t("智慧標註") + '</button><button class="btn sm line np-clear-checks" data-np-act="clear-checks" title="' + PR.t("清除 AI 原文核對提示") + '"' + (checkCount ? "" : " disabled") + '>' + PR.t("清除核對提示") + (checkCount ? " · " + checkCount : "") + "</button></div>" + smartHtml() + '<div class="np-list">';
+      h += '<div class="np-filters">' + chips + '</div><div class="np-add"><button class="btn sm line" data-np-act="add">' + PR.icon("plus", "sm") + PR.t("給當前段寫筆記") + '</button><button class="btn sm line" data-np-act="smart">' + PR.icon("sparkle", "sm") + PR.t("智慧標註") + '</button><button class="btn sm line np-clear-checks" data-np-act="clear-checks" title="' + PR.t("清除 AI 原文核對提示") + '"' + (checkCount ? "" : " disabled") + '>' + PR.t("清除核對提示") + (checkCount ? " · " + checkCount : "") + "</button></div>" + smartHtml() + '<div class="np-list">';
       let lastSec = null;
       for (const it of list) {
-        const sec = it.anchor === "head" ? PR.t("论文开头") : PR.t("第 {page} 页", { page: (PR.blockById[it.anchor] || {}).page }) + " · " + sectionOf(it.anchor);
+        const sec = it.anchor === "head" ? PR.t("論文開頭") : PR.t("第 {page} 頁", { page: (PR.blockById[it.anchor] || {}).page }) + " · " + sectionOf(it.anchor);
         if (sec !== lastSec) { h += '<div class="np-sec">' + PR.esc(sec) + "</div>"; lastSec = sec; }
         h += PR.cardHtml(it, editing);
       }
-      if (!list.length) h += '<p class="hint np-empty">' + (filter === "all" ? PR.t("还没有批注。选中正文文字可以划线、写笔记、提问；点一下段落也能加笔记。") : PR.t("这个分类下没有内容。")) + "</p>";
+      if (!list.length) h += '<p class="hint np-empty">' + (filter === "all" ? PR.t("還沒有批註。選中正文文字可以劃線、寫筆記、提問；點一下段落也能加筆記。") : PR.t("這個分類下沒有內容。")) + "</p>";
       h += "</div>";
     }
     PR.paperNoteEditor?.destroy();
@@ -428,7 +428,7 @@
     if (e.target.id === "paperNote") {
       savePaperNote();
       PR.paperNoteEditor.update();
-      const btns = PR.$("#notespanel .nh-btns");  // 笔记从空变成有内容（或反过来）：“起草稿”换成“点评 / 帮我改”
+      const btns = PR.$("#notespanel .nh-btns");  // 筆記從空變成有內容（或反過來）：“起草稿”換成“點評 / 幫我改”
       if (btns && (btns.querySelector('[data-nh="draft"]') ? 1 : 0) !== (e.target.value.trim() ? 0 : 1)) btns.outerHTML = PR.noteHelpButtons();
     }
     else if (e.target.matches(".card textarea")) { PR.autosize(e.target); saveEditing(); }
@@ -464,7 +464,7 @@
           try {
             await PR.api("/api/p/" + encodeURIComponent(PR.pid) + "/discussion_del", { method: "POST", body: { id } });
             removed.add(id);
-          } catch (_) { /* 保留失敗項目，讓使用者可再次清除。 */ }
+          } catch (_) { /* 保留失敗專案，讓使用者可再次清除。 */ }
         }
         S.discussion.entries = entries.filter((entry) => !removed.has(entry.id));
         PR.renderMargin();
@@ -523,7 +523,7 @@
       : PR.t("AI 標註分析完成，未發現高價值標註。");
 
     PR.toast(PR.esc(msg), count > 0 ? {
-      label: PR.t("查看標註"),
+      label: PR.t("檢視標註"),
       fn: () => {
         if (PR.openSide) PR.openSide("notes");
         setTimeout(() => {
@@ -638,8 +638,8 @@
     }
   });
 
-  /* 导出的 Markdown：论文笔记 + 按原文顺序的批注 */
-  /* pick：{paper, note, highlight, question, ai, chat, quote}，不传就全要 */
+  /* 匯出的 Markdown：論文筆記 + 按原文順序的批註 */
+  /* pick：{paper, note, highlight, question, ai, chat, quote}，不傳就全要 */
   function exportTextPair(key) {
     const [id, field] = String(key || "").split("#");
     const block = PR.blockById && PR.blockById[id];
@@ -767,21 +767,21 @@
       return out.join("\n");
     }
     const pn = (S.reader.paper_note || {}).body;
-    if (pick.paper && pn) out.push("## " + PR.t("论文笔记"), "", pn, "");
+    if (pick.paper && pn) out.push("## " + PR.t("論文筆記"), "", pn, "");
     const want = (it) => it.src === "mine" ? !!pick[it.data.kind === "question" ? "question" : it.data.kind === "highlight" ? "highlight" : "note"] : !!pick.ai;
     const list = (() => { const f = filter; filter = "all"; const r = items().filter(want); filter = f; return r; })();
-    if (list.length) out.push("## " + PR.t("批注"), "");
+    if (list.length) out.push("## " + PR.t("批註"), "");
     let lastSec = "";
     for (const it of list) {
-      const sec = it.anchor === "head" ? PR.t("论文开头") : sectionOf(it.anchor);
+      const sec = it.anchor === "head" ? PR.t("論文開頭") : sectionOf(it.anchor);
       if (sec !== lastSec) { out.push("### " + sec, ""); lastSec = sec; }
       const d = it.data;
       const q = exportQuote(it, pick);
       if (it.src === "mine") out.push(...mineAnnotationLines(it, pick));
-      else out.push("- **AI" + (d.kind === "reply" ? " " + PR.t("回答") : "") + (d.title ? PR.t("：") + d.title : "") + "**" + q + (d.q ? PR.t("（问：{q}）", { q: d.q }) : "") + "\n\n  " + (d.body || "").replace(/\n/g, "\n  "));
+      else out.push("- **AI" + (d.kind === "reply" ? " " + PR.t("回答") : "") + (d.title ? PR.t("：") + d.title : "") + "**" + q + (d.q ? PR.t("（問：{q}）", { q: d.q }) : "") + "\n\n  " + (d.body || "").replace(/\n/g, "\n  "));
     }
     if (pick.chat && chat && chat.length) {
-      out.push("", "## " + PR.t("问 AI 的对话"), "");
+      out.push("", "## " + PR.t("問 AI 的對話"), "");
       for (const c of chat) out.push(c.role === "user" ? PR.t("**我**：") + c.content : PR.t("**AI**（{model}）：", { model: c.model || "" }) + c.content, "");
     }
     return out.join("\n");

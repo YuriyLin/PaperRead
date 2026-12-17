@@ -1,11 +1,11 @@
-"""Claude Code / Codex CLI 能选哪些模型，给设置页的下拉框用。
+"""Claude Code / Codex CLI 能選哪些模型，給設定頁的下拉框用。
 
-- Codex：读 ~/.codex/models_cache.json（Codex 自己从服务端拉的名单），只要 /model 里列出来的那些，按它的顺序；
-  默认模型是 ~/.codex/config.toml 里的 model。
-- Claude：opus / sonnet / haiku 是 Claude Code 的别名，会用它支持的最新版；
-  实际是哪个版本记在 .models-seen.json（见 chat_models.remember）：每次回答时记一次；
-  另外 probe_claude() 在服务启动时把还没记过的别名查一遍（Claude Code 升级后重查），名单里一开始就有版本号。
-  不指定模型时 Claude Code 用哪个（“跟随默认”）：~/.claude/settings.json 里写了 model 就是它，没写就看探测时记下的 _default。
+- Codex：讀 ~/.codex/models_cache.json（Codex 自己從服務端拉的名單），只要 /model 裡列出來的那些，按它的順序；
+  預設模型是 ~/.codex/config.toml 裡的 model。
+- Claude：opus / sonnet / haiku 是 Claude Code 的別名，會用它支援的最新版；
+  實際是哪個版本記在 .models-seen.json（見 chat_models.remember）：每次回答時記一次；
+  另外 probe_claude() 在服務啟動時把還沒記過的別名查一遍（Claude Code 升級後重查），名單裡一開始就有版本號。
+  不指定模型時 Claude Code 用哪個（“跟隨預設”）：~/.claude/settings.json 裡寫了 model 就是它，沒寫就看探測時記下的 _default。
 """
 from __future__ import annotations
 
@@ -21,15 +21,15 @@ from .log import log
 from .presets import PRESETS
 
 _probing = threading.Lock()
-CLAUDE_ALIASES = [("opus", "Opus", "最强"), ("sonnet", "Sonnet", "快、省"), ("haiku", "Haiku", "最快最省")]  # i18n-ok 显示时用 _alias_desc()
+CLAUDE_ALIASES = [("opus", "Opus", "最強"), ("sonnet", "Sonnet", "快、省"), ("haiku", "Haiku", "最快最省")]  # i18n-ok 顯示時用 _alias_desc()
 
 
 def _alias_desc(alias: str) -> str:
-    return {"opus": tr("最强"), "sonnet": tr("快、省"), "haiku": tr("最快最省")}.get(alias, "")
+    return {"opus": tr("最強"), "sonnet": tr("快、省"), "haiku": tr("最快最省")}.get(alias, "")
 
 
 def codex() -> dict:
-    """{"default": slug, "models": [{"id", "name", "desc"}]}；Codex 没装或没登录过就是空名单。"""
+    """{"default": slug, "models": [{"id", "name", "desc"}]}；Codex 沒裝或沒登入過就是空名單。"""
     out: list[dict] = []
     try:
         home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
@@ -47,19 +47,19 @@ def codex() -> dict:
 
 
 def claude_default() -> str:
-    """Claude Code 不指定模型时用的那个，显示名（Claude Opus 5.5）；不知道就空。"""
+    """Claude Code 不指定模型時用的那個，顯示名（Claude Opus 5.5）；不知道就空。"""
     try:
         model = json.loads((Path.home() / ".claude" / "settings.json").read_text(encoding="utf-8")).get("model") or ""
     except (OSError, ValueError, AttributeError):
         model = ""
     actual = (chat_models.actual_of(model) or model) if model else chat_models.actual_of("_default")
-    if actual in ("opus", "sonnet", "haiku", "fable"):  # 别名还没查到对应版本
+    if actual in ("opus", "sonnet", "haiku", "fable"):  # 別名還沒查到對應版本
         return "Claude " + actual.capitalize()
     return chat_models.pretty(actual) if actual else ""
 
 
 def claude() -> dict:
-    """{"default": "Claude Opus 5.5", "models": [{"id": "opus", "name": "Opus", "desc": "最强", "actual": "Claude Opus 5.5"}]}"""
+    """{"default": "Claude Opus 5.5", "models": [{"id": "opus", "name": "Opus", "desc": "最強", "actual": "Claude Opus 5.5"}]}"""
     try:
         settings = json.loads((Path.home() / ".claude" / "settings.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -70,13 +70,13 @@ def claude() -> dict:
 
 
 def probe_claude(c: dict, version: str) -> None:
-    """让 Claude Code 报一下 opus / sonnet / haiku 现在各指向哪个版本。
-    它启动时第一行（init 事件）就带着实际模型名，这时还没发请求；读到就结束进程，不花 token。"""
+    """讓 Claude Code 報一下 opus / sonnet / haiku 現在各指向哪個版本。
+    它啟動時第一行（init 事件）就帶著實際模型名，這時還沒發請求；讀到就結束程序，不花 token。"""
     exe = engines.claude_path(c)
     if not exe or (chat_models.actual_of("_claude_version") == version
                    and all(chat_models.actual_of(a) for a in [x for x, _, _ in CLAUDE_ALIASES] + ["_default"])):
         return
-    if not _probing.acquire(blocking=False):  # 上一轮还没查完
+    if not _probing.acquire(blocking=False):  # 上一輪還沒查完
         return
     try:
         _probe(exe, version)
@@ -85,7 +85,7 @@ def probe_claude(c: dict, version: str) -> None:
 
 
 def _probe(exe: str, version: str) -> None:
-    for alias in [a for a, _, _ in CLAUDE_ALIASES] + ["_default"]:  # _default：不带 --model，看它默认用哪个
+    for alias in [a for a, _, _ in CLAUDE_ALIASES] + ["_default"]:  # _default：不帶 --model，看它預設用哪個
         proc = engines._popen([exe, "-p", *([] if alias == "_default" else ["--model", alias]), "--output-format", "stream-json", "--verbose",
                                "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"],
                               Path(tempfile.gettempdir()))
@@ -100,15 +100,15 @@ def _probe(exe: str, version: str) -> None:
                 if ev.get("type") == "system" and ev.get("subtype") == "init":
                     chat_models.remember(alias, ev.get("model", ""))
                     break
-        except Exception:  # noqa: BLE001 —— 查不到就等第一次回答时再记
-            log.info("查 Claude 别名 %s 失败", alias, exc_info=True)
+        except Exception:  # noqa: BLE001 —— 查不到就等第一次回答時再記
+            log.info("查 Claude 別名 %s 失敗", alias, exc_info=True)
         finally:
             proc.kill()
     chat_models.remember("_claude_version", version)
 
 
 def antigravity() -> dict:
-    """查 Antigravity CLI (agy) 的可用模型，去除 (High) 等推理強度後綴避免與推理強度設定混淆。"""
+    """查 Antigravity CLI (agy) 的可用模型，去除 (High) 等推理強度字尾避免與推理強度設定混淆。"""
     seen_ids = set()
     models = []
     exe = engines.antigravity_path({"command": "agy"})
@@ -149,13 +149,13 @@ def listing() -> dict:
 
 
 def engine_label(cfg: dict) -> str:
-    """文献库右上角的引擎标签：“Claude Code · Claude Opus 5.5”“DeepSeek · deepseek-v4-flash”。"""
+    """文獻庫右上角的引擎標籤：“Claude Code · Claude Opus 5.5”“DeepSeek · deepseek-v4-flash”。"""
     e = cfg.get("engine")
     if e == "openai":
         preset = next((p["name"] for p in PRESETS if p["id"] == cfg["openai"].get("preset")), "API")
-        return f"{preset.split('（')[0]} · {cfg['openai'].get('model') or tr('未填模型')}"  # i18n-ok （ 是拆预设名
+        return f"{preset.split('（')[0]} · {cfg['openai'].get('model') or tr('未填模型')}"  # i18n-ok （ 是拆預設名
     name = engines.engine_name(e)
-    if e == "claude":  # 带上实际用的模型：Claude Code · Claude Opus 5.5
+    if e == "claude":  # 帶上實際用的模型：Claude Code · Claude Opus 5.5
         m = cfg["claude"].get("model") or ""
         actual = chat_models.actual_of(m) if m else ""
         model = chat_models.pretty(actual) if actual else ("Claude " + m.capitalize() if m in ("opus", "sonnet", "haiku") else m) if m else claude_default()

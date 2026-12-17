@@ -1,4 +1,4 @@
-"""文献库与文献管理测试：垃圾桶、标题覆盖、外部打开链接以及资料夹选取。
+"""文獻庫與文獻管理測試：垃圾桶、標題覆蓋、外部開啟連結以及資料夾選取。
 python -m unittest tests.test_library"""
 import subprocess
 import tempfile
@@ -25,7 +25,7 @@ class TrashTest(unittest.TestCase):
     def test_restore_and_conflict(self):
         self.assertEqual(trash.restore(self.root, "aaaaaaaaaaaa-20261001120000"), "aaaaaaaaaaaa")
         self.assertTrue((self.root / "aaaaaaaaaaaa").is_dir())
-        (self.root / "bbbbbbbbbbbb").mkdir()  # 后来又导入过同一篇
+        (self.root / "bbbbbbbbbbbb").mkdir()  # 後來又匯入過同一篇
         with self.assertRaises(ValueError):
             trash.restore(self.root, "bbbbbbbbbbbb-20261001130000")
 
@@ -33,7 +33,7 @@ class TrashTest(unittest.TestCase):
         for bad in ("", "../x", "aaaaaaaaaaaa"):
             with self.assertRaises(ValueError):
                 trash.purge(self.root, bad)
-        self.assertEqual(len(trash.items(self.root)), 2)  # 名字不对时什么都没删
+        self.assertEqual(len(trash.items(self.root)), 2)  # 名字不對時什麼都沒刪
         trash.purge(self.root, "aaaaaaaaaaaa-20261001120000")
         self.assertEqual(trash.empty(self.root), 1)
         self.assertEqual(trash.items(self.root), [])
@@ -135,12 +135,12 @@ class FolderPickTest(unittest.TestCase):
              patch.object(subprocess, "STARTUPINFO", lambda: SimpleNamespace(dwFlags=0, wShowWindow=0), create=True), \
              patch.object(subprocess, "STARTF_USESHOWWINDOW", 1, create=True), \
              patch("easyread.folder_pick.subprocess.run", return_value=done) as run:
-            return folder_pick.pick("选文件夹"), run
+            return folder_pick.pick("選資料夾"), run
 
     def test_returns_chosen_path_without_trailing_separator(self):
-        path, run = self.run_with(0, "D:\\坚果云\\论文\\\n")
-        self.assertEqual(path, "D:\\坚果云\\论文")
-        self.assertEqual(run.call_args.kwargs["env"]["EASYREAD_PICK_TITLE"], "选文件夹")
+        path, run = self.run_with(0, "D:\\堅果雲\\論文\\\n")
+        self.assertEqual(path, "D:\\堅果雲\\論文")
+        self.assertEqual(run.call_args.kwargs["env"]["EASYREAD_PICK_TITLE"], "選資料夾")
         self.assertEqual(run.call_args.kwargs["startupinfo"].wShowWindow, 1)
 
     def test_cancel_returns_empty(self):

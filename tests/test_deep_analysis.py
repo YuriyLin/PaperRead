@@ -79,7 +79,7 @@ class DeepAnalysisTest(unittest.TestCase):
                 "created_at": "2026-10-31T00:00:00",
                 "updated_at": "2026-10-31T00:00:00",
                 "focus": "測試消融實驗",
-                "markdown": "## 1. 核心假說與實證對齊\n充分支持。\n## 2. 消融實驗審計\n對照組完整。",
+                "markdown": "## 1. 核心假說與實證對齊\n充分支援。\n## 2. 消融實驗審計\n對照組完整。",
             }
             store.write_json_atomic(ws.root / "report.json", mock_report)
             loaded = deep_analysis.get_report(ws)
@@ -125,7 +125,7 @@ class DeepAnalysisTest(unittest.TestCase):
     def test_build_audit_prompt_follows_translation_language(self):
         # Korean target
         prompt_ko = deep_analysis.build_audit_prompt({"target": "ko"}, "Paper text")
-        self.assertIn("韩语（한국어）", prompt_ko)
+        self.assertIn("韓語（한국어）", prompt_ko)
         self.assertNotIn("繁體中文（臺灣習慣用語）", prompt_ko)
 
         # Japanese target

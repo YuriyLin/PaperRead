@@ -1,9 +1,9 @@
-"""成批搬进文献库：从 Zotero 迁移、导入整个文件夹都走这里。在后台线程里一条条做，页面轮询进度。
+"""成批搬進文獻庫：從 Zotero 遷移、匯入整個資料夾都走這裡。在後臺執行緒裡一條條做，頁面輪詢進度。
 
-来源先读成一串条目（zotero/reader.py、bulk/folder.py），每条：读 PDF → 建论文（同一个 PDF 已经在库里
-就不重建）→ 放进对应分类（可选再加“Zotero 标签/标签名”）→ 排队渲染原页。不翻译。
-没有 PDF 的条目默认跳过；选了“联网下载”时，有 DOI 或 arXiv 编号的去下载。
-再做一次是安全的：已经在库里的只补分类，不重复建。"""
+來源先讀成一串條目（zotero/reader.py、bulk/folder.py），每條：讀 PDF → 建論文（同一個 PDF 已經在庫裡
+就不重建）→ 放進對應分類（可選再加“Zotero 標籤/標籤名”）→ 排隊渲染原頁。不翻譯。
+沒有 PDF 的條目預設跳過；選了“聯網下載”時，有 DOI 或 arXiv 編號的去下載。
+再做一次是安全的：已經在庫裡的只補分類，不重複建。"""
 from __future__ import annotations
 
 import hashlib
@@ -19,8 +19,8 @@ from ..zotero import locate, reader
 from ..zotero.reader import Entry, Snapshot
 from . import folder
 
-SEG = 40     # 分类每一级最多多少字
-PATH = 120   # 整条路径（页面校验 tag 不超过 128）
+SEG = 40     # 分類每一級最多多少字
+PATH = 120   # 整條路徑（頁面校驗 tag 不超過 128）
 SYNC_HISTORY = ".zotero-sync.json"
 
 
@@ -71,12 +71,12 @@ def _title(e: Entry) -> str:
 
 
 def read(source: str, path: str, base: str = "") -> tuple[Snapshot, str]:
-    """(条目, 规范后的路径)。source：zotero / folder。"""
+    """(條目, 規範後的路徑)。source：zotero / folder。"""
     if source == "zotero":
         return reader.read(path, base), str(locate.resolve(path))
     if source == "folder":
         return folder.read(path), str(Path(path).expanduser().resolve())
-    raise ValueError(tr("不认识的来源：{source}", source=source))
+    raise ValueError(tr("不認識的來源：{source}", source=source))
 
 
 class Migration:
@@ -125,21 +125,21 @@ class Migration:
     def start(self, source: str, path: str, base: str = "", with_tags: bool = True, fetch: bool = False,
               link: bool = False, sync: bool = False, selected: list[str] | None = None, library_token: str = "") -> dict:
         if link and fetch:
-            raise ValueError(tr("链接导入只支持本地 PDF 文件"))
+            raise ValueError(tr("連結匯入只支援本地 PDF 檔案"))
         if sync and (source != "zotero" or link or fetch):
             raise ValueError(tr("Zotero 同步只複製本機 PDF"))
         if selected is not None and (not isinstance(selected, list) or len(selected) > 10000 or any(not isinstance(x, str) or not re.fullmatch(r"[0-9a-f]{64}", x) for x in selected)):
             raise ValueError(tr("同步選取資料無效。"))
         with self.lock:
             if self.busy():
-                raise ValueError(tr("已经在迁移了，等这一次做完"))
+                raise ValueError(tr("已經在遷移了，等這一次做完"))
             lib, jobs = self.app.lib, self.app.jobs
             if sync and library_token != hashlib.sha256(str(lib.root).encode("utf-8")).hexdigest():
                 raise ValueError(tr("文獻庫已變更，請重新開始同步。"))
-            snap, _ = read(source, path, base)  # 读不了就在这里报错，不进后台
+            snap, _ = read(source, path, base)  # 讀不了就在這裡報錯，不進後臺
             self.cancel.clear()
             self.status = {"state": "running", "source": source, "link": link, "sync": sync, "from_backup": snap.from_backup, "done": 0, "total": len(snap.entries), "imported": 0, "existing": 0,
-                           "skipped": [], "failed": [], "message": tr("正在迁移")}
+                           "skipped": [], "failed": [], "message": tr("正在遷移")}
         threading.Thread(target=self._run, args=(snap, with_tags, fetch, link, sync, lib, jobs, set(selected or [])), daemon=True).start()
         return self.status
 
@@ -158,7 +158,7 @@ class Migration:
 
     def _run(self, snap: Snapshot, with_tags: bool, fetch: bool, link: bool = False, sync: bool = False, lib=None, jobs=None, selected=None):
         lib, jobs = lib or self.app.lib, jobs or self.app.jobs
-        tag_root = tr("Zotero 标签")
+        tag_root = tr("Zotero 標籤")
         cats = [] if sync else [_clip(c) for c in snap.collections]
         try:
             seen = _history(lib) if sync else set()
@@ -186,7 +186,7 @@ class Migration:
                         if sync:
                             _remember(lib, digest)
                             seen.add(digest)
-                except Exception as err:  # noqa: BLE001 —— 下载失败、文件读不了：记下来接着做下一条
+                except Exception as err:  # noqa: BLE001 —— 下載失敗、檔案讀不了：記下來接著做下一條
                     self._note("failed", e, str(err)[:300])
                     continue
                 if sync and not fresh:
@@ -209,9 +209,9 @@ class Migration:
             self._save_cats(cats)
             stopped = self.cancel.is_set()
             self._set(state="stopped" if stopped else "done", done=self.status["done"] if stopped else len(snap.entries),
-                      message=tr("已停止") if stopped else tr("迁移完成"))
+                      message=tr("已停止") if stopped else tr("遷移完成"))
         except Exception as err:  # noqa: BLE001
-            log.exception("成批导入出错")
+            log.exception("成批匯入出錯")
             self._set(state="error", message=str(err)[:500])
 
     def _pdf(self, e: Entry, fetch: bool, lib) -> tuple[bytes | None, str, dict]:
@@ -221,10 +221,10 @@ class Migration:
         if not fetch or not ref:
             return None, "", {}
         data, name, got = lib.fetch(ref)
-        return data, name, {**got, **e.meta}  # Zotero 里的元数据优先
+        return data, name, {**got, **e.meta}  # Zotero 裡的後設資料優先
 
     def _save_cats(self, cats: list[str]):
-        """侧栏的分类顺序：原来的在前，新的按来源里的顺序接在后面（空分类也建出来）。"""
+        """側欄的分類順序：原來的在前，新的按來源裡的順序接在後面（空分類也建出來）。"""
         lib = prefs.load().get("library") or {}
         old = lib.get("cats") or []
         prefs.save({"library": {"cats": old + [c for c in cats if c not in old]}})

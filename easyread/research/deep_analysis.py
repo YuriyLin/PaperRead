@@ -47,12 +47,12 @@ def build_audit_prompt(meta: dict | None, text: str = "", focus: str = "") -> st
 
 ## 1. 核心假說與實證對齊
 - 精確提煉作者在摘要與引言中提出的 1~3 項核心假說（Core Claims）與方法創新點。
-- 逐一對照正文論證與實驗結果，評估每項主張的實證支持強度（「充分支持」、「部分支持」或「存在推論跳躍」）。
+- 逐一對照正文論證與實驗結果，評估每項主張的實證支援強度（「充分支援」、「部分支援」或「存在推論跳躍」）。
 - 指出作者是否有論述過於寬泛、宣傳性評價或未經直接實驗檢驗之處。
 
 ## 2. 消融實驗審計 (Ablation Audit)
-- 核心架構機制 vs 輔助性技巧 (Engineering Tricks) 貢獻拆解：這篇論文的核心架構到底帶來了多少增益？哪些提升其實來自於資料增強、學習率調度、正規化等次要工程技巧？
-- 關鍵組件敏感度：拿掉關鍵設計（如移除特定 Attention、特定 Loss 權重）後性能如何變化？列出關鍵數據。
+- 核心架構機制 vs 輔助性技巧 (Engineering Tricks) 貢獻拆解：這篇論文的核心架構到底帶來了多少增益？哪些提升其實來自於資料增強、學習率排程、正規化等次要工程技巧？
+- 關鍵元件敏感度：拿掉關鍵設計（如移除特定 Attention、特定 Loss 權重）後效能如何變化？列出關鍵資料。
 - 對照組缺陷：審查作者是否缺少「應該做卻沒做」的控制組（Control Group）或消融對照？
 
 ## 3. 關鍵公式微型推導與數值示範 (Formula & Toy Example)
@@ -64,8 +64,8 @@ def build_audit_prompt(meta: dict | None, text: str = "", focus: str = "") -> st
 - Baselines 公平性：對比的先前文獻是否為當下強基準？對照方法是否獲得了同等的訓練步數、參數量與超參數調優預算？
 - 資料與開銷：是否存在潛在的資料外洩 (Data Leakage) 或過擬合測試集的風險？作者是否如實報告了 GPU/TPU 訓練時長、FLOPs 與推論延遲？
 
-## 5. 局限性、邊界條件與潛在盲點
-- 作者明示局限 vs 隱含邊界：區分作者在 Conclusion/Limitation 中承認的問題，與實驗數據背後隱含的適用邊界。
+## 5. 侷限性、邊界條件與潛在盲點
+- 作者明示侷限 vs 隱含邊界：區分作者在 Conclusion/Limitation 中承認的問題，與實驗資料背後隱含的適用邊界。
 - 失效模式 (Failure Modes)：在哪些邊界情況、極端分佈 (OOD) 或實際落地環境中，本方法很可能會失效？
 - 未解的核心挑戰與未來延伸方向。
 """
@@ -81,7 +81,7 @@ BUCKET_KEYWORDS = {
     "intro_bg": ("abstract", "introduction", "background", "related work", "overview", "motivation", "緒論", "引言", "背景", "相關工作", "概述"),
     "method_formula": ("method", "approach", "architecture", "formulation", "model", "proposed", "framework", "方法", "架構", "模型", "演算法", "公式", "推導"),
     "experiments_ablation": ("experiment", "result", "ablation", "benchmark", "evaluation", "setup", "baseline", "實驗", "結果", "消融", "評估", "基準"),
-    "limitations_conclusion": ("limitation", "discussion", "conclusion", "future work", "broader impact", "局限", "討論", "結論", "未來工作", "影響"),
+    "limitations_conclusion": ("limitation", "discussion", "conclusion", "future work", "broader impact", "侷限", "討論", "結論", "未來工作", "影響"),
     "appendix": ("appendix", "supplement", "supplementary", "proof", "附錄", "補充資料", "證明"),
 }
 

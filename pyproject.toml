@@ -1,6 +1,6 @@
 [project]
 name = "easyread"
-version = "1.5.4"
+version = "1.5.5"
 description = "PaperRead：论文阅读、批注、研究探索与文献管理"
 readme = "README.md"
 license = { text = "MIT" }
@@ -15,6 +15,7 @@ dependencies = [
   "certifi>=2024.8.30",
   "opencc-python-reimplemented>=0.1.7,<0.2",
   "fastembed>=0.7.1,<0.8",
+  "ziamath>=0.13",
 ]
 
 [project.scripts]

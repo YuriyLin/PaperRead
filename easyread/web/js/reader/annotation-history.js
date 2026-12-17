@@ -34,7 +34,7 @@
     // Another device or agent has edited this annotation since the local action.
     if (content(now) !== content(expected)) {
       undo.length = redo.length = 0;
-      PR.toast(PR.t("标记已在其他地方修改，无法撤销"));
+      PR.toast(PR.t("標記已在其他地方修改，無法撤銷"));
       return false;
     }
     const value = copy(reverse ? entry.before : entry.after);

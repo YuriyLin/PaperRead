@@ -13,7 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "backend"
 WORK = ROOT / "build" / "pyinstaller"
 REQUIRED = ("easyread", "pypdfium2", "pypdfium2_raw", "pdfplumber", "PIL", "pypdf", "truststore", "certifi",
-            "opencc", "fastembed", "onnxruntime", "numpy", "tokenizers")
+            "opencc", "fastembed", "onnxruntime", "numpy", "tokenizers", "ziamath", "ziafont")
+EXCLUDES = (
+    "torch", "torchvision", "torchaudio", "triton", "tensorflow", "jax", "jaxlib",
+    "scipy", "sympy", "matplotlib", "pandas", "openpyxl", "networkx",
+    "IPython", "jedi", "pygame", "jupyter", "notebook", "PyQt5", "PyQt6", "PySide6",
+)
 
 
 def python_with_pyinstaller() -> list[str]:
@@ -29,20 +34,20 @@ def python_with_pyinstaller() -> list[str]:
         probe = subprocess.run([candidate, "-c", "import PyInstaller"], cwd=ROOT, capture_output=True)
         if probe.returncode == 0:
             return [candidate]
-    raise SystemExit("未找到 PyInstaller。请运行：python -m pip install pyinstaller")
+    raise SystemExit("未找到 PyInstaller。請執行：python -m pip install pyinstaller")
 
 
 def check_dependencies(python: list[str]) -> None:
     for module in REQUIRED:
         probe = subprocess.run(python + ["-c", f"import {module}"], cwd=ROOT, capture_output=True)
         if probe.returncode:
-            raise SystemExit(f"无法加载后端依赖 {module}。请使用打包的 Python 安装：python -m pip install pyinstaller .")
+            raise SystemExit(f"無法載入後端依賴 {module}。請使用打包的 Python 安裝：python -m pip install pyinstaller .")
 
 
 def main() -> None:
-    sys.stdout.reconfigure(encoding="utf-8")  # Windows 控制台默认不是 UTF-8，下面的中文提示会让脚本崩掉
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows 控制檯預設不是 UTF-8，下面的中文提示會讓指令碼崩掉
     python = python_with_pyinstaller()
-    check_dependencies(python)  # 验证通过后再清理旧产物
+    check_dependencies(python)  # 驗證透過後再清理舊產物
     OUT.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(parents=True, exist_ok=True)
     for old in OUT.iterdir():
@@ -56,10 +61,11 @@ def main() -> None:
                     "--name", "easyread-backend", "--distpath", str(OUT),
                     "--workpath", str(WORK), "--specpath", str(WORK),
                     *[arg for module in REQUIRED for arg in ("--collect-all", module)],
+                    *[arg for module in EXCLUDES for arg in ("--exclude-module", module)],
                     str(ROOT / "scripts" / "backend_entry.py")]
     subprocess.run(cmd, cwd=ROOT, check=True)
     bundle = OUT / "easyread-backend" if sys.platform == "darwin" else OUT
-    print(f"后端已生成：{bundle / ('easyread-backend.exe' if os.name == 'nt' else 'easyread-backend')}")
+    print(f"後端已生成：{bundle / ('easyread-backend.exe' if os.name == 'nt' else 'easyread-backend')}")
 
 
 if __name__ == "__main__":

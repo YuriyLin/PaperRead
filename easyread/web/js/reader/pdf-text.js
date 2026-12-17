@@ -52,10 +52,10 @@
       }
       content.append(fragment); root.replaceChildren(content);
       root.style.pointerEvents = chars.length ? "auto" : "none";
-      if (!chars.length) root.parentElement.title = PR.t("这一页没有可选文字，可能是扫描页");
+      if (!chars.length) root.parentElement.title = PR.t("這一頁沒有可選文字，可能是掃描頁");
     } catch (error) {
       root.style.pointerEvents = "none";
-      root.parentElement.title = PR.t("这一页的文字暂未提取，可先阅读原图");
+      root.parentElement.title = PR.t("這一頁的文字暫未提取，可先閱讀原圖");
     } finally { state.loading = false; }
   }
   const observer = new IntersectionObserver(entries => entries.forEach(({target, isIntersecting}) => {
@@ -78,7 +78,7 @@
       image.replaceWith(surface); surface.append(image);
     }
     const root = document.createElement("div"); root.className = "pdf-text-layer";
-    root.setAttribute("aria-label", PR.t("第 {page} 页文字，可选择和复制", {page:number}));
+    root.setAttribute("aria-label", PR.t("第 {page} 頁文字，可選擇和複製", {page:number}));
     states.set(root, {page, loading:false, visible:false});
     surface.append(root); roots.add(root); resize.observe(root); observer.observe(root);
   };

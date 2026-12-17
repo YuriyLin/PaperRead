@@ -194,7 +194,7 @@ def _drop_orphans(ws, stale: set[str]) -> None:
 
 
 def fill_later(ws, gate=None) -> None:
-    """打開閱讀頁時在背景補；補完 paper.json 變了，頁面輪詢到就會重畫。"""
+    """開啟閱讀頁時在背景補；補完 paper.json 變了，頁面輪詢到就會重畫。"""
     key = str(ws.root)
     if key in _running or not missing(ws):
         return

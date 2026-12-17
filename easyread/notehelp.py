@@ -15,23 +15,23 @@ from .log import log
 from .prompts import _block_text
 from .store import Workspace
 
-PAPER_BUDGET = 48000  # 不能自己读文件的引擎：随提示词附上的原文与表格字数上限
-ANNOTATION_BUDGET = 2500  # 随提示词附上的读者划线与批注字数上限
+PAPER_BUDGET = 48000  # 不能自己讀檔案的引擎：隨提示詞附上的原文與表格字數上限
+ANNOTATION_BUDGET = 2500  # 隨提示詞附上的讀者劃線與批註字數上限
 
 ASK = {
     "review": ("請點評這份筆記：哪些理解是準確的；哪些地方和論文不符或理解有誤（說清論文實際怎麼說、在哪一節）；"  # i18n-ok 提示詞
                "漏掉了哪些重要內容；還可以往哪想。直接、具體，分條寫，不要客套，不要重寫整份筆記。"),  # i18n-ok
     "revise": ("請幫讀者修改並完善這份筆記：保留他的觀點、結構和口吻，修正和論文不符的地方，補上明顯漏掉的要點，把表達理順。"  # i18n-ok
-               "善用富文本結構：理順標題層級，適度補充關鍵公式（$TeX$）、數據對比表格或待辦清單（- [ ]）。"  # i18n-ok
-               "若筆記中有未填寫的空白區塊、空引用塊或空列點，請直接根據論文內容補齊具體內容並移除空白項目。"  # i18n-ok
+               "善用富文字結構：理順標題層級，適度補充關鍵公式（$TeX$）、資料對比表格或待辦清單（- [ ]）。"  # i18n-ok
+               "若筆記中有未填寫的空白區塊、空引用塊或空列點，請直接根據論文內容補齊具體內容並移除空白專案。"  # i18n-ok
                "只輸出修改後的完整筆記（Markdown，公式寫 $TeX$），不要解釋改了什麼。"),  # i18n-ok
     "draft": ("讀者還沒寫筆記。請根據論文內容與讀者標註幫他起一份結構嚴謹、內容充實的高品質讀書筆記。"  # i18n-ok
               "所有章節標題與內文一律依照指定語言撰寫（保留模型、資料集與指標英文原名）。"  # i18n-ok
-              "充分利用富文本排版能力：\n"  # i18n-ok
+              "充分利用富文字排版能力：\n"  # i18n-ok
               "1. 核心問題與動機：闡明背景、核心痛點，並用引用塊（> ）總結作者的核心直覺洞見。\n"  # i18n-ok
               "2. 方法與資料流要點：梳理模組分工，寫出關鍵數學公式（行內 $TeX$ 或獨立 $$TeX$$）。\n"  # i18n-ok
-              "3. 主要結論與關鍵實驗證據：將論文中的關鍵實驗表格數據（如主實驗或消融實驗）整理成 Markdown 表格，並搭配條列結論。\n"  # i18n-ok
-              "4. 局限與延伸思考：指出缺陷或假設條件，並用待辦清單（- [ ]）列出後續可追蹤或復現的問題。\n"  # i18n-ok
+              "3. 主要結論與關鍵實驗證據：將論文中的關鍵實驗表格資料（如主實驗或消融實驗）整理成 Markdown 表格，並搭配條列結論。\n"  # i18n-ok
+              "4. 侷限與延伸思考：指出缺陷或假設條件，並用待辦清單（- [ ]）列出後續可追蹤或復現的問題。\n"  # i18n-ok
               "使用 Markdown 標題（##）與分層條列組織以利轉為心智圖。請直接寫出具體分析與結論，不要留空白填空區或空列點。只輸出筆記本身。"),  # i18n-ok
 }
 
@@ -131,17 +131,17 @@ def is_local_model(ecfg: dict, m: dict) -> bool:
 def local_model_notice(ecfg: dict, m: dict) -> str:
     if not is_local_model(ecfg, m):
         return ""
-    return tr("提示：检测到当前使用本地模型（Ollama / LM Studio），默认上下文通常较小（常为 2k~8k）；若长篇论文未在 Modelfile 调大 num_ctx，后半部实验数据可能受限。")
+    return tr("提示：檢測到當前使用本地模型（Ollama / LM Studio），預設上下文通常較小（常為 2k~8k）；若長篇論文未在 Modelfile 調大 num_ctx，後半部實驗資料可能受限。")
 
 
 def handle(handler, ws: Workspace, body: dict) -> None:
-    """server.py 里 POST /api/p/<id>/notehelp 调这里；handler 是那次请求的 BaseHTTPRequestHandler。"""
+    """server.py 裡 POST /api/p/<id>/notehelp 調這裡；handler 是那次請求的 BaseHTTPRequestHandler。"""
     mode = body.get("mode")
     note = str(body.get("note") or "")[:20000]
     if mode not in ASK:
         raise ValueError(tr("mode 只能是 review / revise / draft"))
     if mode != "draft" and not note.strip():
-        raise ValueError(tr("笔记还是空的"))
+        raise ValueError(tr("筆記還是空的"))
     ecfg, m = chat_models.engine_cfg(config.load(), body.get("model"))
     text = prompt(ws, mode, note, ecfg["engine"])
     handler.send_response(200)
@@ -165,11 +165,11 @@ def handle(handler, ws: Workspace, body: dict) -> None:
             send({"t": piece})
         send({"done": True})
     except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-        cancel.set()  # 读者点了停止或关了页面
+        cancel.set()  # 讀者點了停止或關了頁面
     except engines.Cancelled:
         pass
     except Exception as e:  # noqa: BLE001
-        log.exception("笔记帮手出错 %s", ws.id)
+        log.exception("筆記幫手出錯 %s", ws.id)
         try:
             send({"error": str(e)[:500]})
         except OSError:

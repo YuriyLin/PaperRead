@@ -35,7 +35,7 @@ function createMockEnvironment() {
           flushPrefs: async () => {},
           flushProgress: async () => true,
           progressOp: () => ({ block: 'b1', off: 0.5, ratio: 0.2 }),
-          t: (s) => s === '文献库' || s === '文獻庫' ? '文獻庫' : s,
+          t: (s) => s === '文獻庫' || s === '文獻庫' ? '文獻庫' : s,
           lib: {
             byId: (id) => {
               if (id === 'paper_cat') return { id: 'paper_cat', tags: ['Machine Learning'] };
@@ -178,7 +178,7 @@ function createMockEnvironment() {
     document: doc,
     window: {
       PR: { t: (s, vars) => {
-        let res = s === '文献库' || s === '文獻庫' ? '文獻庫' : s;
+        let res = s === '文獻庫' || s === '文獻庫' ? '文獻庫' : s;
         if (vars) for (const [k, v] of Object.entries(vars)) res = res.replace(`{${k}}`, v);
         return res;
       } },

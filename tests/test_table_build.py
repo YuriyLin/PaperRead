@@ -104,6 +104,36 @@ class TableBuildTest(unittest.TestCase):
         self.assertIn('<tr class="tbl-group"><td class="cell-nowrap">big</td>', html)
         self.assertIn('<tr><td></td><td class="cell-nowrap">4</td>', html)
 
+    def test_build_handles_latex_backslash_in_title(self):
+        import tempfile
+        from pathlib import Path
+        from easyread.store import Workspace, write_json_atomic
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_json_atomic(root / "paper.json", {"meta": {"title_zh": r"Test $\pi$ and \beta"}, "blocks": []})
+            ws = Workspace(root)
+            out = build.build(ws, out=root / "out.html")
+            html = out.read_text(encoding="utf-8")
+            self.assertIn(r"<title>Test $\pi$ and \beta</title>", html)
+
+    def test_table_notes_match_simplified_and_traditional_prefixes(self):
+        paper = {
+            "meta": {},
+            "blocks": [{
+                "id": "tab1", "type": "table", "page": 1, "num": "1",
+                "head": [["Model", "Score"]],
+                "rows": [
+                    ["Ours", "95.0"],
+                    ["注释：所有实验重复三次。", ""],
+                    ["备注：使用相同种子。", ""],
+                ],
+            }],
+        }
+        html = build._prerender_paper(paper, {}, {})
+        self.assertEqual(html.count('class="caption table-note"'), 2)
+        self.assertIn("注释：所有实验重复三次。", html)
+        self.assertIn("备注：使用相同种子。", html)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,4 @@
-"""界面语言：系统语言判断、tr 填占位符、页面注入词典，以及所有界面文字都有英文。  python -m unittest tests.test_i18n"""
+"""介面語言：系統語言判斷、tr 填佔位符、頁面注入詞典，以及所有介面文字都有英文。  python -m unittest tests.test_i18n"""
 import json
 import os
 import subprocess
@@ -38,19 +38,19 @@ class I18nTest(unittest.TestCase):
             self.assertEqual(i18n.lang(), "en")
 
     def test_tr(self):
-        fake = {"已导入 {n} 篇": "Imported {n} papers"}
+        fake = {"已匯入 {n} 篇": "Imported {n} papers"}
         with mock.patch.object(i18n, "en_dict", lambda: fake):
             with mock.patch.object(i18n, "lang", lambda: "en"):
-                self.assertEqual(i18n.tr("已导入 {n} 篇", n=3), "Imported 3 papers")
-                self.assertEqual(i18n.tr("词典里没有"), "词典里没有")
+                self.assertEqual(i18n.tr("已匯入 {n} 篇", n=3), "Imported 3 papers")
+                self.assertEqual(i18n.tr("詞典裡沒有"), "詞典裡沒有")
             with mock.patch.object(i18n, "lang", lambda: "zh"):
-                self.assertEqual(i18n.tr("已导入 {n} 篇", n=3), "已导入 3 篇")
+                self.assertEqual(i18n.tr("已匯入 {n} 篇", n=3), "已匯入 3 篇")
 
     def test_parse_json_reports_model_output_without_json(self):
         from easyread.engines import EngineError, parse_json
 
         with mock.patch.object(i18n, "lang", lambda: "en"), mock.patch.object(
-            i18n, "en_dict", lambda: {"模型输出里没有 JSON：{text}": "No JSON in model output: {text}"}
+            i18n, "en_dict", lambda: {"模型輸出裡沒有 JSON：{text}": "No JSON in model output: {text}"}
         ):
             with self.assertRaisesRegex(EngineError, "No JSON in model output: plain text"):
                 parse_json("plain text")
@@ -59,7 +59,7 @@ class I18nTest(unittest.TestCase):
 
     def test_traditional_conversion_uses_taiwan_terms(self):
         with mock.patch.object(i18n, "lang", lambda: "zh-TW"):
-            self.assertEqual(i18n.tr("设置、软件和文件夹"), "設定、軟體和資料夾")
+            self.assertEqual(i18n.tr("設定、軟體和資料夾"), "設定、軟體和資料夾")
 
     def test_first_run_choice_defaults_to_traditional_chinese(self):
         from easyread import prefs
@@ -70,41 +70,44 @@ class I18nTest(unittest.TestCase):
     def test_inject(self):
         page = '<html lang="zh-CN">\n<head><title>EasyRead</title></head>'
         self.assertNotIn("pr-i18n", i18n.inject(page, "zh"))
-        with mock.patch.object(i18n, "en_dict", lambda: {"设置": "Settings</script>"}):
+        with mock.patch.object(i18n, "en_dict", lambda: {"設定": "Settings</script>"}):
             out = i18n.inject(page, "en")
         self.assertIn('<html lang="en"', out)
         self.assertIn('id="pr-i18n"', out)
-        self.assertNotIn("Settings</script>", out)  # 词典里的 < 要转义，不能提前结束 script
+        self.assertNotIn("Settings</script>", out)  # 詞典裡的 < 要轉義，不能提前結束 script
 
-    def test_traditional_html_conversion_skips_scripts_and_converts_labels(self):
-        page = ('<html lang="zh-CN"><head><title>设置</title></head><body>'
-                '<button title="打开设置">设置</button><input placeholder="搜索文件夹">'
-                '<script>const label = "设置";</script></body></html>')
+    def test_inject_keeps_traditional_html_and_sets_locale(self):
+        page = ('<html lang="zh-CN"><head><title>設定</title></head><body>'
+                '<button title="開啟設定">設定</button><input placeholder="搜尋資料夾">'
+                '<script>const label = "設定";</script></body></html>')
         out = i18n.inject(page, "zh-TW")
         self.assertIn('<html lang="zh-TW"', out)
         self.assertIn("<title>設定</title>", out)
         self.assertIn('title="開啟設定"', out)
         self.assertIn("<button title=\"開啟設定\">設定</button>", out)
         self.assertIn('placeholder="搜尋資料夾"', out)
-        self.assertIn('const label = "设置";', out)
+        self.assertIn('const label = "設定";', out)
+
+    def test_note_quote_controls_have_english(self):
+        self.assertEqual(i18n.en_dict().get("收起引用"), "Collapse quote")
+        self.assertEqual(i18n.en_dict().get("展開引用"), "Expand quote")
 
     def test_every_ui_string_has_english(self):
-        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "i18n_check.py")], capture_output=True, text=True, encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "i18n_check.py")],
+            capture_output=True, text=True, encoding="utf-8",
+        )
         self.assertEqual(result.returncode, 0, result.stdout[-3000:])
 
 
 class I18nSettingsTest(unittest.TestCase):
-    def test_zh_tw_includes_all_tw_overrides_in_script_tag(self):
+    def test_zh_tw_uses_source_strings_without_conversion_script(self):
+        # zh-TW is now the source language: inject() only rewrites the lang
+        # attribute and no longer emits a pr-zh-tw conversion script.
         html = '<html lang="zh-CN"><head><title>PaperRead</title></head><body></body></html>'
         injected = i18n.inject(html, language="zh-TW")
-        self.assertIn('id="pr-zh-tw"', injected)
-        start = injected.find('<script id="pr-zh-tw" type="application/json">') + len('<script id="pr-zh-tw" type="application/json">')
-        end = injected.find('</script>', start)
-        payload = json.loads(injected[start:end])
-        self.assertIn("自动隐藏多标签页", payload)
-        self.assertEqual(payload["自动隐藏多标签页"], "自動隱藏多標籤頁")
-        self.assertIn("移出标签列时自动收合，鼠标移至顶部边缘时滑出，提供更开阔的阅读视野", payload)
-        self.assertEqual(payload["移出标签列时自动收合，鼠标移至顶部边缘时滑出，提供更开阔的阅读视野"], "移出標籤列時自動收合，滑鼠移至頂部邊緣時滑出，提供更開闊的閱讀視野")
+        self.assertIn('<html lang="zh-TW"', injected)
+        self.assertNotIn('id="pr-zh-tw"', injected)
 
     def test_en_includes_tab_autohide_translations(self):
         html = '<html lang="zh-CN"><head><title>PaperRead</title></head><body></body></html>'
@@ -113,9 +116,9 @@ class I18nSettingsTest(unittest.TestCase):
         start = injected.find('<script id="pr-i18n" type="application/json">') + len('<script id="pr-i18n" type="application/json">')
         end = injected.find('</script>', start)
         payload = json.loads(injected[start:end])
-        self.assertIn("自动隐藏多标签页", payload)
-        self.assertEqual(payload["自动隐藏多标签页"], "Auto-hide tabs")
-        self.assertIn("移出标签列时自动收合，鼠标移至顶部边缘时滑出，提供更开阔的阅读视野", payload)
+        self.assertIn("自動隱藏多標籤頁", payload)
+        self.assertEqual(payload["自動隱藏多標籤頁"], "Auto-hide tabs")
+        self.assertIn("移出標籤列時自動收合，滑鼠移至頂部邊緣時滑出，提供更開闊的閱讀視野", payload)
 
     def test_brand_mark_has_explicit_dimensions(self):
         lib_html = Path("easyread/web/library.html").read_text(encoding="utf-8")

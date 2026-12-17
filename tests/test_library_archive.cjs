@@ -34,7 +34,7 @@ function setupLibraryEnvironment() {
     icon: (name) => `<svg data-icon="${name}"></svg>`,
     logo: () => "",
     esc: text => String(text || ""),
-    relTime: () => "刚刚",
+    relTime: () => "剛剛",
     debounce: fn => fn,
     usageCard: () => "",
     ls: { get: (k, fallback) => fallback, set() {} },
@@ -266,7 +266,7 @@ test("reading board Quick Peek keeps overview, records and paper navigation hook
 test("reader note review prompt uses Traditional Chinese wording", () => {
   const marginSource = source("reader/margin.js");
   assert.ok(marginSource.includes("這是我閱讀這段內容時寫的筆記，請點評"));
-  assert.ok(!marginSource.includes("这是我读这里时写的笔记，请点评"));
+  assert.ok(!marginSource.includes("這是我讀這裡時寫的筆記，請點評"));
 });
 
 test("Quick Peek separates questions from notes and labels recent questions", () => {

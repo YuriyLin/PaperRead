@@ -1,6 +1,6 @@
-"""“只读原文”的两段提示词：
-- structure：不翻译，只把原页整理成和译文一样的块（段落、标题、公式、表格），文字都放 en；
-- fill：之后想看中文了，给已经整理好的块就地补上 zh，块 id 不变，笔记、划线都还挂得住。"""
+"""“只讀原文”的兩段提示詞：
+- structure：不翻譯，只把原頁整理成和譯文一樣的塊（段落、標題、公式、表格），文字都放 en；
+- fill：之後想看中文了，給已經整理好的塊就地補上 zh，塊 id 不變，筆記、劃線都還掛得住。"""
 from __future__ import annotations
 
 import json
@@ -9,38 +9,38 @@ from . import langs, links
 from .prompts import MATH_RULES, TABLE_NOTES, _context, _page_texts, _target_prompt, peek_note, rules
 from .store import Workspace
 
-RULES_EN = """整理要求（不翻译）：
-- 只把原文整理好，不翻译、不解释、不总结，不加原文没有的内容。原文的笔误照录。
-- 保留材料中的 Markdown 链接 [文字](URL)，文字和 URL 原样保留，不猜网址，不把链接移到段落外。
-- 本文内部引用写成链接：提到本文有编号的图、表、公式、章节、附录、算法、代码清单时，en 把指代它的文字写成 [文字](#类型:编号)。类型：fig 图，tab 表，eq 公式，sec 章节和附录，alg 算法，lst 代码清单；编号照原文（3、A1、2.1、C.1）。例如 [Figure 3](#fig:3)、Section [3.1](#sec:3.1)、Eqs. [(4)](#eq:4) and [(5)](#eq:5)、[Listing 3](#lst:3)。材料里的 [文字](#) 是 PDF 自己的内部链接，按它指的对象补上类型和编号；没标出的引用也照样写。引用别的论文里的图表不写链接；标题、作者、单位、参考文献条目、题注开头的编号（Figure 1:）里不写。
-- 保留粗体和斜体：抽取的文字里 **…** 是原文的粗体，*…* 是斜体，由程序按 PDF 字体标出。en 照录这些标记，成对出现，不放进 $公式$ 和代码；整行加粗的标题、题注开头的编号（Figure 1:）不用标，原文没有的不要自己加。有原页图时以原页为准，补上抽取文字里漏标的。
-- 保留原文的阅读顺序、章节编号、引用号 [n]。双栏论文按栏读，断在行尾的连字符单词拼回去。
+RULES_EN = """整理要求（不翻譯）：
+- 只把原文整理好，不翻譯、不解釋、不總結，不加原文沒有的內容。原文的筆誤照錄。
+- 保留材料中的 Markdown 連結 [文字](URL)，文字和 URL 原樣保留，不猜網址，不把連結移到段落外。
+- 本文內部引用寫成連結：提到本文有編號的圖、表、公式、章節、附錄、演算法、程式碼清單時，en 把指代它的文字寫成 [文字](#型別:編號)。型別：fig 圖，tab 表，eq 公式，sec 章節和附錄，alg 演算法，lst 程式碼清單；編號照原文（3、A1、2.1、C.1）。例如 [Figure 3](#fig:3)、Section [3.1](#sec:3.1)、Eqs. [(4)](#eq:4) and [(5)](#eq:5)、[Listing 3](#lst:3)。材料裡的 [文字](#) 是 PDF 自己的內部連結，按它指的物件補上型別和編號；沒標出的引用也照樣寫。引用別的論文裡的圖表不寫連結；標題、作者、單位、參考文獻條目、題注開頭的編號（Figure 1:）裡不寫。
+- 保留粗體和斜體：抽取的文字裡 **…** 是原文的粗體，*…* 是斜體，由程式按 PDF 字型標出。en 照錄這些標記，成對出現，不放進 $公式$ 和程式碼；整行加粗的標題、題注開頭的編號（Figure 1:）不用標，原文沒有的不要自己加。有原頁圖時以原頁為準，補上抽取文字裡漏標的。
+- 保留原文的閱讀順序、章節編號、引用號 [n]。雙欄論文按欄讀，斷在行尾的連字元單詞拼回去。
 """ + MATH_RULES + TABLE_NOTES + """
-- 表格重排成 table 块，表头和单元格照原文。图用 figure 块：给出归一化裁剪框 `box:[x0,y0,x1,y1]`（0 到 1，框住图本身、不含题注）；不要识别或抄写图内文字，不输出 `image_en`。没有原页图时不猜框，`src` 留空由程序裁图。
-- 参考文献列表：输出一个 references 块，条目放进 references 数组（text 是原文）。id 是这条的引用键：编号式列表写编号（"13"）；作者-年份式写作者的姓和年份，用连字符连起来，一两位作者写全部的姓，三位及以上只写第一作者的姓，姓里的空格去掉，年份带原文的 a/b 后缀，例如 Jimenez-2024、Chen-Jiang-2025、Chen-2026a、DaSilva-2025、Anthropic-2025；字母标签式写标签（JYW+24）。
-- 作者-年份式、字母标签式的文献引用写成链接 [文字](#cite:键)，键和参考文献条目的 id 同一个写法，例如 [Jimenez et al. (2024)](#cite:Jimenez-2024)；括号里有几条就各写一个链接，方括号留在链接外：[[Jimenez et al., 2024](#cite:Jimenez-2024), [Chen and Jiang, 2025](#cite:Chen-Jiang-2025)]。材料里指向参考文献的 [文字](#) 也这样补上键；一处引用被拆成几个 [文字](#)（作者和年份分开链）时合成一个链接。编号式引用照旧写 [13]，不写链接。
-- 脚注与参考文献独立：文献引用使用 [13]，脚注标记使用 [^13]（13 换成原编号；符号脚注照原符号写，如 [^*]、[^†]），en/zh 两边保持一致，不要混用。材料里程序已按 PDF 标出的 [^…] 照录在原位。脚注内容单独输出 para 块，加 "role":"footnote","num":"13"（符号脚注写 "num":"*" 这样的原符号），page 填脚注所在页；块的 en/zh 只放脚注正文，不重复编号。脚注不得放入 references 数组，也不能当页脚丢弃。同号文献与脚注可以同时存在；不确定时保留原标记，不猜。标题、作者、单位里不写脚注标记。
-- 题注标为 Fig. 或 Figure 的代码示例也要按图保留：输出带原图编号和题注的 figure 块，按图块规则处理裁剪框。
-- 其余代码和伪代码用 para 块，en 中用 Markdown 代码围栏包住代码，用空格和换行还原原页缩进，原样保留符号；题注放在围栏外。不要输出 code 或 listing 类型，不要在代码里插句子分界 ‖。原文给它编了号（Listing 3、Algorithm 1）时，这块加 "role":"listing" 或 "role":"algorithm"，num 填对应编号。
-- 看不清的地方写“[unclear, see page N]”，不要猜。
-- 页眉、页脚、页码、arXiv 侧边水印不要输出。"""
+- 表格重排成 table 塊，表頭和單元格照原文。圖用 figure 塊：給出歸一化裁剪框 `box:[x0,y0,x1,y1]`（0 到 1，框住圖本身、不含題注）；不要識別或抄寫圖內文字，不輸出 `image_en`。沒有原頁圖時不猜框，`src` 留空由程式裁圖。
+- 參考文獻列表：輸出一個 references 塊，條目放進 references 陣列（text 是原文）。id 是這條的引用鍵：編號式列表寫編號（"13"）；作者-年份式寫作者的姓和年份，用連字元連起來，一兩位作者寫全部的姓，三位及以上只寫第一作者的姓，姓裡的空格去掉，年份帶原文的 a/b 字尾，例如 Jimenez-2024、Chen-Jiang-2025、Chen-2026a、DaSilva-2025、Anthropic-2025；字母標籤式寫標籤（JYW+24）。
+- 作者-年份式、字母標籤式的文獻引用寫成連結 [文字](#cite:鍵)，鍵和參考文獻條目的 id 同一個寫法，例如 [Jimenez et al. (2024)](#cite:Jimenez-2024)；括號裡有幾條就各寫一個連結，方括號留在連結外：[[Jimenez et al., 2024](#cite:Jimenez-2024), [Chen and Jiang, 2025](#cite:Chen-Jiang-2025)]。材料裡指向參考文獻的 [文字](#) 也這樣補上鍵；一處引用被拆成幾個 [文字](#)（作者和年份分開鏈）時合成一個連結。編號式引用照舊寫 [13]，不寫連結。
+- 腳註與參考文獻獨立：文獻引用使用 [13]，腳註標記使用 [^13]（13 換成原編號；符號腳註照原符號寫，如 [^*]、[^†]），en/zh 兩邊保持一致，不要混用。材料里程式已按 PDF 標出的 [^…] 照錄在原位。腳註內容單獨輸出 para 塊，加 "role":"footnote","num":"13"（符號腳註寫 "num":"*" 這樣的原符號），page 填腳註所在頁；塊的 en/zh 只放腳註正文，不重複編號。腳註不得放入 references 陣列，也不能當頁尾丟棄。同號文獻與腳註可以同時存在；不確定時保留原標記，不猜。標題、作者、單位裡不寫腳註標記。
+- 題註標為 Fig. 或 Figure 的程式碼示例也要按圖保留：輸出帶原圖編號和題注的 figure 塊，按圖塊規則處理裁剪框。
+- 其餘程式碼和虛擬碼用 para 塊，en 中用 Markdown 程式碼圍欄包住程式碼，用空格和換行還原原頁縮排，原樣保留符號；題注放在圍欄外。不要輸出 code 或 listing 型別，不要在程式碼裡插句子分界 ‖。原文給它編了號（Listing 3、Algorithm 1）時，這塊加 "role":"listing" 或 "role":"algorithm"，num 填對應編號。
+- 看不清的地方寫“[unclear, see page N]”，不要猜。
+- 頁首、頁尾、頁碼、arXiv 側邊水印不要輸出。"""
 
-SCHEMA_EN = """输出格式：只输出一个 JSON 对象，不要任何别的文字。
+SCHEMA_EN = """輸出格式：只輸出一個 JSON 物件，不要任何別的文字。
 {
-  "meta": {"title_en": "", "authors": "作者, 用逗号分隔", "affiliation": "", "date": "", "venue": ""},   // 只有包含第 1 页时才写
-  "references": [{"id": "1", "text": "原文条目"}],             // 本批出现参考文献列表时才写
+  "meta": {"title_en": "", "authors": "作者, 用逗號分隔", "affiliation": "", "date": "", "venue": ""},   // 只有包含第 1 頁時才寫
+  "references": [{"id": "1", "text": "原文條目"}],             // 本批出現參考文獻列表時才寫
   "blocks": [ ... ]
 }
-块（每块都要 id、type、page；page 是这块在原 PDF 中开始的页码；文字只写 en，不写 zh）：
-- {"id":"p3-2","type":"para","page":3,"en":"原文（行内数学也写成 $TeX$）"}   摘要段落加 "role":"abstract"；紧接在公式后的半句（如 where …）加 "cont": true
-- {"id":"s2-1","type":"heading","page":2,"level":1或2,"num":"2.1","en":"Independent questions"}   附录标题加 "appendix": true，摘要标题 num 留空
+塊（每塊都要 id、type、page；page 是這塊在原 PDF 中開始的頁碼；文字只寫 en，不寫 zh）：
+- {"id":"p3-2","type":"para","page":3,"en":"原文（行內數學也寫成 $TeX$）"}   摘要段落加 "role":"abstract"；緊接在公式後的半句（如 where …）加 "cont": true
+- {"id":"s2-1","type":"heading","page":2,"level":1或2,"num":"2.1","en":"Independent questions"}   附錄標題加 "appendix": true，摘要標題 num 留空
 - {"id":"p2-5","type":"list","page":2,"ordered":true,"items":[{"en":"…"}]}
-- {"id":"eq1","type":"math","page":3,"tex":"…","tag":"1"}   没有编号不写 tag；多行用 \\begin{aligned}…\\end{aligned}
+- {"id":"eq1","type":"math","page":3,"tex":"…","tag":"1"}   沒有編號不寫 tag；多行用 \\begin{aligned}…\\end{aligned}
 - {"id":"tab2","type":"table","page":3,"num":"2","head":[["Method","Questions","…"]],"rows":[["MATH","5,000","65.5%\\n(0.7%)"]],"align":"lrr","caption_en":"Table 2: …"}
 - {"id":"fig1","type":"figure","page":4,"num":"1","src":"","box":[0.1,0.2,0.9,0.8],"caption_en":"Figure 1: …"}
 - {"id":"refs","type":"references","page":10,"en":"References"}
-id 规则：段落 p{页}-{序号}，标题 s{编号，点换成横线}，公式 eq{编号} 或 eq-p{页}-{序号}，表 tab{编号}，图 fig{编号}。
-注意 JSON 里 TeX 的反斜杠要写两个（\\\\frac、\\\\text、\\\\bar）。字符串里的英文双引号要转义成 \\"。表格和图按它在原页上的位置排，不要挪到提到它的段落后面。"""
+id 規則：段落 p{頁}-{序號}，標題 s{編號，點換成橫線}，公式 eq{編號} 或 eq-p{頁}-{序號}，表 tab{編號}，圖 fig{編號}。
+注意 JSON 裡 TeX 的反斜槓要寫兩個（\\\\frac、\\\\text、\\\\bar）。字串裡的英文雙引號要轉義成 \\"。表格和圖按它在原頁上的位置排，不要挪到提到它的段落後面。"""
 
 
 def structure(ws: Workspace, pages: list[int], engine: str, next_head: str, skip_head: bool = False, peek=(),
@@ -48,20 +48,20 @@ def structure(ws: Workspace, pages: list[int], engine: str, next_head: str, skip
     see = ""
     if engine == "claude":
         imgs = "、".join(f"extract/page-{n:03d}.jpg" for n in pages)
-        see = f"\n先用 Read 工具看原页图 {imgs}，以原页为准核对公式、表格、上下标和阅读顺序（双栏论文按栏读）。抽取的文字只作参考。"
+        see = f"\n先用 Read 工具看原頁圖 {imgs}，以原頁為準核對公式、表格、上下標和閱讀順序（雙欄論文按欄讀）。抽取的文字只作參考。"
     elif engine == "attached":
-        see = "\n附上了这几页的原页图，以原页为准核对公式、表格和阅读顺序。"
+        see = "\n附上了這幾頁的原頁圖，以原頁為準核對公式、表格和閱讀順序。"
     see += peek_note(engine, pages, list(peek))
-    look = ("\n===== 下一页开头（只用来把本批最后一段补完整，其余不要输出）=====\n" + next_head) if next_head else ""
+    look = ("\n===== 下一頁開頭（本批末句沒說完就只補到那一句結束。後面的新句即使在同一段也歸下一批）=====\n" + next_head) if next_head else ""
     target = langs.of_paper(ws.load("paper").get("meta"))
-    lead = _target_prompt(f"你在把一篇学术论文的 PDF 整理成便于阅读的结构化原文（读者要直接读英文，不要翻译），这次只处理第 {', '.join(map(str, pages))} 页。{see}", target)
+    lead = _target_prompt(f"你在把一篇學術論文的 PDF 整理成便於閱讀的結構化原文（讀者要直接讀英文，不要翻譯），這次只處理第 {', '.join(map(str, pages))} 頁。{see}", target)
     rules_text = _target_prompt(RULES_EN, target)
     schema_text = _target_prompt(SCHEMA_EN, target)
     if isinstance(page_text_override, dict):
         body_text = _page_texts(ws, pages, overrides=page_text_override)
     elif page_text_override is not None:
         body_text = (
-            f"===== 第 {pages[0]} 页（本页片段，仅整理这段文字；公式和表格可能是乱的；**粗体**、*斜体*、[文字](#) 内部链接、[^…] 脚注标记按 PDF 标出）=====\n"
+            f"===== 第 {pages[0]} 頁（本頁片段，僅整理這段文字；公式和表格可能是亂的；**粗體**、*斜體*、[文字](#) 內部連結、[^…] 腳註標記按 PDF 標出）=====\n"
             + page_text_override
         )
     else:
@@ -71,7 +71,7 @@ def structure(ws: Workspace, pages: list[int], engine: str, next_head: str, skip
 
 
 def todo(blocks: list[dict]) -> dict[str, object]:
-    """这些块里还没有中文的地方：{键: 英文}。键同页面：块 id、id#caption、id#序号（表格仅翻译题注，表头与单元格保留原文）。"""
+    """這些塊裡還沒有中文的地方：{鍵: 英文}。鍵同頁面：塊 id、id#caption、id#序號（表格僅翻譯題注，表頭與單元格保留原文）。"""
     out: dict[str, object] = {}
     for b in blocks:
         t = b.get("type")
@@ -88,28 +88,28 @@ def todo(blocks: list[dict]) -> dict[str, object]:
 
 
 def fill(ws: Workspace, pages: list[int], items: dict[str, object], custom_prompt: str = "") -> str:
-    """给已经整理好的原文块补译文。"""
+    """給已經整理好的原文塊補譯文。"""
     urls = links.ensure(ws)
     records = [link for page in pages for link in urls.get(str(page), [])]
     items = {key: links.insert(value, records) if isinstance(value, str) else value for key, value in items.items()}
     first = 1 in pages
     target = langs.of_paper(ws.load("paper").get("meta"))
     name = langs.prompt_name(target)
-    meta = ('  "meta": {"title_zh": "", "short_zh": "' + ("不超过 12 字的短标题" if target in ("zh", "zh-TW") else "不超过 6 个词的短标题") + '"},   // 论文英文标题：'
+    meta = ('  "meta": {"title_zh": "", "short_zh": "' + ("不超過 12 字的短標題" if target in ("zh", "zh-TW") else "不超過 6 個詞的短標題") + '"},   // 論文英文標題：'
             + json.dumps(ws.load("paper").get("meta", {}).get("title_en", ""), ensure_ascii=False) + "\n") if first else ""
-    lead = _target_prompt(f"你在把一篇学术论文译成{name}。原文已经整理成块，这次只翻译第 {', '.join(map(str, pages))} 页上下面这些键对应的文字。", target)
-    sentence_rule = _target_prompt(f"- 英文里的 ‖ 是句子分界：译文在对应的句子交界处也插 ‖，个数和这条英文的一样。两句英文在{name}里要合成一句时，也在合并后最接近的位置插上。", target)
-    output_rule = _target_prompt("输出格式：只输出一个 JSON 对象，不要任何别的文字。", target)
-    glossary = _target_prompt("本批新出现的核心术语", target)
-    checks = _target_prompt("原文有问题时才写", target)
-    keys_rule = _target_prompt("下面每个键都要有，一个不漏", target)
-    tex_rule = _target_prompt("注意 JSON 里 TeX 的反斜杠要写两个（\\\\frac、\\\\text、\\\\bar）。", target)
-    content_rule = _target_prompt("要翻译的内容（键 → 英文）：", target)
+    lead = _target_prompt(f"你在把一篇學術論文譯成{name}。原文已經整理成塊，這次只翻譯第 {', '.join(map(str, pages))} 頁上下面這些鍵對應的文字。", target)
+    sentence_rule = _target_prompt(f"- 英文裡的 ‖ 是句子分界：譯文在對應的句子交界處也插 ‖，個數和這條英文的一樣。兩句英文在{name}裡要合成一句時，也在合併後最接近的位置插上。", target)
+    output_rule = _target_prompt("輸出格式：只輸出一個 JSON 物件，不要任何別的文字。", target)
+    glossary = _target_prompt("本批新出現的核心術語", target)
+    checks = _target_prompt("原文有問題時才寫", target)
+    keys_rule = _target_prompt("下面每個鍵都要有，一個不漏", target)
+    tex_rule = _target_prompt("注意 JSON 裡 TeX 的反斜槓要寫兩個（\\\\frac、\\\\text、\\\\bar）。", target)
+    content_rule = _target_prompt("要翻譯的內容（鍵 → 英文）：", target)
     return (lead + "\n\n" + f"{_context(ws, pages, new_blocks=False)}\n\n{rules(target, custom_prompt=custom_prompt)}\n"
             + (sentence_rule + "\n" if any(isinstance(v, str) and "‖" in v for v in items.values()) else "") + "\n"
             + output_rule + "\n{\n" + meta +
-            '  "glossary": [{"en": "standard error", "zh": "' + ("標準誤差" if target == "zh-TW" else "标准误差" if target == "zh" else name + "译名") + '"}],   // ' + glossary + '\n'
-            '  "checks": [{"anchor": "块 id", "quote": "译文里相关的几个字（可空）", "title": "一句话：哪里不对", "body": "具体说明和依据"}],   // ' + checks + '\n'
-            '  "zh": {"键": "' + name + '译文", …}   // ' + keys_rule + '\n}\n'
-            + tex_rule + ("字串內的中文引號請用「」或『』。" if target == "zh-TW" else "字符串里的中文引号用“”或「」。" if target == "zh" else "字符串里的英文双引号要转义。") + "\n\n"
+            '  "glossary": [{"en": "standard error", "zh": "' + ("標準誤差" if target == "zh-TW" else "标准误差" if target == "zh" else name + "譯名") + '"}],   // ' + glossary + '\n'
+            '  "checks": [{"anchor": "塊 id", "quote": "譯文裡相關的幾個字（可空）", "title": "一句話：哪裡不對", "body": "具體說明和依據"}],   // ' + checks + '\n'
+            '  "zh": {"鍵": "' + name + '譯文", …}   // ' + keys_rule + '\n}\n'
+            + tex_rule + ("字串內的中文引號請用「」或『』。" if target == "zh-TW" else "字串裡的中文引號用“”或「」。" if target == "zh" else "字串裡的英文雙引號要轉義。") + "\n\n"
             + content_rule + "\n" + json.dumps(items, ensure_ascii=False, indent=1))

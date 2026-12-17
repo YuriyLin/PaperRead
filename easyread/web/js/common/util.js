@@ -1,4 +1,4 @@
-/* 共用小工具。所有脚本共用全局 PR 命名空间（不打包、不用构建，也能内联成单文件离线版）。 */
+/* 共用小工具。所有指令碼共用全域性 PR 名稱空間（不打包、不用構建，也能內聯成單檔案離線版）。 */
 window.PR = window.PR || {};
 (function (PR) {
   "use strict";
@@ -19,8 +19,8 @@ window.PR = window.PR || {};
     return e;
   };
 
-  /* 译文语言的名字跟着界面语言写：中文界面“日语”，英文界面“Japanese” */
-  PR.TARGETS = [["zh-TW", PR.t("繁體中文（臺灣）")], ["zh", PR.t("简体中文")], ["ja", PR.t("日语")], ["ko", PR.t("韩语")], ["es", PR.t("西班牙语")], ["fr", PR.t("法语")], ["de", PR.t("德语")]];
+  /* 譯文語言的名字跟著介面語言寫：中文介面“日語”，英文介面“Japanese” */
+  PR.TARGETS = [["zh-TW", PR.t("繁體中文（臺灣）")], ["zh", PR.t("簡體中文")], ["ja", PR.t("日語")], ["ko", PR.t("韓語")], ["es", PR.t("西班牙語")], ["fr", PR.t("法語")], ["de", PR.t("德語")]];
   PR.targetName = (code) => (PR.TARGETS.find(([k]) => k === code) || PR.TARGETS[0])[1];
 
   function splitShort(text, isZh) {
@@ -57,8 +57,8 @@ window.PR = window.PR || {};
     return title.slice(0, maxLen - 1) + "…";
   };
 
-  /* 论文标题哪个当主标题：译文语言和界面语言一样时用译文标题（中文界面看中文译文），
-     否则用英文原标题，译文标题放第二行。short 是侧栏用的短标题 */
+  /* 論文標題哪個當主標題：譯文語言和介面語言一樣時用譯文標題（中文介面看中文譯文），
+     否則用英文原標題，譯文標題放第二行。short 是側欄用的短標題 */
   PR.titles = function (i) {
     const tr = i.title_zh || "", en = i.title_en || "", lang = i.target || "zh";
     const shortZh = (i.meta_override && i.meta_override.title_zh && !i.meta_override.short_zh)
@@ -72,7 +72,7 @@ window.PR = window.PR || {};
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   PR.escAttr = (s) => PR.esc(s).replace(/'/g, "&#39;");
 
-  /* 和 Python store.text_hash 一致：FNV-1a 32 位，按 UTF-16 码元 */
+  /* 和 Python store.text_hash 一致：FNV-1a 32 位，按 UTF-16 碼元 */
   PR.hashText = function (s) {
     let h = 0x811c9dc5;
     s = s || "";
@@ -99,9 +99,9 @@ window.PR = window.PR || {};
   PR.relTime = function (iso) {
     if (!iso) return "";
     const s = (Date.now() - new Date(iso)) / 1000;
-    if (s < 60) return PR.t("刚刚");
-    if (s < 3600) return PR.t("{n} 分钟前", { n: Math.floor(s / 60) });
-    if (s < 86400) return PR.t("{n} 小时前", { n: Math.floor(s / 3600) });
+    if (s < 60) return PR.t("剛剛");
+    if (s < 3600) return PR.t("{n} 分鐘前", { n: Math.floor(s / 60) });
+    if (s < 86400) return PR.t("{n} 小時前", { n: Math.floor(s / 3600) });
     if (s < 86400 * 30) return PR.t("{n} 天前", { n: Math.floor(s / 86400) });
     return new Date(iso).toLocaleDateString(PR.lang === "en" ? "en-US" : PR.lang === "zh-TW" ? "zh-TW" : "zh-CN");
   };
@@ -129,7 +129,7 @@ window.PR = window.PR || {};
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
   };
-  try { // 改名前（coread-*）存的偏好搬过来
+  try { // 改名前（coread-*）存的偏好搬過來
     Object.keys(localStorage).filter((k) => k.startsWith("coread-")).forEach((k) => {
       const nk = "easyread-" + k.slice(7);
       if (localStorage.getItem(nk) == null) localStorage.setItem(nk, localStorage.getItem(k));
@@ -137,7 +137,7 @@ window.PR = window.PR || {};
     });
   } catch (e) { /* ignore */ }
 
-  /* 偏好存到本机数据目录的 prefs.json（换浏览器、清缓存都还在）；localStorage 只当缓存。离线单文件版没有服务，只用缓存。 */
+  /* 偏好存到本機資料目錄的 prefs.json（換瀏覽器、清快取都還在）；localStorage 只當快取。離線單檔案版沒有服務，只用快取。 */
   let prefQueue = {}, prefT = null;
   PR.savePrefs = function (section, obj) {
     prefQueue[section] = Object.assign(prefQueue[section] || {}, obj);
@@ -148,12 +148,12 @@ window.PR = window.PR || {};
     clearTimeout(prefT);
     if (!PR.token || location.protocol === "file:" || !Object.keys(prefQueue).length) return;
     const body = prefQueue; prefQueue = {};
-    if (leaving) {  // 关页面、刷新时：keepalive 让请求在页面走掉后也能发完
+    if (leaving) {  // 關頁面、重新整理時：keepalive 讓請求在頁面走掉後也能發完
       fetch("/api/prefs", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Token": PR.token }, body: JSON.stringify(body) }).catch(() => {});
-    } else PR.api("/api/prefs", { method: "POST", body }).catch(() => { /* 下次改动再存 */ });
+    } else PR.api("/api/prefs", { method: "POST", body }).catch(() => { /* 下次改動再存 */ });
   }
   window.addEventListener("pagehide", () => flushPrefs(true));
-  /* 桌面版退出前会来问一句：把偏好和补存写回去再停后端（见 electron/main.cjs） */
+  /* 桌面版退出前會來問一句：把偏好和補存寫回去再停後端（見 electron/main.cjs） */
   if (window.easyreadDesktop && window.easyreadDesktop.onBeforeQuit) {
     window.easyreadDesktop.onBeforeQuit(() => Promise.all([flushPrefs(true), PR.flushProgress?.()]));
   }
@@ -169,7 +169,7 @@ window.PR = window.PR || {};
 
   PR.autosize = function (ta) { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
 
-  /* 图标：线性 20×20 */
+  /* 圖示：線性 20×20 */
   const P = {
     menu: "M3 5.5h14M3 10h14M3 14.5h9",
     sun: "M10 13.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM10 2v1.6M10 16.4V18M2 10h1.6M16.4 10H18M4.3 4.3l1.2 1.2M14.5 14.5l1.2 1.2M15.7 4.3l-1.2 1.2M5.5 14.5l-1.2 1.2",
@@ -214,7 +214,7 @@ window.PR = window.PR || {};
     paperclip: "M17.9 9.2l-7.7 7.7a5 5 0 0 1-7.1-7.1l7.1-7.1a3.3 3.3 0 0 1 4.7 4.7l-7.2 7.1a1.7 1.7 0 0 1-2.4-2.4l7.1-7.1",
     table: "M3.5 5h13v10h-13zM3.5 9h13M9 9v6",
   };
-  PR.HL_COLORS = [["yellow", PR.t("黄")], ["green", PR.t("绿")], ["blue", PR.t("蓝")], ["pink", PR.t("红")]];  // pink 历史上叫粉，现在画成红
+  PR.HL_COLORS = [["yellow", PR.t("黃")], ["green", PR.t("綠")], ["blue", PR.t("藍")], ["pink", PR.t("紅")]];  // pink 歷史上叫粉，現在畫成紅
   PR.logo = (cls) => '<img class="mark' + (cls ? " " + cls : "") + '" src="/web/paperread-mark.png" width="26" height="26" alt="">';
   PR.icon = (name, cls) => '<svg class="i' + (cls ? " " + cls : "") + '" viewBox="0 0 20 20" aria-hidden="true"><path d="' + (P[name] || "") + '"/></svg>';
   PR.icons = { menu: PR.icon("menu"), edit: PR.icon("edit", "sm"), note: PR.icon("note", "sm") };
@@ -225,19 +225,19 @@ window.PR = window.PR || {};
     const read = typeof jobOrMsg === "object" && jobOrMsg ? !!jobOrMsg.read : false;
     const isEn = PR.lang === "en";
     if (!raw) {
-      if (typeof jobOrMsg === "object" && jobOrMsg && jobOrMsg.state === "queued") return PR.t("排队中");
-      return PR.t("处理中");
+      if (typeof jobOrMsg === "object" && jobOrMsg && jobOrMsg.state === "queued") return PR.t("排隊中");
+      return PR.t("處理中");
     }
     const trimmed = raw.trim();
     const direct = PR.t(trimmed);
     if (direct !== trimmed) return direct;
 
-    const pageMatch = trimmed.match(/^(正在(?:翻译|翻譯)|正在整理原文|Translating|Processing original)\s*(.*)$/);
+    const pageMatch = trimmed.match(/^(正在(?:翻譯|翻譯)|正在整理原文|Translating|Processing original)\s*(.*)$/);
     if (pageMatch) {
       const verbRaw = pageMatch[1];
       const rest = pageMatch[2].trim();
       const isRead = read || verbRaw.includes("整理") || verbRaw.includes("original"); // i18n-ok: message keyword parsing
-      const verb = isEn ? (isRead ? "Processing original" : "Translating") : (isRead ? PR.t("正在整理原文") : PR.t("正在翻译"));
+      const verb = isEn ? (isRead ? "Processing original" : "Translating") : (isRead ? PR.t("正在整理原文") : PR.t("正在翻譯"));
       if (!rest) return verb;
 
       const ranges = [];
@@ -254,7 +254,7 @@ window.PR = window.PR || {};
           const pageWord = ranges.length > 1 || ranges.some(r => r.b) ? "pages" : "page";
           return `${verb} ${pageWord} ${formattedRanges}`;
         } else {
-          const formattedRanges = ranges.map(r => r.b ? PR.t("第 {a}–{b} 页", { a: r.a, b: r.b }) : PR.t("第 {page} 页", { page: r.a })).join(PR.t("、"));
+          const formattedRanges = ranges.map(r => r.b ? PR.t("第 {a}–{b} 頁", { a: r.a, b: r.b }) : PR.t("第 {page} 頁", { page: r.a })).join(PR.t("、"));
           return verb + formattedRanges;
         }
       }
@@ -285,11 +285,11 @@ window.PR = window.PR || {};
   PR.errorText = function (error) {
     const message = error && error.message != null ? String(error.message) : String(error || "");
     if (error instanceof TypeError && /^(failed to fetch|networkerror when attempting to fetch resource\.?|load failed|network request failed)$/i.test(message.trim()))
-      return PR.t("无法连接到 PaperRead 本地服务。请确认 PaperRead 正在运行后重试。");
+      return PR.t("無法連線到 PaperRead 本地服務。請確認 PaperRead 正在執行後重試。");
     return message;
   };
 
-  /* 服务接口：写操作带页面加载时拿到的令牌 */
+  /* 服務介面：寫操作帶頁面載入時拿到的令牌 */
   PR.api = async function (path, opts) {
     opts = opts || {};
     const headers = Object.assign({}, opts.headers || {});
@@ -310,23 +310,23 @@ window.PR = window.PR || {};
           }
         } catch (_) {}
       }
-      throw new Error(data.error || PR.t("请求失败 {status}", { status: r.status }));
+      throw new Error(data.error || PR.t("請求失敗 {status}", { status: r.status }));
     }
     return data;
   };
 
-  /* 主题：文献库和阅读页共用 */
+  /* 主題：文獻庫和閱讀頁共用 */
   PR.applyTheme = function (theme) {
     const dark = theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   };
 
-  /* 简单事件总线 */
+  /* 簡單事件匯流排 */
   const subs = {};
   PR.on = (ev, fn) => (subs[ev] = subs[ev] || []).push(fn);
   PR.emit = (ev, data) => (subs[ev] || []).forEach((fn) => { try { fn(data); } catch (e) { console.error(e); } });
 
-  /* 通用下拉菜单：items = [{label, icon, kbd, fn} | "-"] */
+  /* 通用下拉選單：items = [{label, icon, kbd, fn} | "-"] */
   PR.menu = function (anchorOrPoint, items) {
     let m = PR.$("#ctxmenu");
     if (!m) { m = PR.el("div", { id: "ctxmenu", class: "menu" }); document.body.appendChild(m); }
@@ -336,7 +336,7 @@ window.PR = window.PR || {};
     m.onclick = (e) => {
       const b = e.target.closest("[data-i]"); if (!b) return;
       const r = m.getBoundingClientRect();
-      PR.lastMenuAt = { x: r.left, y: r.top };  // 菜单项要确认时，确认框就出在菜单原来的位置
+      PR.lastMenuAt = { x: r.left, y: r.top };  // 選單項要確認時，確認框就出在選單原來的位置
       PR.closeMenu(); items[+b.dataset.i].fn();
       setTimeout(() => (PR.lastMenuAt = null), 0);
     };

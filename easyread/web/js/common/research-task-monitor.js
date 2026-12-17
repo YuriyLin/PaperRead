@@ -215,13 +215,13 @@
     if (running) {
       nextStepText = PR.t("可繼續閱讀或在背景等待，完成後將自動通知。");
     } else if (task.state === "completed") {
-      nextStepText = PR.t("可立即查看詳細分析與原文依據。");
+      nextStepText = PR.t("可立即檢視詳細分析與原文依據。");
     } else if (task.state === "failed" || task.state === "interrupted") {
       nextStepText = task.error_reason ? (PR.t("失敗原因：") + PR.t(task.error_reason)) : PR.t("可重試任務或檢查模型設定。");
     }
 
     const preservedHint = task.preserved_previous
-      ? '<div class="pr-task-preserved-hint">' + PR.t("已保留先前分析結果與輸入內容，可直接查看或重試。") + '</div>'
+      ? '<div class="pr-task-preserved-hint">' + PR.t("已保留先前分析結果與輸入內容，可直接檢視或重試。") + '</div>'
       : '';
 
     const modalTasks = getModalTasks();
@@ -232,9 +232,9 @@
     const controls = running
       ? '<button class="btn line" type="button" data-task-continue>' + PR.t("繼續使用") + '</button>' + (task.state === "cancelling" ? '' : '<button class="btn danger" type="button" data-task-cancel>' + PR.t("取消分析") + '</button>')
       : task.state === "completed"
-        ? '<button class="btn accent" type="button" data-task-view>' + PR.t("查看結果") + '</button><button class="btn line" type="button" data-task-continue>' + PR.t("關閉") + '</button>'
+        ? '<button class="btn accent" type="button" data-task-view>' + PR.t("檢視結果") + '</button><button class="btn line" type="button" data-task-continue>' + PR.t("關閉") + '</button>'
         : (task.state === "failed" || task.state === "interrupted")
-          ? (task.preserved_previous ? '<button class="btn line" type="button" data-task-view>' + PR.t("查看前次結果") + '</button>' : '') +
+          ? (task.preserved_previous ? '<button class="btn line" type="button" data-task-view>' + PR.t("檢視前次結果") + '</button>' : '') +
             '<button class="btn accent" type="button" data-task-retry>' + PR.t("返回重試") + '</button>' +
             '<button class="btn line" type="button" data-task-settings>' + PR.t("檢查模型設定") + '</button>' +
             '<button class="btn line" type="button" data-task-continue>' + PR.t("關閉") + '</button>'
@@ -361,7 +361,7 @@
     const isDeepAnalysis = type === "deep-analysis";
     const title = completed ? taskCompletedTitle(type) :
       task.state === "interrupted" ? PR.t("分析已中斷") : PR.t("分析未完成");
-    const actionLabel = completed ? PR.t("查看結果") : PR.t("返回重試");
+    const actionLabel = completed ? PR.t("檢視結果") : PR.t("返回重試");
     PR.toast(esc(title) + (task.message ? " · " + esc(PR.t(task.message)) : ""), {
       label: actionLabel,
       fn: () => {
