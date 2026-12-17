@@ -7,10 +7,11 @@
   PR.toggleResearch = function (force) {
     const wasOpen = PR.researchOpen();
     const open = force == null ? !wasOpen : Boolean(force);
+    const seqBefore = renderSeq;
     if (open) PR.openSide("research");
     else if (PR.closeDockTab) PR.closeDockTab("research");
     else PR.openSide(null);
-    if (open && !PR.$("#researchpanel")?.children.length) render();
+    if (open && seqBefore === renderSeq && (!wasOpen || !PR.$("#researchpanel")?.children.length)) render();
   };
 
   function paperTitle() { return S.paper?.meta?.title_zh || S.paper?.meta?.title_en || PR.t("這篇論文"); }
