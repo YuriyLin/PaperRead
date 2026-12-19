@@ -3,6 +3,7 @@
   "use strict";
   const selector = "#paper .figure-media img, #paper .orig-page img, .dock-resource .media-image img";
   let dialog, image, viewport, label, pinBtn, origin, scale = 1, drag, pendingPage = false, pendingBox = null, currentBlockId = "";
+  let stopDetail;
   function setScale(next, center) {
     if (!image.naturalWidth) return;
     const old = scale;
@@ -52,7 +53,7 @@
     dialog = document.createElement("dialog");
     dialog.className = "figure-viewer";
     dialog.setAttribute("aria-label", PR.t("檢視圖片"));
-    dialog.innerHTML = '<div class="figure-viewer-tools"><button class="btn icon" data-zoom="out" aria-label="' + PR.t("縮小圖片") + '">−</button><span class="figure-viewer-scale" aria-live="polite"></span><button class="btn icon" data-zoom="in" aria-label="' + PR.t("放大圖片") + '">+</button><button class="btn sm" data-zoom="fit">' + PR.t("適合視窗") + '</button><button class="btn sm" data-zoom="actual">100%</button><span class="grow"></span><button class="btn sm line" data-zoom="pin" hidden>' + PR.t("在側欄開啟") + '</button><button class="btn icon" data-zoom="close" aria-label="' + PR.t("關閉") + '">×</button></div><div class="figure-viewer-scroll" tabindex="0"><div class="figure-viewer-canvas"><img alt="" draggable="false"></div></div>';
+    dialog.innerHTML = '<div class="figure-viewer-tools"><button class="btn icon" data-zoom="out" aria-label="' + PR.t("縮小圖片") + '">−</button><span class="figure-viewer-scale" aria-live="polite"></span><button class="btn icon" data-zoom="in" aria-label="' + PR.t("放大圖片") + '">+</button><button class="btn sm" data-zoom="fit">' + PR.t("適合視窗") + '</button><button class="btn sm" data-zoom="actual">100%</button><span class="grow"></span><button class="btn sm line" data-zoom="pin" hidden>' + PR.t("在側欄開啟") + '</button><button class="btn icon" data-zoom="close" aria-label="' + PR.t("關閉") + '">×</button></div><div class="figure-viewer-scroll" tabindex="0"><div class="figure-viewer-canvas"><div class="pdf-page-surface"><img alt="" draggable="false"></div></div></div>';
     document.body.appendChild(dialog);
     image = dialog.querySelector("img");
     viewport = dialog.querySelector(".figure-viewer-scroll");
@@ -60,7 +61,13 @@
     pinBtn = dialog.querySelector('[data-zoom="pin"]');
     image.onload = applyInitialView;
     image.onerror = () => { dialog.close(); PR.toast(PR.t("圖片未能載入，請檢視原頁")); };
-    dialog.addEventListener("close", () => { drag = null; origin?.focus({ preventScroll: true }); });
+    dialog.addEventListener("close", () => {
+      if (dialog.open) return;
+      stopDetail?.();
+      stopDetail = null;
+      drag = null;
+      origin?.focus({ preventScroll: true });
+    });
     dialog.addEventListener("click", e => {
       const action = e.target.closest("[data-zoom]")?.dataset.zoom;
       if (action === "close") dialog.close();
@@ -126,7 +133,10 @@
       pinBtn.hidden = !canPin;
     }
     image.alt = customAlt || source.alt || PR.t("檢視圖片");
+    stopDetail?.();
     image.src = customSrc || source.currentSrc || source.src;
+    const page = source.dataset?.zoomPage || source.closest?.(".orig-page")?.id?.slice(5);
+    stopDetail = PR.watchPdfPage?.(image, Number(page));
     scale = 1;
     dialog.showModal();
     if (image.complete && image.naturalWidth) applyInitialView();

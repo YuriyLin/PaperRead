@@ -330,7 +330,13 @@
   };
 
   /* 還沒譯的頁：放原頁圖，邊譯邊讀 */
-  const origFig = (p) => '<figure class="orig-page" id="orig-' + p.n + '"><figcaption>' + PR.t("原文第 {n} 頁", { n: p.n }) + '</figcaption><img loading="lazy" src="' + PR.imageUrl(p.img) + '" alt="' + PR.t("原文第 {n} 頁", { n: p.n }) + '"></figure>';
+  function origFig(p) {
+    const label = PR.t("原文第 {n} 頁", { n: p.n });
+    const zoom = '<button type="button" class="btn sm" data-zoom-page="' + p.n + '">' +
+      PR.icon("search", "sm") + PR.t("放大 PDF") + '</button>';
+    return '<figure class="orig-page" id="orig-' + p.n + '"><figcaption>' + label + zoom +
+      '</figcaption><img loading="lazy" src="' + PR.imageUrl(p.img) + '" alt="' + label + '"></figure>';
+  }
   const failedOf = () => ((S.job || {}).state === "partial" && S.job.failed) || {};
   const jobRunning = () => ["queued", "running"].includes((S.job || {}).state);
   const reading = () => !!((S.job || {}).read || ((S.paper.translation || {}).en_pages || []).length);  // 這篇是隻讀原文
@@ -494,6 +500,7 @@
       if (oldTail) oldTail.replaceWith(wrap.firstChild);
       else paper.insertAdjacentElement("beforeend", wrap.firstChild);
     } else if (oldTail) oldTail.remove();
+    PR.emit("pending-pages");
   };
 
   /* 保持閱讀位置不動地整頁重排，並保留已測量高度與展開狀態 */

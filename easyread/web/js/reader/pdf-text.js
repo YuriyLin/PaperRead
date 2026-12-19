@@ -79,13 +79,21 @@
     }
     const root = document.createElement("div"); root.className = "pdf-text-layer";
     root.setAttribute("aria-label", PR.t("第 {page} 頁文字，可選擇和複製", {page:number}));
-    states.set(root, {page, loading:false, visible:false});
+    const stopDetail = PR.watchPdfPage?.(image, number);
+    states.set(root, {page, loading:false, visible:false, stopDetail});
     surface.append(root); roots.add(root); resize.observe(root); observer.observe(root);
   };
-  PR.on("rendered", () => {
-    for (const root of roots) if (!root.isConnected) { observer.unobserve(root); resize.unobserve(root); roots.delete(root); }
+  function attachPages() {
+    for (const root of roots) if (!root.isConnected) {
+      states.get(root).stopDetail?.();
+      observer.unobserve(root);
+      resize.unobserve(root);
+      roots.delete(root);
+    }
     PR.$$("#paper .orig-page").forEach(parent => PR.attachPdfText(parent, parent.querySelector("img"), Number(parent.id.slice(5))));
-  });
+  }
+  PR.on("rendered", attachPages);
+  PR.on("pending-pages", attachPages);
   document.addEventListener("copy", event => {
     const selection = getSelection();
     if (!event.clipboardData || !selection || selection.isCollapsed || !selection.rangeCount) return;
