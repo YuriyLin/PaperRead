@@ -239,9 +239,10 @@ table.tbl td .sub { color: var(--ink-3); }
 
 .pending-pages.gap .pending { margin-top: 1.5em; }
 .orig-page { margin: 0 0 2em; }
-.orig-page figcaption { font: 12.5px var(--ui); color: var(--ink-3); margin-bottom: 6px; }
+.orig-page figcaption { display: flex; align-items: center; justify-content: space-between; font: 12.5px var(--ui); color: var(--ink-3); margin-bottom: 6px; }
 .orig-page img { width: 100%; display: block; background: #fff; box-shadow: 0 0 0 1px var(--rule), 0 4px 14px rgba(0,0,0,.06); }
 .pdf-page-surface { position: relative; }
+.pdf-detail { position: absolute; pointer-events: none; }
 .pdf-text-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
 .pdf-text-content { position: absolute; left: 0; top: 0; transform-origin: 0 0; color: transparent; font-family: sans-serif; }
 .pdf-text-content span { position: absolute; white-space: pre; transform-origin: 0 0; cursor: text; user-select: text; }
