@@ -81,7 +81,8 @@
   }
 
   PR.marginWide = () => window.matchMedia("(min-width: 1240px)").matches &&
-    !document.body.classList.contains("side-open") && !document.body.classList.contains("no-margin");
+    !document.body.classList.contains("side-open") && !document.body.classList.contains("no-margin") &&
+    !document.body.classList.contains("bi-columns");
   PR.dualMarginWide = () => {
     const root = getComputedStyle(document.documentElement);
     const needed = parseFloat(root.getPropertyValue("--fs")) * parseFloat(root.getPropertyValue("--measure")) +

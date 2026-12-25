@@ -13,12 +13,15 @@
   /* 面板滑出的同時正文就讓位：重排只要幾十毫秒（fitWide 不再重量公式），不必等面板滑完再跳一下。 */
   PR.setSideSpace = function (open) {
     if (body.classList.contains("side-open") === open) return;
+    const wasColumns = body.classList.contains("bi-columns");
     const anchor = PR.readingBlock && PR.readingBlock();
     const node = anchor && document.getElementById("b-" + anchor);
     const before = node ? node.getBoundingClientRect().top : 0;
     body.classList.toggle("side-open", open);
+    if (PR.prefs) PR.syncBiColumns?.();
     PR.fitWide(); PR.renderMargin();
-    if (node) window.scrollBy(0, node.getBoundingClientRect().top - before);  // 重排後還停在剛才讀的地方
+    if (PR.restoreReadingAnchor) PR.restoreReadingAnchor(node, before, wasColumns);
+    else if (node) window.scrollBy(0, node.getBoundingClientRect().top - before);  // 重排後還停在剛才讀的地方
   };
 
   const isPagesOpen = () => (PR.dockVisible ? PR.dockVisible("pages") : PR.side === "pages");

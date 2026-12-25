@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 
 from . import sentences
 from .glossary import merge_glossary
@@ -48,17 +49,33 @@ def block_shape_problem(block: dict) -> str | None:
     return None
 
 
+_PAGE_RANGE_RE = re.compile(r"^\s*(\d+)\s*(?:-\s*(\d+)\s*)?$")
+
+
 def parse_pages(spec) -> list[int]:
-    if isinstance(spec, list):
-        return [int(x) for x in spec]
+    if isinstance(spec, (list, tuple, set)):
+        out = []
+        for x in spec:
+            if isinstance(x, bool) or not isinstance(x, int) or x < 1:
+                raise ValueError(tr("頁碼格式不正確，請輸入例如 12-14 或 3, 5-7"))
+            out.append(x)
+        return sorted(set(out))
+    normalized = str(spec or "").replace("–", "-").replace("—", "-").replace("~", "-").replace("～", "-")  # i18n-ok
+    normalized = normalized.replace("，", ",").replace("、", ",").replace(";", ",")  # i18n-ok
     out = []
-    for part in str(spec or "").split(","):
-        if "-" in part:
-            a, b = part.split("-")
-            out += list(range(int(a), int(b) + 1))
-        elif part.strip():
-            out.append(int(part))
-    return out
+    for part in normalized.split(","):
+        token = part.strip()
+        if not token:
+            continue
+        m = _PAGE_RANGE_RE.match(token)
+        if not m:
+            raise ValueError(tr("頁碼格式不正確，請輸入例如 12-14 或 3, 5-7"))
+        a = int(m.group(1))
+        b = int(m.group(2)) if m.group(2) is not None else a
+        if a < 1 or b < 1 or a > b:
+            raise ValueError(tr("頁碼格式不正確，請輸入例如 12-14 或 3, 5-7"))
+        out.extend(range(a, b + 1))
+    return sorted(set(out))
 
 
 def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_only: bool = False, drop_ids=None,

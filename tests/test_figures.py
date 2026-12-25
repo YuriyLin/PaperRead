@@ -1,5 +1,7 @@
 """圖塊裁切、自動補截與手動重框測試。"""
+import hashlib
 import json
+import os
 import tempfile
 import threading
 import unittest
@@ -17,7 +19,11 @@ class FigureTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        self.write_pdf()
+
+    def write_pdf(self, width=100):
         writer = PdfWriter()
+        writer.add_blank_page(width=width, height=100)
         writer.add_blank_page(width=100, height=100)
         writer.write(self.root / "source.pdf")
 
@@ -183,6 +189,43 @@ class FigureTest(unittest.TestCase):
                 conn.close()
             srv.shutdown()
             srv.server_close()
+
+    def synced_figure(self):
+        ws = Workspace(self.root)
+        auto_block = {"id": "fig1", "type": "figure", "page": 1, "src": ""}
+        write_json_atomic(self.root / "paper.json", {"meta": {"page_count": 2}, "blocks": [auto_block]})
+        write_json_atomic(self.root / "layout.json", {"fig1": {"page": 1, "box": [.1, .1, .8, .8]}})
+        self.assertEqual(figures.fill(ws), 1)
+        ws.update("paper", lambda p: p["meta"].update(source_sha256=hashlib.sha256(ws.source_pdf.read_bytes()).hexdigest()))
+        stat = ws.source_pdf.stat()
+        os.utime(ws.source_pdf, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10_000_000_000))
+        return ws
+
+    def test_sync_timestamp_change_preserves_existing_crop(self):
+        ws = self.synced_figure()
+        before = ws.paper_path.read_bytes()
+        self.assertEqual(figures.fill(ws), 0)
+        self.assertEqual(ws.paper_path.read_bytes(), before)
+
+    def test_sync_does_not_mask_changed_pdf_page_box_or_missing_crop(self):
+        for change in ("pdf", "page", "box", "missing"):
+            with self.subTest(change=change):
+                ws = self.synced_figure()
+                old = ws.load("paper")["blocks"][0]
+                if change == "pdf":
+                    stat = ws.source_pdf.stat()
+                    self.write_pdf(width=150)
+                    os.utime(ws.source_pdf, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+                elif change == "page":
+                    ws.update("layout", lambda layout: layout["fig1"].update(page=2))
+                elif change == "box":
+                    ws.update("layout", lambda layout: layout["fig1"].update(box=[.1, .3, .7, .9]))
+                else:
+                    (ws.root / old["src"]).unlink()
+                self.assertEqual(figures.fill(ws), 1)
+                new = ws.load("paper")["blocks"][0]
+                self.assertNotEqual(new["src"], old["src"])
+                self.assertTrue((ws.root / new["src"]).is_file())
 
 
 if __name__ == "__main__":

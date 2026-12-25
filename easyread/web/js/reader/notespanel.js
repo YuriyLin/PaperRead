@@ -37,7 +37,7 @@
       if (b.type === "heading" || b.type === "references") cur = b;
       if (b.id === id) break;
     }
-    return cur ? (cur.num ? cur.num + " " : "") + PR.plain(PR.textFor(cur.id) || cur.zh) : PR.t("論文開頭");
+    return cur ? PR.headingLabel(cur) : PR.t("論文開頭");
   }
   PR.sectionOf = sectionOf;
 
@@ -85,7 +85,7 @@
       }
     }
   }
-  const smartSections = () => (PR.headings || []).filter((h) => h && h.id).map((h) => ({ id: h.id, label: (h.num ? h.num + " " : "") + PR.plain(PR.textFor(h.id) || h.zh || h.en || "") }));
+  const smartSections = () => (PR.headings || []).filter((h) => h && h.id).map((h) => ({ id: h.id, label: PR.headingLabel(h) }));
 
   function smartColorLegend() {
     const highlighters = [
@@ -495,8 +495,10 @@
       return;
     }
     if (e.target.closest("[data-smart-cancel]") && smartJob) {
+      const cancellingJob = smartJob;
       try { await PR.api("/api/p/" + encodeURIComponent(PR.pid) + "/smart-annotate-cancel", { method: "POST", body: { job: smartJob.id } }); }
       catch (error) { PR.toast(PR.errorText(error)); }
+      if (PR.researchTaskMonitor?.track) PR.researchTaskMonitor.track({ ...cancellingJob, state: "cancelled", paper_id: PR.pid }, false);
       smartJob = null;
       updateSmartNotesIndicator(false);
       PR.renderNotesPanel();

@@ -4,8 +4,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from .. import chat_models, config, prefs
 from ..i18n import tr
-from . import comparison, proposals, tasks
-from .store import normalize_folders, set_vault, settings, vault_path
+from . import matrix, proposals, tasks
+from .store import clear_vault, normalize_folders, set_vault, settings, vault_path
 
 PREFIX = "/api/research/v1"
 
@@ -28,11 +28,13 @@ def get(app, request_path: str):
                   for item in chat_models.models(cfg)]
         return {"vault": str(vault) if vault else "", "configured": bool(vault), "model": settings().get("model") or (cfg.get("chat") or {}).get("default", ""),
                 "models": models, "papers": len(app.lib.all()), "scope_id": scope,
-                "tasks": tasks.list_tasks(scope=scope),
-                "pending_comparison": proposals.latest_pending_comparison(),
-                "latest_comparison": proposals.latest_comparison()}
-    if endpoint == "/comparisons":
-        return {"comparisons": proposals.list_comparisons()}
+                "tasks": tasks.list_tasks(scope=scope)}
+    if endpoint == "/reports":
+        return {"reports": matrix.list_reports(app.lib)}
+    if endpoint.startswith("/reports/"):
+        report_id = endpoint[len("/reports/"):]
+        if report_id and "/" not in report_id:
+            return matrix.get_report(app.lib, report_id)
     if endpoint.startswith("/tasks/"):
         task = tasks.get(endpoint.rsplit("/", 1)[1], scope=tasks.scope_id(app.lib.root))
         if task is None:
@@ -47,6 +49,9 @@ def post(app, endpoint: str, body: dict):
     if endpoint == "/setup":
         path = set_vault(str(body.get("vault") or "").strip(), body.get("folders"))
         return {"vault": str(path), "configured": True, "notes": proposals.list_notes()}
+    if endpoint == "/vault/clear":
+        clear_vault()
+        return {"vault": "", "configured": False}
     if endpoint == "/settings":
         patch = {}
         if "model" in body:
@@ -69,12 +74,15 @@ def post(app, endpoint: str, body: dict):
         if task is None:
             raise ValueError(tr("找不到這個研究工作。"))
         return task
-    if endpoint == "/comparison":
-        return comparison.start(app.lib, body.get("paper_ids"), body.get("dimensions"),
-                                str(body.get("focus") or ""), str(body.get("model") or ""))
-    if endpoint.startswith("/proposals/") and endpoint.endswith("/title"):
-        identity = endpoint.split("/")[-2]
-        return proposals.rename(identity, str(body.get("title") or ""))
+    if endpoint.startswith("/reports/"):
+        parts = endpoint.strip("/").split("/")
+        if len(parts) == 3 and parts[1]:
+            if parts[2] == "title":
+                return matrix.rename_report(app.lib, parts[1], str(body.get("title") or ""))
+            if parts[2] == "delete":
+                return matrix.delete_report(app.lib, parts[1])
+            if parts[2] == "export-obsidian":
+                return matrix.export_report_to_obsidian(app.lib, parts[1])
     if endpoint.startswith("/proposals/") and endpoint.endswith("/review"):
         identity = endpoint.split("/")[-2]
         return proposals.decide(identity, str(body.get("decision") or "") == "accept")

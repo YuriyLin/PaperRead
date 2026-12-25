@@ -146,57 +146,6 @@ def create(title: str, kind: str, task: str, library, model: str = "", paper_id:
     return _public_proposal(proposal)
 
 
-def from_comparison(title: str, body: str, papers: list[dict], model: str, model_usage: dict) -> dict:
-    """Stage a new comparison note; only decide() may write it to the Vault."""
-    root = vault_path()
-    if root is None:
-        raise ValueError(tr("請先設定 Obsidian Vault 資料夾。"))
-    paper_links = []
-    papers_dirs = [root / "Research" / "Papers", root / "Research" / "01-論文分析"]
-    def normalize(value: str) -> str:
-        return " ".join(value.casefold().split())
-
-    paper_notes = []
-    for papers_dir in papers_dirs:
-        if papers_dir.is_dir():
-            paper_notes.extend(papers_dir.rglob("*.md"))
-    for note in paper_notes:
-        try:
-            text = note.read_text(encoding="utf-8-sig")
-        except (OSError, UnicodeError):
-            continue
-        meta, note_body = metadata(text)
-        note_title = next((match.group(1).strip() for line in note_body.splitlines()
-                           if (match := re.match(r"^#\s+(.+)$", line))), note.stem)
-        linked_by_hash = meta.get("type") == "paper" and any(
-            item.get("sha256") and item["sha256"] in text for item in papers)
-        linked_by_title = any(normalize(note_title) in {
-            normalize(item.get("title") or ""), normalize(item.get("title_en") or ""),
-            normalize(item.get("title_zh") or ""),
-        } - {""} for item in papers)
-        if linked_by_hash or linked_by_title:
-            paper_links.append(f"- [[{Path(_relative(root, note)).with_suffix('').as_posix()}]]")
-    if paper_links:
-        body = body.rstrip() + "\n\n## 相關單篇筆記\n\n" + "\n".join(sorted(set(paper_links)))
-    title = re.sub(r"[\r\n\t]", " ", title).strip()[:100] or "論文比較"
-    extra = {"source_papers": [f"sha256:{item['sha256']}" for item in papers if item.get("sha256")],
-             "comparison_model": model}
-    content = new_note("comparison", title, body, extra)
-    identity = re.search(r'research_id: "([^\"]+)"', content).group(1)
-    destination = markdown_path(root, "comparison", title, identity)
-    target = _relative(root, destination)
-    proposal = {"id": str(uuid.uuid4()), "status": "pending", "kind": "comparison", "title": title,
-                "task": "比較指定的論文", "target": target, "base_hash": "", "before": "", "after": content,
-                "diff": "\n".join(difflib.unified_diff([], content.splitlines(), fromfile="/dev/null",
-                                                    tofile="Obsidian 比較筆記提案", lineterm="")),
-                "sources": papers, "linked_paper_count": len(set(paper_links)), "model": model, "usage": model_usage, "created": time.time(),
-                "vault_relative": target}
-    path = _proposal_file(proposal["id"])
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_json_atomic(path, proposal)
-    return _public_proposal(proposal)
-
-
 def from_topic_matrix(topic_path: str, row: dict, model: str, model_usage: dict) -> dict:
     """Stage a single matrix-row patch while preserving every byte outside its managed region."""
     root = vault_path()
@@ -305,16 +254,7 @@ def create_topic(title: str) -> dict:
 
 def _public_proposal(proposal: dict) -> dict:
     result = {key: proposal.get(key) for key in ("id", "status", "kind", "title", "task", "target", "diff", "sources", "model", "usage", "conflict")}
-    if proposal.get("kind") == "comparison":
-        sources = proposal.get("sources") or []
-        linked = proposal.get("linked_paper_count")
-        if not isinstance(linked, int):
-            body = str(proposal.get("after") or "")
-            linked_section = body.split("## 相關單篇筆記", 1)[1] if "## 相關單篇筆記" in body else ""
-            linked = len(re.findall(r"(?m)^-\s+\[\[[^\]]+\]\]", linked_section))
-        result["paper_count"] = len(sources)
-        result["linked_paper_count"] = linked
-    if proposal.get("kind") in ("paper", "question", "hypothesis", "comparison", "matrix", "topic"):
+    if proposal.get("kind") in ("paper", "question", "hypothesis", "matrix", "topic"):
         result["content"] = metadata(proposal.get("after") or "")[1]
     return result
 
@@ -324,51 +264,6 @@ def get(identity: str) -> dict:
     if not proposal:
         raise ValueError(tr("找不到這個研究提案。"))
     return _public_proposal(proposal)
-
-
-def latest_pending_comparison() -> dict | None:
-    return _latest_pending("comparison")
-
-
-def latest_comparison() -> dict | None:
-    """Return a small reference to the newest comparison proposal for status polling."""
-    folder = state_dir() / "proposals"
-    if not folder.is_dir():
-        return None
-    candidates = []
-    for path in folder.glob("*.json"):
-        proposal = read_json(path, None)
-        if proposal and proposal.get("kind") == "comparison":
-            candidates.append(proposal)
-    if not candidates:
-        return None
-    latest = max(candidates, key=lambda item: item.get("created", 0))
-    return {key: latest.get(key) for key in ("id", "status", "title", "created")}
-
-
-def list_comparisons() -> list[dict]:
-    """Return saved comparison results for the dedicated research view."""
-    folder = state_dir() / "proposals"
-    if not folder.is_dir():
-        return []
-    results = []
-    for path in folder.glob("*.json"):
-        proposal = read_json(path, None)
-        if not proposal or proposal.get("kind") != "comparison":
-            continue
-        # The list view only needs card metadata.  Returning the full Markdown
-        # and evidence diff here makes the research workspace unnecessarily
-        # heavy; the detail endpoint loads the proposal when requested.
-        results.append({
-            "id": proposal.get("id"),
-            "kind": "comparison",
-            "status": proposal.get("status"),
-            "title": proposal.get("title") or "論文比較",
-            "model": proposal.get("model"),
-            "created": proposal.get("created", 0),
-            "paper_count": len(proposal.get("sources") or []),
-        })
-    return sorted(results, key=lambda item: item.get("created", 0), reverse=True)
 
 
 def latest_pending_matrix() -> dict | None:
@@ -389,32 +284,6 @@ def _latest_pending(kind: str) -> dict | None:
         if proposal and proposal.get("kind") == kind and proposal.get("status") == "pending":
             candidates.append(proposal)
     return _public_proposal(max(candidates, key=lambda item: item.get("created", 0))) if candidates else None
-
-
-def rename(identity: str, title: str) -> dict:
-    """Rename a comparison proposal without changing its Markdown content."""
-    path = _proposal_file(identity)
-    proposal = read_json(path, None)
-    if not proposal:
-        raise ValueError(tr("找不到這個研究提案。"))
-    if proposal.get("kind") != "comparison":
-        raise ValueError(tr("只有跨論文比較結果可以修改名稱。"))
-    clean = re.sub(r"[\r\n\t]+", " ", str(title or ""))
-    clean = re.sub(r"\s+", " ", clean).strip().strip("`*_#\"'『』「」")[:80]
-    if not clean:
-        raise ValueError(tr("比較名稱不能為空白。"))
-    proposal["title"] = clean
-    # Pending proposals have not been written to Obsidian yet, so keep their
-    # Markdown heading and review diff in sync with the edited display name.
-    if proposal.get("status") == "pending" and proposal.get("after"):
-        after = re.sub(r"(?m)^(#\s+).+$", lambda match: match.group(1) + clean, proposal["after"], count=1)
-        proposal["after"] = after
-        proposal["diff"] = "\n".join(difflib.unified_diff(
-            (proposal.get("before") or "").splitlines(), after.splitlines(),
-            fromfile="Obsidian 現有內容" if proposal.get("before") else "/dev/null",
-            tofile="Research OS 提案", lineterm=""))
-    write_json_atomic(path, proposal)
-    return _public_proposal(proposal)
 
 
 def decide(identity: str, accept: bool) -> dict:

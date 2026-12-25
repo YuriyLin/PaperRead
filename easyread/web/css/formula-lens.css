@@ -1,0 +1,70 @@
+/* Formula lens: symbol highlights, the hover card, the panel under a formula and the drawer list */
+/* KaTeX stacks fractions, roots and scripts in layers that cover one another; only the symbols should catch the pointer */
+#paper .katex-html .vlist-t { pointer-events: none; }
+#paper .katex-html [data-sym] { pointer-events: auto; }
+#paper [data-sym] { cursor: help; }
+#paper .math-body [data-sym] { cursor: pointer; }
+.lens-on { color: var(--accent); background: var(--accent-soft-2); border-radius: 3px; box-shadow: 0 0 0 .08em var(--accent-soft-2); }
+
+.lens-sym { flex: none; color: var(--ink); }
+.lens-sym .katex { font-size: 1.15em; }
+.lens-meaning { min-width: 0; color: var(--ink); line-height: 1.6; overflow-wrap: anywhere; }
+.lens-meaning.none { color: var(--ink-2); }
+.lens-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--rule-2); border-radius: 9px; font: 11px/17px var(--ui); color: var(--ink-2); white-space: nowrap; vertical-align: 1px; }
+.lens-badge.own { color: var(--mine); border-color: currentColor; }
+.lens-note { margin: 0; font-size: 12px; line-height: 1.6; color: var(--ink-2); }
+.lens-error { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--danger); overflow-wrap: anywhere; }
+.lens-busy { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-2); }
+.lens-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+
+.lens-card { display: grid; gap: 9px; }
+.lens-head { display: flex; align-items: baseline; gap: 12px; font-size: 14.5px; }
+.lens-head .lens-sym { font-size: 17px; }
+.lens-quote { display: grid; gap: 2px; padding-left: 10px; border-left: 2px solid var(--rule-2); }
+.lens-label { font-size: 11.5px; color: var(--ink-2); }
+.lens-quote q, .lens-row q { quotes: none; font: 13px/1.65 var(--serif-en), var(--serif-zh); color: var(--ink-2); overflow-wrap: anywhere; }
+.lens-quote q { max-height: 10em; padding: 2px 0; overflow: hidden auto; }
+.lens-link { justify-self: start; padding: 2px 0; font-size: 12px; color: var(--accent); text-align: left; }
+.lens-link:hover { text-decoration: underline; }
+.lens-others { display: grid; gap: 2px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.lens-other { display: grid; gap: 1px; margin: 0 -6px; padding: 4px 6px; border-radius: 6px; font: 12.5px/1.55 var(--ui); color: var(--ink); text-align: left; }
+.lens-other:hover { background: var(--accent-soft); }
+.lens-other small { font-size: 11.5px; color: var(--accent); }
+.lens-steps { display: inline-flex; align-items: center; gap: 2px; margin-right: auto; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.math-row { position: relative; }
+.lens-toggle { position: absolute; right: 0; top: calc(50% + .75em); width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; color: var(--ink-2); background: var(--bg); opacity: 0; transition: opacity .15s; }
+.blk-math:hover .lens-toggle, .blk-math.current .lens-toggle, .lens-toggle:focus-visible, .lens-toggle[aria-expanded="true"] { opacity: 1; }
+.lens-toggle:hover, .lens-toggle[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft-2); }
+@media (hover: none) { .lens-toggle { width: 34px; height: 34px; opacity: 1; } .lens-row, .lens-other, .lens-chips button { min-height: 40px; } }
+
+.lens-panel { display: grid; gap: 12px; margin: 14px 0 0; padding: 12px 16px 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); font: 14px/1.7 var(--ui); color: var(--ink); text-align: left; cursor: auto; }
+.lens-panel:focus, .drawer-body.symbols:focus { outline: none; }
+.lens-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lens-top b { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.lens-top .btn { margin: -4px -8px -4px 0; }
+.lens-summary { margin: 0; }
+.lens-parts { margin: 0; padding-left: 1.5em; }
+.lens-parts li { margin: 3px 0; }
+.lens-parts li::marker { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.lens-note .sep { margin-right: .9em; }
+
+.lens-legend { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.lens-legend li { display: flex; align-items: center; border-bottom: 1px solid var(--rule); }
+.lens-panel .lens-legend li:last-child { border-bottom: 0; }
+.lens-row { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(4.2em, max-content) 1fr; align-items: baseline; gap: 12px; padding: 7px 6px; border-radius: 6px; font: 13.5px/1.6 var(--ui); text-align: left; }
+.lens-row:hover { background: var(--accent-soft); }
+.lens-row .lens-sym { max-width: 9em; overflow: hidden; }
+.lens-row small { display: block; font-size: 11.5px; color: var(--ink-2); }
+.lens-row:focus-visible, .lens-toggle:focus-visible, .lens-link:focus-visible, .lens-other:focus-visible, .lens-chips button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lens-edit { flex: none; color: var(--ink-2); }
+
+.drawer-body.symbols { display: grid; gap: 12px; align-content: start; }
+.lens-intro { margin: 0; line-height: 1.7; color: var(--ink-2); }
+.drawer-body.symbols summary { cursor: pointer; font-size: 12.5px; color: var(--ink-2); }
+.lens-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.lens-chips button { min-height: 30px; padding: 3px 9px; border: 1px solid var(--rule); border-radius: 7px; color: var(--ink); max-width: 100%; overflow: hidden; }
+.lens-chips button:hover { background: var(--accent-soft); }
+
+.media-more { margin: 0; font-size: 12px; color: var(--ink-2); }
+@media print { .lens-toggle { display: none; } }

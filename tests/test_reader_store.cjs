@@ -113,3 +113,30 @@ test("ink strokes persist independently and deletion prevents a delayed replay",
   assert.equal(PR.exportOps().ops.filter(op => op.op.startsWith("ink")).length, 1);
   assert.equal(PR.exportOps().ops.find(op => op.op === "ink_del").id, "i1");
 });
+
+test("own wording for a symbol replaces the queued one, survives export and can be cleared", async () => {
+  const PR = await offlineReader();
+  PR.commit({ op: "symbol_note", key: "d_{k}", text: " key size ", at: "2026-10-01T00:01:00Z" });
+  PR.commit({ op: "symbol_note", key: "d_{k}", text: "key dimension", at: "2026-10-01T00:02:00Z" });
+  assert.equal(PR.store.pending, 1);
+  assert.equal(PR.state.reader.symbol_notes["d_{k}"].text, "key dimension");
+  assert.equal(PR.exportOps().ops.find((op) => op.op === "symbol_note").text, "key dimension");
+  PR.commit({ op: "symbol_note", key: "d_{k}", text: "", at: "2026-10-01T00:03:00Z" });
+  assert.equal(PR.state.reader.symbol_notes["d_{k}"].text, "");
+});
+
+test("watching a job outlives a failed request and ends when the job is cancelled or lost", async () => {
+  for (const [last, state] of [[[{ id: "j1", state: "cancelled" }], "cancelled"], [[], "error"]]) {
+    const events = [], timers = [];
+    const replies = [new Error("offline"), { jobs: [{ id: "j1", state: "running" }] }, { jobs: last }];
+    const PR = { t: (s) => s, uid: () => "c", emit: (name, data) => events.push([name, data && data.state]), ls: { get: (k, d) => d, set: () => true },
+      api: async () => { const r = replies.shift(); if (r instanceof Error) throw r; return r; } };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/js/reader/store.js"), "utf8"), {
+      window: { PR, addEventListener() {} }, location: { pathname: "/read/p1" }, document: { hidden: true, getElementById: () => null },
+      setTimeout: (fn) => timers.push(fn), clearTimeout() {} });
+    PR.watchJob({ id: "j1", state: "queued" });
+    for (let n = 0; n < 5 && timers.length; n++) await timers.shift()();
+    assert.deepEqual(events, [["job-progress", "running"], ["job-finished", state]]);
+    assert.equal(timers.length, 0);
+  }
+});

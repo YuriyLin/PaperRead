@@ -46,3 +46,57 @@ test("closing search handles a removed focus target", () => {
   assert.equal(r.panel.hidden, true);
   assert.equal(r.focused(), null);
 });
+
+function searchPage(texts, top = 100) {
+  const handlers = {}, jumps = [], centered = [], nodes = {};
+  for (const s of ["input", ".find-count", "[data-prev]", "[data-next]", "[data-close]"]) nodes[s] = { value: "", focus() {}, select() {}, blur() {} };
+  const panel = { hidden: true, querySelector: (s) => nodes[s], contains: () => true };
+  const page = texts.map((data, n) => ({ id: "b-p" + n, data }));
+  const PR = { el: () => panel, t: (s) => s, on: (name, fn) => { handlers[name] = fn; }, $: () => null,
+    $$: (s) => (s.includes(".flash") ? [] : page), readingView: () => "both", centerOn: (range) => centered.push(range),
+    jumpTo: (id, opts) => { jumps.push([id, opts.noBack]); return !opts.noBack; } };
+  let keydown;
+  const document = { body: { append() {} }, activeElement: null, querySelector: () => null,
+    addEventListener: (type, fn) => { keydown = fn; },
+    createTreeWalker: (block) => { const left = [{ data: block.data, length: block.data.length }]; return { nextNode: () => left.shift() }; },
+    createRange: () => ({ setStart() {}, setEnd() {}, getClientRects: () => [1], getBoundingClientRect: () => ({ top, bottom: top + 20, height: 20 }) }) };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/js/reader/find.js"), "utf8"),
+    { window: { PR }, document, NodeFilter: {}, innerHeight: 800, requestAnimationFrame: (fn) => fn() });
+  const press = (key, more) => keydown({ key, target: nodes.input, preventDefault() {}, stopImmediatePropagation() {}, ...more });
+  press("f", { ctrlKey: true });
+  return { handlers, jumps, centered, press, input: nodes.input, count: () => nodes[".find-count"].textContent };
+}
+
+test("a redrawn page keeps the current result", () => {
+  const r = searchPage(["loss", "loss", "loss"]);
+  r.input.value = "loss"; r.input.oninput({});
+  r.press("Enter");
+  assert.equal(r.count(), "2 / 3");
+  r.handlers["block-rendered"]();
+  assert.equal(r.count(), "2 / 3");
+});
+
+test("stepping through results leaves one way back", () => {
+  const r = searchPage(["loss", "loss", "loss"]);
+  r.input.value = "loss"; r.input.oninput({});
+  r.press("Enter"); r.press("Enter");
+  assert.deepEqual(r.jumps, [["b-p0", false], ["b-p1", true], ["b-p2", true]]);
+});
+
+test("an input method's Enter chooses a character instead of the next result", () => {
+  const r = searchPage(["損失", "損失"]);
+  r.input.value = "ㄙ"; r.input.oninput({ isComposing: true });
+  assert.equal(r.jumps.length, 0);
+  r.input.value = "損失"; r.press("Enter", { isComposing: true });
+  assert.equal(r.jumps.length, 0);
+  r.input.oncompositionend();
+  assert.equal(r.count(), "1 / 2");
+});
+
+test("a match below the fold of a long paragraph is scrolled into view", () => {
+  for (const [top, moved] of [[100, false], [900, true], [-50, true]]) {
+    const r = searchPage(["loss"], top);
+    r.input.value = "loss"; r.input.oninput({});
+    assert.equal(r.centered.length > 0, moved);
+  }
+});

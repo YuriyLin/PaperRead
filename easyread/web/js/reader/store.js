@@ -5,7 +5,7 @@
    - 離線版（匯出的單檔案）沒有服務，佇列本身就是儲存，可匯出後並回。 */
 (function (PR) {
   "use strict";
-  const S = (PR.state = { paper: null, discussion: { entries: [] }, reader: {}, layout: {}, item: {}, job: {}, images: {}, versions: {}, engine: "none" });
+  const S = (PR.state = { paper: null, discussion: { entries: [] }, reader: {}, layout: {}, item: {}, job: {}, symbols: {}, images: {}, versions: {}, engine: "none" });
   let mode = "server";
   let serverReader = null;
   let outbox = [];
@@ -62,6 +62,9 @@
         if (id && (!cur || at >= (cur.updated || ""))) reader.stickers[id] = op.op === "sticker"
           ? { ...sticker, updated: at }
           : { ...(cur || { id }), deleted: true, updated: at };
+      } else if (op.op === "symbol_note") {
+        const own = (reader.symbol_notes = reader.symbol_notes || {});
+        if (op.key && at >= ((own[op.key] || {}).at || "")) own[op.key] = { text: String(op.text || "").trim().slice(0, 400), at };
       } else if (op.op === "paper_note") {
         const cur = reader.paper_note || {};
         if (at >= (cur.at || "")) reader.paper_note = { body: op.body || "", at };
@@ -102,6 +105,7 @@
       outbox = outbox.filter(o => !(o.op === op.op && (op.op === "sticker" ? o.sticker.id : o.id) === id));
     }
     if (op.op === "edit") outbox = outbox.filter((o) => !(o.op === "edit" && o.block === op.block));
+    if (op.op === "symbol_note") outbox = outbox.filter((o) => !(o.op === "symbol_note" && o.key === op.key));
     if (op.op === "progress" || op.op === "paper_note") outbox = outbox.filter((o) => o.op !== op.op);
     outbox.push(op);
     saveOutbox();
@@ -182,7 +186,7 @@
     if (embedded) {
       const d = JSON.parse(embedded.textContent);
       mode = "static";
-      Object.assign(S, { paper: d.paper, discussion: d.discussion || { entries: [] }, layout: d.layout || {}, images: d.images || {}, item: d.item || {}, chat: d.chat || null, demo: d.demo || null, stickerAssets: d.stickerAssets || [] });
+      Object.assign(S, { paper: d.paper, discussion: d.discussion || { entries: [] }, layout: d.layout || {}, images: d.images || {}, item: d.item || {}, symbols: d.symbols || {}, chat: d.chat || null, demo: d.demo || null, stickerAssets: d.stickerAssets || [] });
       serverReader = d.reader || {};
       PR.pid = PR.pid || (S.paper.meta.source_sha256 || "paper").slice(0, 12);
     } else {
@@ -191,7 +195,7 @@
       if (!r.ok) throw new Error(r.status === 404 ? PR.t("文獻庫裡沒有這篇論文") : PR.t("讀取資料失敗：{status}", { status: r.status }));
       const d = await r.json();
       PR.token = d.token;
-      Object.assign(S, { paper: d.paper, discussion: d.discussion, layout: d.layout || {}, item: d.item || {}, job: d.job || {}, versions: d.versions, engine: d.engine });
+      Object.assign(S, { paper: d.paper, discussion: d.discussion, layout: d.layout || {}, item: d.item || {}, job: d.job || {}, symbols: d.symbols || {}, versions: d.versions, engine: d.engine });
       serverReader = d.reader || {};
     }
     const ov = (S.item || {}).meta_override || {};
@@ -223,7 +227,7 @@
       return;
     }
     const candidates = [];
-    for (const name of ["paper", "discussion", "layout", "reader", "job", "item"]) if (v[name] && v[name] !== S.versions[name]) candidates.push(name);
+    for (const name of ["paper", "discussion", "layout", "reader", "job", "item", "symbols"]) if (v[name] && v[name] !== S.versions[name]) candidates.push(name);
     if (!candidates.length) return;
     const changed = [];
     S.readerEditsChanged = false;
@@ -272,16 +276,21 @@
   PR.ask = async function (kind, body) {
     const job = await PR.api(base() + "/" + kind, { method: "POST", body });
     PR.emit("job-started", job);
-    const t = setInterval(async () => {
-      const list = (await PR.api("/api/jobs?pid=" + encodeURIComponent(PR.pid))).jobs;
-      const j = list.find((x) => x.id === job.id);
-      if (!j || ["done", "error"].includes(j.state)) {
-        clearInterval(t);
-        await poll();
-        PR.emit("job-finished", j || job);
-      }
-    }, 2000);
+    PR.watchJob(job);
     return job;
+  };
+  /* Follow a small job until it ends */
+  PR.watchJob = function (job) {
+    const check = async () => {
+      let j;
+      try { j = (await PR.api("/api/jobs?pid=" + encodeURIComponent(PR.pid))).jobs.find((x) => x.id === job.id); }
+      catch (e) { setTimeout(check, 4000); return; }  // the service is restarting or offline: keep waiting
+      if (j && !["done", "error", "cancelled"].includes(j.state)) { PR.emit("job-progress", j); setTimeout(check, 2000); return; }
+      await poll().catch(() => {});
+      // Small jobs live in the service's memory: gone means it was restarted before the job ended
+      PR.emit("job-finished", j || { ...job, state: "error", message: PR.t("本地服務重新啟動過，這個任務沒有做完，請再試一次") });
+    };
+    setTimeout(check, 2000);
   };
 
   /* ---------- 匯出 ---------- */
@@ -295,6 +304,7 @@
     for (const sticker of Object.values(S.reader.stickers || {})) ops.push(sticker.deleted
       ? { op: "sticker_del", id: sticker.id, at: sticker.updated }
       : { op: "sticker", sticker, at: sticker.updated });
+    for (const [key, n] of Object.entries(S.reader.symbol_notes || {})) ops.push({ op: "symbol_note", key, text: n.text, at: n.at });
     if ((S.reader.paper_note || {}).body) ops.push({ op: "paper_note", body: S.reader.paper_note.body, at: S.reader.paper_note.at });
     return { paper: PR.paperKey, exported: PR.nowIso(), ops };
   };

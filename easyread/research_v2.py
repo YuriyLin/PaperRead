@@ -13,8 +13,8 @@ from hashlib import sha256
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import config, http, i18n, planning_store, prompts, sources
-from .research import deep_analysis, obsidian_export
+from . import config, headings, http, i18n, planning_store, prompts, sources
+from .research import deep_analysis, matrix, obsidian_export
 from .i18n import tr
 
 PREFIX = "/api/research/v2"
@@ -260,9 +260,7 @@ def _mindmap_source(paper: dict) -> tuple[str, str]:
         page = block.get("page")
         page_tag = f"[p.{page}] " if page else ""
         if btype == "heading":
-            title_text = str(block.get("en") or block.get("zh") or "").strip()
-            num = str(block.get("num") or "").strip()
-            t = f"\n## {page_tag}{num} {title_text}".strip()
+            t = f"\n## {page_tag}{headings.label(block, 'en' if block.get('en') else 'zh')}".strip()
         elif btype == "table":
             cap = str(block.get("caption_en") or block.get("caption_zh") or "").strip()
             rows = [r for r in (block.get("head") or []) + (block.get("rows") or []) if isinstance(r, list)]
@@ -290,163 +288,6 @@ def _mindmap_source(paper: dict) -> tuple[str, str]:
     source_text = "\n\n".join(out).strip()
     source_hash = str(meta.get("source_sha256") or sha256(source_text.encode("utf-8")).hexdigest())
     return source_text, source_hash
-
-
-def _keyword_text(value: str) -> str:
-    import unicodedata
-    return " ".join(unicodedata.normalize("NFKC", str(value or "")).split())
-
-
-def _keyword_hits(needle: str, raw: str) -> tuple[int, str]:
-    """Count case-insensitive matches in one block and return a snippet around the first one."""
-    text = _keyword_text(raw)
-    if not text or not needle:
-        return 0, ""
-    body = re.escape(needle)
-    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]*", needle):
-        body = r"(?<![A-Za-z0-9])" + body + r"(?![A-Za-z0-9])"
-    found = list(re.finditer(body, text, re.IGNORECASE))
-    if not found:
-        return 0, ""
-    first = found[0]
-    return len(found), text[max(0, first.start() - 80):first.end() + 80]
-
-
-def _keyword_excluded_paper(item: dict) -> bool:
-    return bool(item.get("archived") or item.get("trashed") or item.get("deleted"))
-
-
-def _keyword_scan(app, keyword: dict, *, only_paper: str = "", cancel=None) -> dict:
-    """Index extracted paper text (both English original and Chinese translation).
-
-    Matches both keyword name (e.g. Chinese translated term) and match_text (e.g. English original).
-    Each paper is committed atomically, so a failure never clears earlier results.
-    Returns {"matched": papers_with_hits, "no_text": [paper ids without extracted text], "scanned": papers_checked}.
-    """
-    root = _root(app)
-    needles = []
-    for raw_needle in [keyword.get("match_text"), keyword.get("name")]:
-        n = _keyword_text(raw_needle)
-        if n and n not in needles:
-            needles.append(n)
-    report = {"matched": 0, "no_text": [], "scanned": 0}
-    if not needles:
-        return report
-    for ws in app.lib.all():
-        if cancel and (cancel.is_set() if hasattr(cancel, "is_set") else cancel()):
-            break
-        if only_paper and ws.id != only_paper:
-            continue
-        item, paper = ws.load("item") or {}, ws.load("paper") or {}
-        if _keyword_excluded_paper(item):
-            continue
-        blocks = [b for b in (paper.get("blocks") or []) if isinstance(b, dict)]
-        texts = [(b, str(b.get("en") or b.get("text") or ""), str(b.get("zh") or "")) for b in blocks]
-        if not any(en.strip() or zh.strip() for _, en, zh in texts):
-            report["no_text"].append(ws.id)
-            planning_store.keyword_replace_auto(root, keyword["id"], ws.id, [], "")
-            continue
-        joined = "\n".join(en + "\n" + zh for _, en, zh in texts)
-        content = sha256(("\0".join(sorted(needles)).casefold() + "\n" + joined).encode("utf-8")).hexdigest()
-        report["scanned"] += 1
-        prev_hash, prev_count = planning_store.keyword_scan_state(root, keyword["id"], ws.id)
-        if prev_hash == content:
-            if prev_count > 0:
-                report["matched"] += 1
-            continue
-        hits = []
-        for block, en_raw, zh_raw in texts:
-            block_hits = 0
-            best_snippet = ""
-            for needle in needles:
-                # Check Chinese translation first
-                if zh_raw:
-                    c, s = _keyword_hits(needle, zh_raw)
-                    if c:
-                        block_hits += c
-                        if not best_snippet:
-                            best_snippet = s
-                # Check English original
-                if en_raw:
-                    c, s = _keyword_hits(needle, en_raw)
-                    if c:
-                        block_hits += c
-                        if not best_snippet:
-                            best_snippet = s
-            if block_hits:
-                hits.append({"anchor": str(block.get("id") or ""), "page": block.get("page"), "quote": best_snippet, "occurrences": block_hits})
-        planning_store.keyword_replace_auto(root, keyword["id"], ws.id, hits, content)
-        report["matched"] += 1 if hits else 0
-    return report
-
-
-_MAP_MAX_NODES, _MAP_MAX_EDGES, _MAP_MAX_BYTES, _MAP_MAX_TEXT = 500, 1000, 400_000, 600
-
-
-def _keyword_map_validate(app, data: dict) -> dict:
-    """Reject oversized or foreign data before a topic map is stored."""
-    if not isinstance(data, dict):
-        raise ValueError(tr("主題圖資料格式不正確"))
-    if len(json.dumps(data, ensure_ascii=False)) > _MAP_MAX_BYTES:
-        raise ValueError(tr("主題圖資料過大"))
-    nodes, edges = data.get("nodes"), data.get("edges", [])
-    if not isinstance(nodes, list) or not isinstance(edges, list) or len(nodes) > _MAP_MAX_NODES or len(edges) > _MAP_MAX_EDGES:
-        raise ValueError(tr("主題圖節點或連線數量超過上限"))
-    known = {row["id"] for row in planning_store.keyword_list(_root(app), True)}
-    ids = set()
-    for node in nodes:
-        identity = node.get("id") if isinstance(node, dict) else None
-        if not isinstance(identity, str) or not identity or len(identity) > 64 or identity in ids:
-            raise ValueError(tr("主題圖節點 ID 不正確或重複"))
-        ids.add(identity)
-    for node in nodes:
-        if len(str(node.get("label") or "")) > _MAP_MAX_TEXT:
-            raise ValueError(tr("主題圖文字過長"))
-        if node.get("parent") and node["parent"] not in ids:
-            raise ValueError(tr("主題圖含不存在的上層節點"))
-        source = node.get("source") if isinstance(node.get("source"), dict) else {}
-        if source.get("paper_id") and not app.lib.ws(str(source["paper_id"])):
-            raise ValueError(tr("主題圖包含不屬於目前文獻庫的論文"))
-        if source.get("keyword_id") and source["keyword_id"] not in known:
-            raise ValueError(tr("主題圖包含不屬於目前文獻庫的關鍵字"))
-    edge_ids = set()
-    for edge in edges:
-        if not isinstance(edge, dict) or edge.get("from") not in ids or edge.get("to") not in ids:
-            raise ValueError(tr("主題圖連線指向不存在節點"))
-        if len(str(edge.get("label") or "")) > 80 or str(edge.get("id") or "") in edge_ids:
-            raise ValueError(tr("主題圖連線標籤過長或 ID 重複"))
-        edge_ids.add(str(edge.get("id") or ""))
-    return data
-
-
-def _keyword_map_data(app, keyword_ids: list[str], paper_ids: list[str], name: str) -> dict:
-    keywords = {row["id"]: row for row in planning_store.keyword_list(_root(app), True)}
-    selected = [keywords[key] for key in keyword_ids if key in keywords]
-    nodes, edges, seq = [], [], 0
-    def node(label, kind, parent="", source=None):
-        nonlocal seq
-        seq += 1
-        identity = "kwm-" + str(seq)
-        nodes.append({"id": identity, "label": label, "kind": kind, "parent": parent, "source": source or {}})
-        if parent:
-            edges.append({"id": "edge-" + identity, "from": parent, "to": identity, "label": ""})
-        return identity
-    root = node(name, "root")
-    for keyword in selected:
-        branch = node(keyword["name"], "keyword", root, {"keyword_id": keyword["id"]})
-        for paper_id in paper_ids:
-            ws = app.lib.ws(paper_id)
-            if not ws or _keyword_excluded_paper(ws.load("item") or {}):
-                continue
-            links = planning_store.keyword_links_for_paper(_root(app), paper_id, [keyword["id"]])
-            if not links:
-                continue
-            meta = (ws.load("paper") or {}).get("meta") or {}
-            paper_node = node(str(meta.get("title_zh") or meta.get("title_en") or paper_id)[:140], "paper", branch, {"paper_id": paper_id})
-            for link in links[:3]:
-                node((link.get("quote") or tr("原文命中"))[:180], "excerpt", paper_node, {"paper_id": paper_id, "anchor": link.get("anchor"), "page": link.get("page")})
-    return {"nodes": nodes, "edges": edges, "selected_keywords": keyword_ids, "selected_papers": paper_ids}
-
 
 
 def _persist_mindmap_task(root: Path, pid: str, request: dict, task: dict) -> None:
@@ -1263,52 +1104,12 @@ def get(app, path_query: str):
         return {**state, "items": items, "candidates": planning_store.candidates(_root(app)),
                 "summaries": planning_store.summaries_list(_root(app)), "categories": tags,
                 "provider": "OpenAlex", "api_key_required": False}
-    if endpoint == "keywords":
-        root = _root(app)
-        paper_id = q.get("paper_id", "")
-        no_text = []
-        visible_paper_ids = []
-        for ws in app.lib.all():
-            item, paper = ws.load("item") or {}, ws.load("paper") or {}
-            if _keyword_excluded_paper(item):
-                continue
-            visible_paper_ids.append(ws.id)
-            blocks = [b for b in (paper.get("blocks") or []) if isinstance(b, dict)]
-            texts = [str(b.get("en") or b.get("text") or "") for b in blocks]
-            if not any(raw.strip() for raw in texts):
-                meta = (paper or {}).get("meta") or {}
-                no_text.append({"id": ws.id, "title": meta.get("title_zh") or meta.get("title_en") or ws.id})
-        keywords = planning_store.keyword_list(root, q.get("archived") == "1")
-        visible_counts = planning_store.keyword_visible_counts(root, [k["id"] for k in keywords], visible_paper_ids)
-        for keyword in keywords:
-            keyword["papers"] = visible_counts.get(keyword["id"], 0)
-        return {
-            "keywords": keywords,
-            "links": planning_store.keyword_links_for_paper(root, paper_id) if paper_id and app.lib.ws(paper_id) else [],
-            "no_text": no_text,
-        }
-    if endpoint == "keywords/matches":
-        ids = [x for x in q.get("ids", "").split(",") if x]
-        matches = []
-        for row in planning_store.keyword_matches(_root(app), ids, q.get("mode", "all"), q.get("manual") == "1"):
-            ws = app.lib.ws(row["paper_id"])
-            if not ws or _keyword_excluded_paper(ws.load("item") or {}):
-                continue
-            paper = ws.load("paper") or {}
-            meta = paper.get("meta") or {}
-            row["title"] = meta.get("title_zh") or meta.get("title_en") or row["paper_id"]
-            row["links"] = planning_store.keyword_links_for_paper(_root(app), row["paper_id"], ids)
-            if row["links"]:
-                matches.append(row)
-        return {"matches": matches}
-    if endpoint == "keyword-maps":
-        return {"maps": planning_store.keyword_maps(_root(app), q.get("id", ""))}
-    if endpoint.startswith("keywords/scan/tasks/"):
-        from .research import tasks
-        identity = endpoint.rsplit("/", 1)[-1]
-        scope = tasks.scope_id(_root(app))
-        task = tasks.get(identity, scope=scope)
-        return {"task": task}
+    if endpoint == "radar":
+        from .research import radar
+        return radar.listing(app.lib, q)
+    if endpoint == "radar/summary":
+        from .research import radar
+        return radar.summary(app.lib, q.get("category", ""))
     if endpoint == "reading-path/latest":
         snapshot = planning_store.latest_reading_path(_root(app))
         return {"path": snapshot, "found": bool(snapshot)}
@@ -1602,6 +1403,21 @@ def get(app, path_query: str):
                 remaining = [w for w in cached.get("results", []) if not (_existing_key_set([w]) & existing) and _key(w) not in excluded]
                 return {**cached, "results": remaining, "count": len(remaining), "stale": True, "error": str(exc), "checked_at": checked}
             raise
+    if endpoint == "matrices":
+        return {"matrices": planning_store.list_matrices(_root(app))}
+    if endpoint.startswith("matrices/"):
+        tail = endpoint[len("matrices/"):].strip("/")
+        if tail.endswith("/export"):
+            mid = tail[:-len("/export")].strip("/")
+            return matrix.export_matrix(app.lib, mid, q.get("format", "markdown"))
+        if tail.endswith("/fill/tasks/current"):
+            mid = tail[:-len("/fill/tasks/current")].strip("/")
+            return {"task": matrix.current_fill_task(_root(app), mid)}
+        if "/" not in tail:
+            mat = planning_store.get_matrix(_root(app), tail)
+            if not mat:
+                raise ValueError("找不到指定的文獻矩陣。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            return {"matrix": mat, "fill_task": matrix.current_fill_task(_root(app), tail)}
     return None
 
 
@@ -1643,7 +1459,32 @@ def _background_download(app, paper_key: str):
             return
         except Exception as exc:
             errors.append(str(exc)[:180])
-    planning_store.update_saved(_root(app), paper_key, pdf_state="failed", pdf_error="；".join(errors[-3:]) or "找不到可下載的公開 PDF")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+    planning_store.update_saved(_root(app), paper_key, pdf_state="failed", pdf_error=_format_pdf_errors(errors[-3:]) or "找不到可下載的公開 PDF")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+
+
+def _format_pdf_errors(errors: list[str]) -> str:
+    """Clean punctuation artifacts (e.g. 。；) and collapse redundant no-public-PDF errors."""
+    cleaned: list[str] = []
+    no_pdf_re = re.compile(r"沒有可公開下載的\s*PDF|沒找到能下載的\s*PDF|找不到可下載的公開\s*PDF")  # i18n-ok: regex pattern
+    has_no_pdf = False
+    for raw in errors or []:
+        part = str(raw or "").strip()
+        if not part:
+            continue
+        part = re.sub(r"[。．]+[；;，,、。．]+", "。", part)  # i18n-ok: punctuation cleanup
+        part = re.sub(r"[；;，,、]+[。．]+", "。", part)  # i18n-ok: punctuation cleanup
+        part = part.rstrip("。；;，,、 \t\r\n")  # i18n-ok: punctuation strip
+        if not part:
+            continue
+        if no_pdf_re.search(part):
+            if has_no_pdf:
+                continue
+            has_no_pdf = True
+        if part not in cleaned:
+            cleaned.append(part)
+    if has_no_pdf and len(cleaned) >= 2 and all(no_pdf_re.search(p) for p in cleaned):
+        return cleaned[0]
+    return "；".join(cleaned)  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
 
 
 def attach_pdf(app, paper_key: str, data: bytes, filename: str) -> dict:
@@ -1789,111 +1630,6 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
     endpoint = "/" + str(endpoint or "").strip("/")
     root = _root(app)
     body = body if isinstance(body, dict) else {}
-    if endpoint == "/keywords":
-        name = str(body.get("name") or "").strip()
-        match_text = str(body.get("match_text") or "").strip()
-        pid = str(body.get("paper_id") or "")
-        # Bi-directional automatic glossary resolution
-        if name and (not match_text or match_text == name):
-            # Check glossary in this paper or across all papers
-            found = False
-            if pid and app.lib.ws(pid):
-                for g in (app.lib.ws(pid).load("paper") or {}).get("glossary") or []:
-                    if isinstance(g, dict):
-                        if g.get("zh", "").strip().lower() == name.lower() and g.get("en"):
-                            match_text = g.get("en").strip(); found = True; break
-                        elif g.get("en", "").strip().lower() == name.lower() and g.get("zh"):
-                            name = g.get("zh").strip(); match_text = g.get("en").strip(); found = True; break
-            if not found:
-                for ws_item in app.lib.all():
-                    for g in (ws_item.load("paper") or {}).get("glossary") or []:
-                        if isinstance(g, dict):
-                            if g.get("zh", "").strip().lower() == name.lower() and g.get("en"):
-                                match_text = g.get("en").strip(); found = True; break
-                            elif g.get("en", "").strip().lower() == name.lower() and g.get("zh"):
-                                name = g.get("zh").strip(); match_text = g.get("en").strip(); found = True; break
-                    if found:
-                        break
-            if not match_text:
-                match_text = name
-        elif match_text and not name:
-            name = match_text
-            found = False
-            for ws_item in app.lib.all():
-                for g in (ws_item.load("paper") or {}).get("glossary") or []:
-                    if isinstance(g, dict):
-                        if g.get("en", "").strip().lower() == match_text.lower() and g.get("zh"):
-                            name = g.get("zh").strip(); found = True; break
-                if found:
-                    break
-        keyword = planning_store.keyword_upsert(root, name, match_text, replace_match=bool(body.get("replace_match")))
-        pid = str(body.get("paper_id") or "")
-        if pid and app.lib.ws(pid):
-            planning_store.keyword_link(root, keyword["id"], pid, source="manual", anchor=str(body.get("anchor") or ""), page=body.get("page"), quote=str(body.get("quote") or ""))
-        scan_now = bool(body.get("scan_now"))
-        report = _keyword_scan(app, keyword) if scan_now else {"matched": 0, "no_text": [], "scanned": 0}
-        res = {"keyword": keyword, "scanned": report.get("scanned", 0), "matched": report.get("matched", 0), "no_text": report.get("no_text", [])}
-        if not scan_now:
-            res["scan_needed"] = True
-        return res
-    if endpoint == "/keywords/update":
-        keyword, changed = planning_store.keyword_update(root, str(body.get("keyword_id") or ""), body.get("name", ""), body.get("match_text", ""))
-        scan_now = bool(body.get("scan_now"))
-        report = _keyword_scan(app, keyword) if (scan_now or changed) else {"matched": 0, "no_text": [], "scanned": 0}
-        return {"keyword": keyword, "scanned": report.get("scanned", 0), "matched": report.get("matched", 0), "no_text": report.get("no_text", [])}
-    if endpoint == "/keywords/exclude":
-        keyword_id, paper_id = str(body.get("keyword_id") or ""), str(body.get("paper_id") or "")
-        if not app.lib.ws(paper_id):
-            raise ValueError(tr("找不到這篇論文"))
-        if keyword_id not in {row["id"] for row in planning_store.keyword_list(root, True)}:
-            raise ValueError(tr("找不到關鍵字"))
-        planning_store.keyword_exclude(root, keyword_id, paper_id, bool(body.get("excluded", True)))
-        return {"ok": True}
-    if endpoint == "/keywords/archive":
-        target = body.get("keyword_ids") or body.get("keyword_id")
-        planning_store.keyword_archive(root, target, bool(body.get("archived", True)))
-        return {"ok": True}
-    if endpoint == "/keywords/delete":
-        target = body.get("keyword_ids") or body.get("keyword_id")
-        count = planning_store.keyword_delete(root, target)
-        return {"deleted": count}
-    if endpoint == "/keywords/unlink":
-        keyword_id, paper_id = str(body.get("keyword_id") or ""), str(body.get("paper_id") or "")
-        return planning_store.keyword_unlink(root, keyword_id, paper_id)
-    if endpoint == "/keywords/scan/tasks":
-        from .research import tasks
-        keyword_id = str(body.get("keyword_id") or "").strip()
-        all_kw = {row["id"]: row for row in planning_store.keyword_list(root, True)}
-        if keyword_id and keyword_id not in all_kw:
-            raise ValueError(tr("找不到關鍵字"))
-        def run(cancel, report):
-            kw_list = [all_kw[keyword_id]] if keyword_id else list(all_kw.values())
-            total_matched = 0
-            total_scanned = 0
-            for kw in kw_list:
-                res = _keyword_scan(app, kw, cancel=cancel)
-                total_matched += res.get("matched", 0)
-                total_scanned += res.get("scanned", 0)
-            return {"matched": total_matched, "scanned": total_scanned}
-        task = tasks.submit("keyword-scan", run, retry_failed=True, scope=tasks.scope_id(root))
-        return {"task": task}
-    if endpoint.startswith("/keywords/scan/tasks/") and endpoint.endswith("/cancel"):
-        from .research import tasks
-        identity = endpoint.split("/")[-2]
-        task = tasks.cancel(identity, scope=tasks.scope_id(root))
-        return {"task": task}
-    if endpoint == "/keyword-maps":
-        ids = [str(x) for x in body.get("keyword_ids", []) if str(x)]
-        papers = [str(x) for x in body.get("paper_ids", []) if app.lib.ws(str(x))]
-        known = {row["id"] for row in planning_store.keyword_list(root, True)}
-        if any(identity not in known for identity in ids):
-            raise ValueError(tr("主題圖包含不屬於目前文獻庫的關鍵字"))
-        data = body.get("data") if isinstance(body.get("data"), dict) else _keyword_map_data(app, ids, papers, str(body.get("name") or tr("跨論文主題圖")))
-        data = _keyword_map_validate(app, data)
-        return {"map": planning_store.keyword_map_save(root, str(body.get("name") or tr("跨論文主題圖")), data, str(body.get("id") or ""), int(body.get("revision") or 0))}
-    if endpoint == "/keyword-maps/delete":
-        planning_store.keyword_map_delete(root, str(body.get("id") or ""))
-        return {"ok": True}
     if endpoint == "/export/obsidian":
         return obsidian_export.export_to_vault(body.get("documents"))
     if endpoint == "/export/zip":
@@ -2481,7 +2217,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
                 "You are an academic research mentor. Based on the candidate paper list below, plan a progressive reading path (from foundational to cutting-edge, about 5 to 10 papers) according to the research goal.\n"
                 "Rules:\n"
                 "1. Only recommend paper IDs that exist in the list. Do not invent papers or authors.\n"
-                "2. role: specify precise role according to reading order (e.g., 'Foundations', 'Prerequisites', 'Mainstream method', 'Starting paper', 'Representative baseline', 'Extension', 'Breakthrough').\n"
+                "2. role: must be exactly one of these ids: " + ", ".join(planning_store.PATH_ROLES) + ". Pick the one matching the paper's place in the reading order.\n"
                 "3. reason: explain specifically 'why read this paper first, what concept it establishes or what method it provides for subsequent papers'.\n"
                 "4. priority: reading order (1 is first, incrementing sequentially).\n"
                 "5. Please write in English. Output a standard JSON array, each item containing id, role, reason, priority.\n\n"
@@ -2494,7 +2230,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
                 "你是一位學術研究導師。請根據下方已檢索到的候選論文清單，依研究目標規劃一份具備學習進階順序的閱讀路徑（由淺入深、由基礎到前沿，約 5 至 10 篇）。\n"  # i18n-ok: prompt
                 "規則：\n"  # i18n-ok: prompt
                 "1. 只能推薦清單中存在的論文 id，不得虛構論文或作者。\n"  # i18n-ok: prompt
-                "2. 角色（role）請依閱讀順序精準標註：如「基礎入門」、「先備背景」、「主流方法」、「起點核心」、「代表性研究」、「延伸探索」、「前沿突破」等。\n"  # i18n-ok: prompt
+                "2. 角色（role）只能填以下代號之一：" + "、".join(planning_store.PATH_ROLES) + "（start 起點核心、prerequisite 先備背景、foundation 基礎入門、mainstream 主流方法、representative 代表性研究、frontier 前沿突破、extension 延伸探索），依論文在閱讀順序中的位置選擇。\n"  # i18n-ok: prompt
                 "3. 理由（reason）請具體說明「為什麼要先讀這篇、它為後續論文建立了什麼概念或提供了什麼方法」。\n"  # i18n-ok: prompt
                 "4. priority 請標記閱讀順序（1 為最先讀，數字依序遞增）。\n"  # i18n-ok: prompt
                 "5. 請使用繁體中文（臺灣用語）。輸出標準 JSON 陣列，每項包含 id、role、reason、priority。\n\n"  # i18n-ok: prompt
@@ -2531,7 +2267,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
             output.append({
                 "paper": work,
                 "paper_key": wk,
-                "role": str(step.get("role") or tr("延伸探索"))[:80],
+                "role": planning_store.path_role(step.get("role")),
                 "reason": str(step.get("reason") or "")[:800],
                 "priority": max(1, min(30, priority)),
             })
@@ -2588,4 +2324,149 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
         prompt = "請用繁體中文說明這篇論文與使用者選擇的分類可能有何關聯。只能根據提供的標題與摘要；若資料不足，直接說明不足，不要替論文補造方法或成果。這是待審閱的 AI 解讀，不是資料來源證明。\n分類：" + category + "\n論文資料：" + json.dumps(source, ensure_ascii=False)  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         answer = engines.run(engines.for_translation(cfg), prompt, app.lib.root, [], None, meter)
         return {"text": answer, "model": model.get("name", model.get("id", "")), "usage": meter.snapshot()}
+    if endpoint == "/radar/ignore":
+        from .research import radar
+        hub = body.get("hub") if isinstance(body.get("hub"), dict) else {}
+        return radar.set_ignored(app.lib, hub, body.get("ignored") is not False)
+    if endpoint == "/radar/preview":
+        from .research import radar
+        hub = body.get("hub") if isinstance(body.get("hub"), dict) else {}
+
+        def fetch_abstract(doi):
+            raw = _openalex("/works/doi:" + urllib.parse.quote(doi, safe="/"), {"select": "abstract_inverted_index"})
+            return _abstract(raw.get("abstract_inverted_index"))
+        return {"preview": radar.preview(app.lib, hub, fetch_abstract)}
+    if endpoint == "/matrices":
+        raw_pids = body.get("paper_ids") if isinstance(body.get("paper_ids"), list) else []
+        valid_pids = []
+        for pid in raw_pids:
+            sid = str(pid or "").strip()
+            if sid and sid not in valid_pids and app.lib.ws(sid):
+                valid_pids.append(sid)
+        if not valid_pids:
+            raise ValueError("請至少選擇 1 篇文獻庫論文來建立文獻矩陣。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+        cols = body.get("columns") if isinstance(body.get("columns"), list) else []
+        mat = planning_store.create_matrix(
+            root,
+            str(body.get("title") or tr("文獻矩陣")),
+            valid_pids,
+            cols,
+            str(body.get("focus") or ""),
+        )
+        fill = matrix.try_fill(app.lib, mat["id"], model=str(body.get("model") or "")) if body.get("auto_fill", True) else {}
+        return {"matrix": mat, **fill}
+    if endpoint.startswith("/matrices/"):
+        parts = [p for p in endpoint[len("/matrices/"):].split("/") if p]
+        if not parts:
+            raise ValueError("不支援的文獻矩陣路徑。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+        mid = parts[0]
+        sub = "/".join(parts[1:])
+        if sub == "update":
+            new_pids = None
+            if isinstance(body.get("add_paper_ids"), list):
+                existing = planning_store.get_matrix(root, mid)
+                if not existing:
+                    raise ValueError("找不到指定的文獻矩陣。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+                merged = list(existing["paper_ids"])
+                for pid in body["add_paper_ids"]:
+                    sid = str(pid or "").strip()
+                    if sid and sid not in merged and app.lib.ws(sid):
+                        merged.append(sid)
+                new_pids = merged
+            elif isinstance(body.get("paper_ids"), list):
+                # 已在矩陣裡的論文即使暫時不在文獻庫（例如在回收站）也保留，免得移除別篇時連帶消失。
+                known = set((planning_store.get_matrix(root, mid) or {}).get("paper_ids") or [])
+                wanted = [str(p).strip() for p in body["paper_ids"] if str(p).strip()]
+                new_pids = [p for p in wanted if p in known or app.lib.ws(p)]
+            updated = planning_store.update_matrix(
+                root,
+                mid,
+                title=body.get("title") if "title" in body else None,
+                focus=body.get("focus") if "focus" in body else None,
+                paper_ids=new_pids,
+            )
+            if not updated:
+                raise ValueError("找不到指定的文獻矩陣。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            wants_fill = body.get("auto_fill") and new_pids is not None
+            fill = matrix.try_fill(app.lib, mid, model=str(body.get("model") or "")) if wants_fill else {}
+            return {"matrix": updated, **fill}
+        if sub == "delete":
+            return {"deleted": planning_store.delete_matrix(root, mid)}
+        if sub == "columns":
+            col = planning_store.add_matrix_column(root, mid, str(body.get("name") or ""), str(body.get("prompt_hint") or ""))
+            fill = matrix.try_fill(app.lib, mid, column_ids=[col["id"]], model=str(body.get("model") or "")) if body.get("auto_fill") else {}
+            return {"column": col, "matrix": planning_store.get_matrix(root, mid), **fill}
+        if len(parts) == 4 and parts[1] == "columns" and parts[3] == "update":
+            col = planning_store.update_matrix_column(
+                root, mid, parts[2],
+                name=body.get("name") if "name" in body else None,
+                prompt_hint=body.get("prompt_hint") if "prompt_hint" in body else None,
+            )
+            if not col:
+                raise ValueError("找不到指定的矩陣維度。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            return {"column": col, "matrix": planning_store.get_matrix(root, mid)}
+        if len(parts) == 4 and parts[1] == "columns" and parts[3] == "delete":
+            ok = planning_store.delete_matrix_column(root, mid, parts[2])
+            return {"deleted": ok, "matrix": planning_store.get_matrix(root, mid)}
+        if sub == "columns/reorder":
+            cids = body.get("column_ids") if isinstance(body.get("column_ids"), list) else []
+            cols = planning_store.reorder_matrix_columns(root, mid, cids)
+            return {"columns": cols, "matrix": planning_store.get_matrix(root, mid)}
+        if sub == "cells":
+            pid = str(body.get("paper_id") or "").strip()
+            cid = str(body.get("column_id") or "").strip()
+            if not pid or not cid:
+                raise ValueError("請指定論文與維度欄位。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            current = planning_store.get_matrix(root, mid)
+            if not current or pid not in current["paper_ids"] or cid not in {c["id"] for c in current["columns"]}:
+                raise ValueError("找不到指定的矩陣格。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            text = str(body.get("value") or "").strip()
+            if len(text) > matrix.MAX_CELL_CHARS:
+                raise ValueError(tr("單格內容最多 {n} 字，請精簡後再儲存。", n=matrix.MAX_CELL_CHARS))
+            if body.get("unlock") is not True and "value" in body and not text:
+                # 清空等於放棄定稿：解除鎖定，讓之後的補格能再填這一格。
+                cell = planning_store.update_matrix_cell(
+                    root, mid, pid, cid, value="", evidence=[], structured=None, status="empty",
+                    edited_by_user=False, error="", respect_user_lock=False,
+                )
+            elif body.get("unlock") is True:
+                cell = planning_store.update_matrix_cell(
+                    root, mid, pid, cid, edited_by_user=False, respect_user_lock=False,
+                )
+            else:
+                val = text if "value" in body else None
+                status = body.get("status") if body.get("status") in ("filled", "not_reported", "empty") else ("filled" if text else "empty")
+                edited = bool(body.get("edited_by_user", True))
+                cell = planning_store.update_matrix_cell(
+                    root, mid, pid, cid,
+                    value=val,
+                    evidence=body.get("evidence") if isinstance(body.get("evidence"), list) else None,
+                    structured=None,
+                    status=status,
+                    edited_by_user=edited,
+                    error="",
+                    respect_user_lock=False,
+                )
+            if not cell:
+                raise ValueError("找不到指定的矩陣格。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            return {"cell": cell, "matrix": planning_store.get_matrix(root, mid)}
+        if sub == "fill":
+            return matrix.start_fill(
+                app.lib,
+                mid,
+                paper_ids=body.get("paper_ids") if isinstance(body.get("paper_ids"), list) else None,
+                column_ids=body.get("column_ids") if isinstance(body.get("column_ids"), list) else None,
+                force=bool(body.get("force")),
+                model=str(body.get("model") or ""),
+            )
+        if sub == "report":
+            return matrix.generate_report(
+                app.lib,
+                mid,
+                focus=str(body.get("focus") or ""),
+                model=str(body.get("model") or ""),
+                replace_report_id=str(body.get("replace_report_id") or ""),
+            )
+        if sub == "export-obsidian":
+            return matrix.export_to_obsidian(app.lib, mid)
     raise ValueError("不支援的研究工作區操作。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。

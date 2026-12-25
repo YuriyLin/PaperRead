@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 
-from .. import chat_models, config, engines, usage
+from .. import chat_models, config, engines, headings, usage
 from .. import library as library_module
 from ..i18n import tr
 from . import index
@@ -55,7 +55,7 @@ def _paper_context(lib, paper_id: str, block_id: str = "") -> list[dict]:
     result = []
     for block in ordered:
         if block.get("type") == "heading":
-            current_section = " ".join(str(block.get(k) or "") for k in ("num", "en", "zh")).strip() or current_section
+            current_section = headings.label(block, "en", "zh") or current_section
             continue
         text = "\n".join(str(block.get(k) or "") for k in ("en", "zh", "caption_en", "caption_zh", "tex") if block.get(k))
         if block.get("type") == "list":

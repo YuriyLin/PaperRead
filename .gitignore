@@ -31,3 +31,6 @@ dist/
 
 # Internal planning documents (kept locally, never published)
 docs/personal-research-os.md
+
+# Research OS 本機索引（執行期資料）
+/.research-os/

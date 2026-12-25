@@ -63,6 +63,7 @@
         (!full && !(j.state === "partial" && failed.length) ? '<button class="btn sm ' + (en ? "line" : "accent") + '" data-d="' + (read ? "read-rest" : "translate") + '">' + (read ? (j.state === "error" ? PR.t("重試整理原文") : PR.t("繼續整理剩下的頁")) : i.done_pages ? PR.t("繼續翻譯剩下的頁") : PR.t("開始翻譯")) + "</button>" : "") +
         (!full && j.state === "partial" && failed.length && i.pages - i.done_pages > failed.length ? '<button class="btn sm line" data-d="' + (read ? "read-rest" : "translate") + '">' + (read ? PR.t("繼續整理剩下的頁") : PR.t("繼續翻譯剩下的頁")) + "</button>" : "") +
         (!full && i.todo ? '<button class="btn sm line" data-d="pick-pages">' + PR.t("選頁翻譯…") + "</button>" : "") +
+        (i.done_pages > 0 && i.pages > 0 ? '<button class="btn sm line" data-d="retranslate-pages">' + PR.t("重譯指定頁…") + "</button>" : "") +
         (j.state ? '<button class="btn sm" data-d="log">' + PR.icon("log", "sm") + PR.t("翻譯記錄") + "</button>" : "") + "</div>" +
         (L.engine === "none" ? '<div class="hint" style="margin-top:6px">' + PR.t("當前沒有開啟翻譯引擎，去設定裡選一個。") + "</div>" : "");
     }
@@ -208,6 +209,7 @@
     else if (act === "retry-boundaries") { if (PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return; await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: { boundaries: true } }); PR.toast(PR.t("正在重試")); L.load(); }
     else if (act === "log") { const r = await PR.api("/api/p/" + i.id + "/log"); PR.showText(PR.t("翻譯記錄"), r.text); }
     else if (act === "pick-pages") PR.pickPages(i, d);
+    else if (act === "retranslate-pages") PR.retranslatePages({ id: i.id, pages: i.pages, onDone: () => L.load() }, d);
     else if (act === "translate") { if (PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return; await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: {} }); PR.toast(PR.t("已開始翻譯")); L.load(); }
     else if (act === "translate-en") { if (PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return; await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: { en: true } }); PR.toast(PR.t("已開始翻譯，筆記和劃線都保留")); L.load(); }
     else if (act === "read-rest") {
@@ -248,6 +250,7 @@
       { label: PR.t("匯出手機版（只讀，體積小）"), icon: "download", fn: () => { PR.toast(PR.t("正在打包…")); location.href = "/api/p/" + id + "/export?mobile=1&lang=" + encodeURIComponent(PR.lang || ""); } },
       { label: PR.t("匯出電子書（EPUB）"), icon: "download", fn: () => { PR.toast(PR.t("正在打包…")); location.href = "/api/p/" + id + "/export?format=epub"; } },
       { label: PR.t("開啟所在資料夾"), icon: "folder", fn: () => PR.api("/api/p/" + id + "/reveal", { method: "POST", body: {} }).catch((e) => PR.toast(PR.esc(e.message))) },
+      ...(i.pages > 0 ? [{ label: PR.t("指定頁碼重新翻譯…"), icon: "redo", fn: () => PR.retranslatePages({ id: i.id, pages: i.pages, onDone: () => L.load() }, where) }] : []),
       { label: PR.t("全部重新翻譯"), icon: "redo", fn: () => retranslateAll(i) },
       { label: PR.t("翻譯記錄"), icon: "log", fn: async () => { const r = await PR.api("/api/p/" + id + "/log"); PR.showText(PR.t("翻譯記錄"), r.text); } },
       { label: PR.t("移到回收站"), icon: "trash", fn: async () => {

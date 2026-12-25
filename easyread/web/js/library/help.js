@@ -23,7 +23,6 @@
       (PR.keyOf("redo") ? K(PR.keyOf("redo"), PR.t("讓模型重譯這段")) : "") +
       (PR.keyOf("inkToggle") ? K(PR.keyOf("inkToggle"), PR.t("切換手寫")) : "") +
       (PR.keyOf("inkEraser") ? K(PR.keyOf("inkEraser"), PR.t("切換橡皮擦")) : "") +
-      (PR.keyOf("stickerToggle") ? K(PR.keyOf("stickerToggle"), PR.t("貼紙素材庫")) : "") +
       K(k("mode", "B"), PR.t("單語 / 雙語")) +
       K(k("pages", "O"), PR.t("原文頁面板")) +
       K(k("notes", "M"), PR.t("筆記面板")) +
@@ -37,7 +36,7 @@
       '<div class="help-head">' + PR.logo("hero sm") + "<div><h2>PaperRead</h2><div class=\"hint\">" + PR.t("版本 {v} · 本地執行，論文和筆記只存在你的電腦上", { v: PR.esc(PR.lib.version || "") }) + "</div></div></div>" +
       (PR.updatePanel ? PR.updatePanel() : "") +
       '<div class="help-cols"><div><h4>' + PR.t("文獻庫") + '</h4><table class="keys">' +
-      K("/", PR.t("搜尋")) + K("J K", PR.t("上下移動")) + K("Enter", PR.t("開啟閱讀")) + K("S", PR.t("星標")) + K("Ctrl+V", PR.t("貼上連結直接匯入")) + K("?", PR.t("這個幫助")) +
+      K("/", PR.t("搜尋")) + (PR.keymap && PR.keymap.palette ? K(PR.keyName(PR.keymap.palette), PR.t("全域搜尋與指令面板")) : "") + K("J K", PR.t("上下移動")) + K("Enter", PR.t("開啟閱讀")) + K("S", PR.t("星標")) + K("Ctrl+V", PR.t("貼上連結直接匯入")) + K("?", PR.t("這個幫助")) +
       "</table><h4>" + PR.t("匯入") + "</h4><p class=\"hint\">" + PR.t("拖 PDF 進視窗；或填 arXiv 編號、DOI、論文標題、論文網頁（arXiv、OpenReview、ACL、NeurIPS、bioRxiv、PMC、期刊頁面）或 PDF 直鏈。找不到公開 PDF 的，下載後拖進來。長論文可以只譯正文。") + "</p>" +
       "<h4>" + PR.t("翻譯引擎") + "</h4><p class=\"hint\">" + PR.t("本機裝了 Claude Code 或 Codex 就能直接用，不用 Key；也可以用 DeepSeek、智譜、通義、Gemini 等 API，或本機 Ollama。在設定裡換。") + "</p></div>" +
       '<div><h4>' + PR.t("閱讀頁") + '</h4><table class="keys">' +

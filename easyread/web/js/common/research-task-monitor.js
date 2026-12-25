@@ -2,7 +2,8 @@
 (function (PR) {
   "use strict";
   const PATH_API = "/api/research/v2/reading-path/tasks";
-  const state = { scope: "", path: null, comparison: null, mindmap: null, smartAnnotate: null, deepAnalysis: null, sessionTaskIds: new Set(), tasks: [], timer: 0, busy: false, dialogTask: null, dialogOpen: false, returnFocus: null };
+  const state = { scope: "", path: null, comparison: null, matrixFill: null, mindmap: null, smartAnnotate: null, deepAnalysis: null, sessionTaskIds: new Set(), tasks: [], timer: 0, busy: false, dialogTask: null, dialogOpen: false, returnFocus: null };
+  const localAckIds = new Set();
   const terminal = new Set(["completed", "failed", "cancelled", "interrupted"]);
   const active = (task) => task && ["queued", "running", "cancelling"].includes(task.state);
   const esc = (value) => PR.esc(String(value || ""));
@@ -13,11 +14,16 @@
   }
   function rememberAck(id) {
     if (!id) return;
+    localAckIds.add(id);
     const ids = acknowledgedIds(); ids.add(id);
     try { localStorage.setItem(key(), JSON.stringify([...ids].slice(-100))); } catch (_) { /* notification still works for this page */ }
   }
+  function isAcked(task) {
+    return Boolean(task && (task.acknowledged || localAckIds.has(task.id) || acknowledgedIds().has(task.id)));
+  }
   function taskType(task) {
-    if (task?.kind === "comparison") return "comparison";
+    if (task?.kind === "matrix-report") return "comparison";
+    if (task?.kind === "matrix-fill") return "matrix-fill";
     if (task?.kind === "mindmap") return "mindmap";
     if (task?.kind === "smart-annotate") return "smart-annotate";
     if (task?.kind === "deep-analysis") return "deep-analysis";
@@ -26,7 +32,8 @@
   }
   function label(task) {
     const type = taskType(task);
-    if (type === "comparison") return PR.t("跨論文比較");
+    if (type === "comparison") return PR.t("綜述報告");
+    if (type === "matrix-fill") return PR.t("文獻矩陣");
     if (type === "mindmap") return PR.t("論文心智圖");
     if (type === "smart-annotate") return PR.t("智慧標註");
     if (type === "deep-analysis") return PR.t("論文深度剖析");
@@ -38,7 +45,8 @@
     if (type === "mindmap") return PR.t("正在整理論文心智圖…");
     if (type === "smart-annotate") return PR.t("正在進行智慧標註分析…");
     if (type === "deep-analysis") return PR.t("正在進行論文深度剖析…");
-    if (type === "comparison") return PR.t("正在整理跨論文比較…");
+    if (type === "comparison") return PR.t("正在生成綜述報告…");
+    if (type === "matrix-fill") return PR.t("正在補齊文獻矩陣…");
     return PR.t("正在執行分析…");
   }
   function taskCompletedTitle(type) {
@@ -46,7 +54,8 @@
     if (type === "mindmap") return PR.t("論文心智圖已完成");
     if (type === "smart-annotate") return PR.t("智慧標註已完成");
     if (type === "deep-analysis") return PR.t("論文深度剖析已完成");
-    if (type === "comparison") return PR.t("跨論文比較已完成");
+    if (type === "comparison") return PR.t("綜述報告已完成");
+    if (type === "matrix-fill") return PR.t("文獻矩陣補格已完成");
     return PR.t("研究分析已完成");
   }
   function taskRunningHelp(type) {
@@ -54,13 +63,14 @@
     if (type === "mindmap") return PR.t("心智圖整理可能需要較久；你可以關閉此視窗，繼續使用 PaperRead，完成後會通知你。");
     if (type === "smart-annotate") return PR.t("智慧標註分析可能需要較久；你可以關閉此視窗，繼續使用 PaperRead，完成後會通知你。");
     if (type === "deep-analysis") return PR.t("深度剖析可能需要較久；你可以關閉此視窗，繼續使用 PaperRead，完成後會通知你。");
-    if (type === "comparison") return PR.t("跨論文比較可能需要較久；你可以關閉此視窗，繼續使用 PaperRead，完成後會通知你。");
+    if (type === "comparison") return PR.t("綜述報告可能需要較久；你可以關閉此視窗，繼續使用 PaperRead，完成後會通知你。");
+    if (type === "matrix-fill") return PR.t("矩陣抽取可能需要較久；你可以關閉此視窗，繼續使用 PaperRead，完成後會通知你。");
     return PR.t("分析可能需要較久；你可以關閉此視窗，繼續使用 PaperRead，完成後會通知你。");
   }
   function resultUrl(task, retry = false) {
     const type = taskType(task);
     if (type === "path") return "/research?mode=path" + (retry ? "&retry_task=" + encodeURIComponent(task.id) : "");
-    if (type === "comparison") return "/research?mode=comparisons";
+    if (type === "comparison" || type === "matrix-fill") return "/research?mode=matrix";
     if (type === "mindmap") {
       const pid = task.paper_id || task.key || "";
       return "/read/" + encodeURIComponent(pid) + "?open=mindmap" + (retry ? "&retry_task=" + encodeURIComponent(task.id) : "");
@@ -99,18 +109,18 @@
         task.stage_label = PR.t("排入背景工作…");
       }
     }
+    if (task.id && isAcked(task)) task.acknowledged = true;
     if (task.id && active(task)) state.sessionTaskIds.add(task.id);
     return task;
   }
-  function taskList() { return [state.path, state.comparison, state.mindmap, state.smartAnnotate, state.deepAnalysis].filter(Boolean); }
+  function taskList() { return [state.path, state.comparison, state.matrixFill, state.mindmap, state.smartAnnotate, state.deepAnalysis].filter(Boolean); }
   function getModalTasks() {
     const all = taskList();
-    const acks = acknowledgedIds();
     const relevant = all.filter((item) =>
       active(item) ||
       item.id === state.dialogTask ||
       state.sessionTaskIds.has(item.id) ||
-      (terminal.has(item.state) && !item.acknowledged && !acks.has(item.id))
+      (terminal.has(item.state) && item.state !== "cancelled" && !isAcked(item))
     );
     return relevant.length ? relevant : all;
   }
@@ -118,7 +128,6 @@
     if (!task?.id || task.acknowledged) return;
     task.acknowledged = true; rememberAck(task.id);
     const type = taskType(task);
-    if (type === "smart-annotate") return;
     const pid = task.paper_id || task.key || "";
     const url = type === "path" ? PATH_API + "/" + encodeURIComponent(task.id) + "/ack"
       : type === "mindmap" ? (pid ? "/api/research/v2/paper/" + encodeURIComponent(pid) + "/mindmap/tasks/" + encodeURIComponent(task.id) + "/ack" : "/api/research/v2/mindmap/tasks/" + encodeURIComponent(task.id) + "/ack")
@@ -132,6 +141,7 @@
     state.dialogOpen = false;
     if (state.returnFocus?.isConnected) state.returnFocus.focus();
     state.returnFocus = null;
+    render();
   }
   function cancel(task) {
     const type = taskType(task);
@@ -149,13 +159,15 @@
       else if (taskType(updated) === "mindmap") state.mindmap = updated;
       else if (taskType(updated) === "smart-annotate") state.smartAnnotate = updated;
       else if (taskType(updated) === "deep-analysis") state.deepAnalysis = updated;
+      else if (taskType(updated) === "matrix-fill") state.matrixFill = updated;
       else state.comparison = updated;
+      if (updated?.state === "cancelled") ack(updated);
       render();
     }).catch((error) => PR.toast(esc(PR.t(error.message))));
   }
   function renderDialog() {
     const modal = PR.$("#pr-research-task-modal");
-    const task = taskList().find((item) => item.id === state.dialogTask) || state.dialogTask;
+    const task = taskList().find((item) => item.id === state.dialogTask);
     if (!modal || !task) return;
     const wasVisible = !modal.hidden;
     const focusedAction = wasVisible ? ["continue", "cancel", "view", "retry", "settings"].find((name) =>
@@ -176,7 +188,7 @@
       if (m) {
         const maxPage = m[1];
         const rawSections = m[2].split(/[、,]/).map((s) => s.trim()).filter(Boolean);
-        const sep = PR.lang && PR.lang() === "en" ? ", " : "、"; /* i18n-ok */
+        const sep = PR.lang === "en" ? ", " : "、"; /* i18n-ok */
         const translatedSections = rawSections.map((s) => PR.t(s));
         return PR.t("全文 1–{max} 頁（涵蓋：{sections}）", {
           max: maxPage,
@@ -329,14 +341,17 @@
     if (!task) return;
     if (!state.dialogOpen) state.returnFocus = document.activeElement;
     state.dialogTask = task.id;
-    renderDialog();
+    state.dialogOpen = true;
+    if (terminal.has(task.state)) ack(task);
+    render();
   }
   function render() {
+    if (state.dialogOpen) renderDialog();
     let widget = PR.$("#pr-research-task-entry");
     if (!widget) { widget = PR.el("div", { id: "pr-research-task-entry", class: "pr-task-entry" }); document.body.appendChild(widget); }
     const tasks = taskList();
     const working = tasks.filter(active);
-    const unread = tasks.find((task) => terminal.has(task.state) && !task.acknowledged && !acknowledgedIds().has(task.id));
+    const unread = tasks.find((task) => terminal.has(task.state) && task.state !== "cancelled" && !isAcked(task));
     const current = working[0] || unread;
     widget.hidden = !current;
     if (current) {
@@ -349,11 +364,14 @@
       widget.innerHTML = '<button type="button" class="pr-task-entry-button" aria-label="' + esc(entryText) + '"><span class="pr-task-entry-dot' + (working.length ? ' is-running' : '') + '"></span><span>' + esc(entryText) + '</span>' + countBadge + '<span class="pr-task-entry-chevron">›</span></button>';
       widget.firstElementChild.onclick = () => show(current);
     }
-    if (state.dialogOpen) renderDialog();
   }
   function notifyTerminal(task) {
-    if (!terminal.has(task.state) || task.state === "cancelled" || task.acknowledged || acknowledgedIds().has(task.id)) return;
-    if (state.dialogOpen && state.dialogTask === task.id) { renderDialog(); return; }
+    if (!terminal.has(task.state) || task.state === "cancelled" || isAcked(task)) {
+      if (task?.state === "cancelled") ack(task);
+      return;
+    }
+    if (state.dialogOpen && state.dialogTask === task.id) { renderDialog(); ack(task); render(); return; }
+    if (PR.taskShownInline?.(task)) { ack(task); render(); return; }
     const completed = task.state === "completed";
     const type = taskType(task);
     const isMindmap = type === "mindmap";
@@ -430,14 +448,24 @@
     else if (terminal.has(task.state) && !task.acknowledged && !acknowledgedIds().has(task.id)) notifyTerminal(task);
   }
   function applyComparison(tasks) {
-    const raw = (tasks || []).filter((item) => item.kind === "comparison")
+    const raw = (tasks || []).filter((item) => item.kind === "matrix-report")
       .sort((a, b) => Number(b.created || 0) - Number(a.created || 0))[0] || null;
     const task = normalizeTask(raw);
     if (!task) return;
     const previous = state.comparison?.state;
     state.comparison = task;
     if (terminal.has(task.state) && previous && !terminal.has(previous)) notifyTerminal(task);
-    else if (terminal.has(task.state) && !task.acknowledged && !acknowledgedIds().has(task.id)) notifyTerminal(task);
+    else if (terminal.has(task.state) && !isAcked(task)) notifyTerminal(task);
+  }
+  function applyMatrixFill(tasks) {
+    const raw = (tasks || []).filter((item) => item.kind === "matrix-fill")
+      .sort((a, b) => Number(b.created || 0) - Number(a.created || 0))[0] || null;
+    const task = normalizeTask(raw);
+    if (!task) return;
+    const previous = state.matrixFill?.state;
+    state.matrixFill = task;
+    if (terminal.has(task.state) && previous && !terminal.has(previous)) notifyTerminal(task);
+    else if (terminal.has(task.state) && !isAcked(task)) notifyTerminal(task);
   }
   async function poll() {
     if (state.busy || !PR.token) return schedule();
@@ -450,15 +478,16 @@
       state.scope = monitor.scope_id || state.scope;
       const pathTask = pathState.task;
       if (pathTask) {
-        if (acknowledgedIds().has(pathTask.id)) pathTask.acknowledged = true;
+        if (acknowledgedIds().has(pathTask.id) || localAckIds.has(pathTask.id)) pathTask.acknowledged = true;
         applyPath(pathTask);
       }
       applyComparison(monitor.tasks);
+      applyMatrixFill(monitor.tasks);
       applyMindmap(monitor.tasks);
       applySmartAnnotate(monitor.tasks);
       applyDeepAnalysis(monitor.tasks);
       render();
-      PR.emit("research-task-update", { path: state.path, comparison: state.comparison, mindmap: state.mindmap, smartAnnotate: state.smartAnnotate, deepAnalysis: state.deepAnalysis });
+      PR.emit("research-task-update", { path: state.path, comparison: state.comparison, matrixFill: state.matrixFill, mindmap: state.mindmap, smartAnnotate: state.smartAnnotate, deepAnalysis: state.deepAnalysis });
     } catch (_) { /* keep the last known state while the local service reconnects */ }
     finally { state.busy = false; schedule(); }
   }
@@ -501,13 +530,26 @@
       const task = normalizeTask(rawTask);
       if (!task) return;
       if (task.id) state.sessionTaskIds.add(task.id);
+      if (acknowledgedIds().has(task.id)) task.acknowledged = true;
       if (task.kind === "reading-path" || task.kind === "path") state.path = task;
-      else if (task.kind === "comparison") state.comparison = task;
+      else if (task.kind === "matrix-report") state.comparison = task;
+      else if (task.kind === "matrix-fill") state.matrixFill = task;
       else if (task.kind === "mindmap") state.mindmap = task;
       else if (task.kind === "smart-annotate") state.smartAnnotate = task;
       else if (task.kind === "deep-analysis") state.deepAnalysis = task;
-      if (open) show(task);
-      render(); schedule();
+      if (open) {
+        show(task);
+      } else {
+        if (terminal.has(task.state)) {
+          const isSmartOnSameReader = taskType(task) === "smart-annotate" &&
+            window.location.pathname.startsWith("/read/") &&
+            PR.pid === (task.paper_id || task.key);
+          if (isSmartOnSameReader || task.state === "cancelled") ack(task);
+          else notifyTerminal(task);
+        }
+        render();
+      }
+      schedule();
     },
     show,
     poll

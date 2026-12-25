@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import headings
 from .i18n import tr
 from .store import Workspace
 from .epub_math import render_equation
@@ -1599,9 +1600,10 @@ class _EpubBuilder:
         if btype == "heading":
             level = 2 if int(b.get("level") or 1) <= 1 else 3
             zh_text, is_en_only = self._text_for(bid, str(b.get("zh") or ""), str(b.get("en") or ""))
+            zh_text = headings.title(b.get("num"), zh_text)
             num_html = f'<span class="sec-num">{_esc(b["num"])}</span>' if b.get("num") else ""
             zh_inner = self._inline_md(zh_text, current_file)
-            en_raw = str(b.get("en") or "").strip()
+            en_raw = headings.title(b.get("num"), b.get("en"))
             has_en_sub = bool(not is_en_only and en_raw and en_raw != zh_text.strip())
             zh_html = f'<span class="zh-title">{zh_inner}</span>' if has_en_sub else zh_inner
             en_sub = f'<span class="en-title" xml:lang="en">{self._inline_md(en_raw, current_file)}</span>' if has_en_sub else ""
@@ -1768,7 +1770,7 @@ class _EpubBuilder:
                 else:
                     ht, _ = self._text_for(bid, str(b.get("zh") or ""), str(b.get("en") or ""))
                     num = f"{b['num']} " if b.get("num") else ""
-                    chap_title = _plain_text(num + ht) or title_main
+                    chap_title = _plain_text(num + headings.title(b.get("num"), ht)) or title_main
                 current_chap = _Chapter(filename=f"ch-{chap_idx:02d}.xhtml", manifest_id=f"ch-{chap_idx:02d}", title=chap_title)
                 current_blocks = []
                 planned.append((current_chap, current_blocks))
@@ -1797,7 +1799,7 @@ class _EpubBuilder:
                 else:
                     ht, _ = self._text_for(bid, str(b.get("zh") or ""), str(b.get("en") or ""))
                     num = f"{b['num']} " if b.get("num") else ""
-                    label = _plain_text(num + ht) or bid
+                    label = _plain_text(num + headings.title(b.get("num"), ht)) or bid
                 entry = _TocEntry(title=label, href=f"{current_chap.filename}#b-{_safe_xml_id(bid, 'b')}", level=lvl)
                 if lvl == 1 or not toc:
                     toc.append(entry)

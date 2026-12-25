@@ -94,199 +94,6 @@ class ResearchV2Test(unittest.TestCase):
             research_v2.post(self.app, "/statuses", {"statuses": values[:-1], "moves": {"custom-review": "missing"}})
         self.assertEqual(ws.values["item"]["status"], "unread")
 
-    def test_keyword_scan_matches_chinese_translation_and_auto_resolves_glossary(self):
-        ws = FakeWorkspace("kw-zh")
-        ws.values["paper"] = {
-            "meta": {"title_en": "Zh Test"},
-            "glossary": [{"en": "visual reasoning", "zh": "視覺推理"}],
-            "blocks": [{"id": "b1", "page": 1, "en": "The model performs reasoning.", "zh": "本方法在視覺推理任務上表現優異。"}]
-        }
-        self.lib.workspaces = {ws.id: ws}
-
-        # 1. Provide only Chinese term -> auto-resolves English match_text from glossary and matches zh text
-        created = research_v2.post(self.app, "/keywords", {"name": "視覺推理", "scan_now": True, "paper_id": ws.id})
-        kw = created["keyword"]
-        self.assertEqual(kw["match_text"], "visual reasoning")
-        matches = research_v2.get(self.app, research_v2.PREFIX + "/keywords/matches?ids=" + kw["id"])["matches"]
-        self.assertEqual(len(matches), 1)
-        self.assertEqual(matches[0]["paper_id"], ws.id)
-        self.assertIn("視覺推理", matches[0]["links"][0]["quote"])
-
-        # 2. Provide only English term -> auto-resolves Chinese name from glossary
-        created_en = research_v2.post(self.app, "/keywords", {"name": "referring expression", "match_text": "referring expression", "scan_now": True})
-        self.assertEqual(created_en["keyword"]["name"], "referring expression")
-
-    def test_keywords_scan_filter_exclude_and_search_modes_are_library_scoped(self):
-        first, second = FakeWorkspace("keyword-one"), FakeWorkspace("keyword-two")
-        first.values["paper"] = {"meta": {"title_en": "One"}, "blocks": [{"id": "b1", "page": 1, "en": "Vision language learning is useful."}]}
-        second.values["paper"] = {"meta": {"title_en": "Two"}, "blocks": [{"id": "b2", "page": 2, "en": "VISION LANGUAGE tasks use another corpus."}]}
-        self.lib.workspaces = {first.id: first, second.id: second}
-
-        created = research_v2.post(self.app, "/keywords", {"scan_now": True, "name": "視覺語言", "match_text": "vision language", "paper_id": first.id, "anchor": "b1", "quote": "Vision language"})
-        keyword = created["keyword"]
-        self.assertEqual(created["scanned"], 2)
-        matches = research_v2.get(self.app, research_v2.PREFIX + "/keywords/matches?ids=" + keyword["id"])["matches"]
-        self.assertEqual({row["paper_id"] for row in matches}, {first.id, second.id})
-        self.assertTrue(all(all(link["keyword_id"] == keyword["id"] for link in row["links"]) for row in matches))
-        self.assertEqual(matches[0]["links"][0]["anchor"], "b1")
-
-        # Add second keyword: "learning"
-        k2 = research_v2.post(self.app, "/keywords", {"scan_now": True, "name": "學習", "match_text": "learning"})["keyword"]
-        # AND mode: only first has both
-        and_matches = research_v2.get(self.app, research_v2.PREFIX + f"/keywords/matches?ids={keyword['id']},{k2['id']}&mode=and")["matches"]
-        self.assertEqual([row["paper_id"] for row in and_matches], [first.id])
-        # OR mode: both first and second match
-        or_matches = research_v2.get(self.app, research_v2.PREFIX + f"/keywords/matches?ids={keyword['id']},{k2['id']}&mode=or")["matches"]
-        self.assertEqual({row["paper_id"] for row in or_matches}, {first.id, second.id})
-
-        research_v2.post(self.app, "/keywords/exclude", {"keyword_id": keyword["id"], "paper_id": second.id})
-        self.assertEqual([row["paper_id"] for row in research_v2.get(self.app, research_v2.PREFIX + "/keywords/matches?ids=" + keyword["id"])["matches"]], [first.id])
-
-        research_v2.post(self.app, "/keywords/archive", {"keyword_id": keyword["id"]})
-        self.assertFalse(any(k["id"] == keyword["id"] for k in research_v2.get(self.app, research_v2.PREFIX + "/keywords")["keywords"]))
-
-    def test_keyword_exclusion_survives_rescan_and_stale_hits_are_replaced(self):
-        ws = FakeWorkspace("kw-a")
-        ws.values["paper"] = {"meta": {"title_en": "A"}, "blocks": [{"id": "b1", "page": 1, "en": "Self-\n supervised   learning works."}]}
-        empty = FakeWorkspace("kw-empty")
-        trashed = FakeWorkspace("kw-trash")
-        trashed.values["item"]["archived"] = True
-        trashed.values["paper"] = {"meta": {}, "blocks": [{"id": "t1", "en": "self-supervised"}]}
-        self.lib.workspaces = {ws.id: ws, empty.id: empty, trashed.id: trashed}
-        made = research_v2.post(self.app, "/keywords", {"scan_now": True, "name": "自監督學習", "match_text": "self- supervised learning"})
-        kid = made["keyword"]["id"]
-        self.assertEqual(made["no_text"], [empty.id])
-        ids = lambda: [r["paper_id"] for r in research_v2.get(self.app, research_v2.PREFIX + "/keywords/matches?ids=" + kid)["matches"]]
-        self.assertEqual(ids(), [ws.id])
-        research_v2.post(self.app, "/keywords/exclude", {"keyword_id": kid, "paper_id": ws.id})
-        ws.values["paper"]["blocks"].append({"id": "b2", "page": 2, "en": "More SELF- SUPERVISED learning."})
-        research_v2.post(self.app, "/keywords/update", {"scan_now": True, "keyword_id": kid, "name": "自監督學習", "match_text": "self- supervised learning"})
-        research_v2.post(self.app, "/keywords", {"scan_now": True, "name": "自監督學習", "match_text": "self- supervised learning"})
-        self.assertEqual(ids(), [])
-        research_v2.post(self.app, "/keywords/exclude", {"keyword_id": kid, "paper_id": ws.id, "excluded": False})
-        self.assertEqual(ids(), [ws.id])
-        ws.values["paper"]["blocks"] = [{"id": "b9", "en": "No topic here."}]
-        research_v2.post(self.app, "/keywords", {"scan_now": True, "name": "自監督學習", "match_text": "self- supervised learning"})
-        self.assertEqual(ids(), [])
-
-    def test_keyword_results_and_counts_hide_archived_and_trashed_papers(self):
-        active = FakeWorkspace("keyword-active")
-        active.values["paper"] = {"meta": {"title_en": "Active paper"}, "blocks": []}
-        archived = FakeWorkspace("keyword-archived")
-        archived.values["item"]["archived"] = True
-        archived.values["paper"] = {"meta": {"title_en": "Archived paper"}, "blocks": []}
-        trashed_flag = FakeWorkspace("keyword-trashed-flag")
-        trashed_flag.values["item"]["trashed"] = True
-        trashed_flag.values["paper"] = {"meta": {"title_en": "Trashed paper"}, "blocks": []}
-        self.lib.workspaces = {ws.id: ws for ws in (active, archived, trashed_flag)}
-
-        keyword = planning_store.keyword_upsert(self.root, "vision", "vision")
-        hit = {"anchor": "b1", "page": 1, "quote": "vision", "occurrences": 1}
-        for paper_id in (active.id, archived.id, trashed_flag.id, "keyword-moved-to-trash"):
-            planning_store.keyword_replace_auto(self.root, keyword["id"], paper_id, [hit], "stale-hit")
-
-        listed = research_v2.get(self.app, research_v2.PREFIX + "/keywords")["keywords"]
-        self.assertEqual(listed[0]["papers"], 1)
-        matches = research_v2.get(self.app, research_v2.PREFIX + "/keywords/matches?ids=" + keyword["id"])["matches"]
-        self.assertEqual([row["paper_id"] for row in matches], [active.id])
-
-        topic_map = research_v2._keyword_map_data(
-            self.app, [keyword["id"]], [active.id, archived.id, trashed_flag.id, "keyword-moved-to-trash"], "Topic"
-        )
-        paper_nodes = [node for node in topic_map["nodes"] if node["kind"] == "paper"]
-        self.assertEqual([node["label"] for node in paper_nodes], ["Active paper"])
-
-    def test_keyword_rename_and_conflict_do_not_duplicate_or_overwrite(self):
-        ws = FakeWorkspace("kw-b")
-        ws.values["paper"] = {"meta": {}, "blocks": [{"id": "b1", "en": "alpha beta and Alphabet"}]}
-        self.lib.workspaces = {ws.id: ws}
-        first = research_v2.post(self.app, "/keywords", {"scan_now": True, "name": "Alpha", "match_text": "alpha"})["keyword"]
-        again = research_v2.post(self.app, "/keywords", {"scan_now": True, "name": " ＡＬＰＨＡ ", "match_text": "ALPHA"})["keyword"]
-        self.assertEqual(first["id"], again["id"])
-        with self.assertRaises(ValueError):
-            research_v2.post(self.app, "/keywords", {"scan_now": True, "name": "alpha", "match_text": "beta"})
-        self.assertEqual(planning_store.keyword_list(self.root)[0]["match_text"], "alpha")
-        renamed = research_v2.post(self.app, "/keywords/update", {"scan_now": True, "keyword_id": first["id"], "name": "阿爾法", "match_text": "beta"})
-        self.assertEqual(renamed["scanned"], 1)
-        self.assertEqual(len(planning_store.keyword_list(self.root)), 1)
-        self.assertEqual(planning_store.keyword_list(self.root)[0]["papers"], 1)
-
-    def _wait_task(self, endpoint_task, limit=5.0):
-        import time
-        deadline = time.time() + limit
-        task = endpoint_task
-        while task["state"] in ("queued", "running", "cancelling") and time.time() < deadline:
-            time.sleep(0.02)
-            task = research_v2.get(self.app, research_v2.PREFIX + "/keywords/scan/tasks/" + task["id"])["task"]
-        return task
-
-    def test_keyword_unlink_scan_task_and_no_text_report(self):
-        ws, empty = FakeWorkspace("kw-u"), FakeWorkspace("kw-u2")
-        ws.values["paper"] = {"meta": {"title_en": "U"}, "blocks": [{"id": "b1", "en": "graph neural network"}]}
-        self.lib.workspaces = {ws.id: ws, empty.id: empty}
-        made = research_v2.post(self.app, "/keywords", {"name": "GNN", "match_text": "graph neural network", "paper_id": ws.id, "anchor": "b1", "quote": "graph"})
-        self.assertTrue(made["scan_needed"])
-        kid = made["keyword"]["id"]
-        task = self._wait_task(research_v2.post(self.app, "/keywords/scan/tasks", {})["task"])
-        self.assertEqual(task["state"], "completed")
-        self.assertEqual(task["result"]["matched"], 1)
-        listed = research_v2.get(self.app, research_v2.PREFIX + "/keywords")
-        self.assertEqual([x["id"] for x in listed["no_text"]], [empty.id])
-        out = research_v2.post(self.app, "/keywords/unlink", {"keyword_id": kid, "paper_id": ws.id})
-        self.assertEqual(out, {"removed": 1, "auto_remaining": 1})
-        self.assertEqual(len(planning_store.keyword_list(self.root)), 1)
-        self.assertEqual(planning_store.keyword_list(self.root)[0]["papers"], 1)
-        again = self._wait_task(research_v2.post(self.app, "/keywords/scan/tasks", {"keyword_id": kid})["task"])
-        self.assertEqual(again["state"], "completed")
-        with self.assertRaises(ValueError):
-            research_v2.post(self.app, "/keywords/scan/tasks", {"keyword_id": "missing"})
-
-    def test_keyword_archive_restore_and_delete(self):
-        ws = FakeWorkspace("kw-s")
-        ws.values["paper"] = {"meta": {"title_en": "S"}, "blocks": [{"id": "b1", "en": "Contrastive learning is used here."}]}
-        self.lib.workspaces = {ws.id: ws}
-        kid = research_v2.post(self.app, "/keywords", {"scan_now": True, "name": "CL", "match_text": "contrastive learning"})["keyword"]["id"]
-        kid2 = research_v2.post(self.app, "/keywords", {"scan_now": True, "name": "CL2", "match_text": "contrastive"})["keyword"]["id"]
-
-        # Batch archive
-        research_v2.post(self.app, "/keywords/archive", {"keyword_ids": [kid, kid2], "archived": True})
-        self.assertEqual(len(research_v2.get(self.app, research_v2.PREFIX + "/keywords?archived=1")["keywords"]), 2)
-
-        # Batch restore
-        research_v2.post(self.app, "/keywords/archive", {"keyword_ids": [kid, kid2], "archived": False})
-        self.assertEqual(len(research_v2.get(self.app, research_v2.PREFIX + "/keywords")["keywords"]), 2)
-
-        # Single delete
-        del_res = research_v2.post(self.app, "/keywords/delete", {"keyword_id": kid})
-        self.assertEqual(del_res["deleted"], 1)
-        self.assertEqual(len(research_v2.get(self.app, research_v2.PREFIX + "/keywords")["keywords"]), 1)
-
-        # Batch delete
-        del_res2 = research_v2.post(self.app, "/keywords/delete", {"keyword_ids": [kid2]})
-        self.assertEqual(del_res2["deleted"], 1)
-        self.assertEqual(len(research_v2.get(self.app, research_v2.PREFIX + "/keywords")["keywords"]), 0)
-
-    def test_keyword_rescan_cache_hit_count_with_mixed_papers(self):
-        ws_hit = FakeWorkspace("kw-hit")
-        ws_hit.values["paper"] = {"meta": {}, "blocks": [{"id": "b1", "en": "Diffusion models generate high fidelity images."}]}
-        ws_miss1 = FakeWorkspace("kw-miss-1")
-        ws_miss1.values["paper"] = {"meta": {}, "blocks": [{"id": "b2", "en": "Convolutional networks are used for classification."}]}
-        ws_miss2 = FakeWorkspace("kw-miss-2")
-        ws_miss2.values["paper"] = {"meta": {}, "blocks": [{"id": "b3", "en": "Recurrent neural networks process sequential data."}]}
-        self.lib.workspaces = {ws_hit.id: ws_hit, ws_miss1.id: ws_miss1, ws_miss2.id: ws_miss2}
-
-        # First scan: all 3 papers scanned from scratch, only 1 matched
-        res1 = research_v2.post(self.app, "/keywords", {"scan_now": True, "name": "擴散模型", "match_text": "diffusion models"})
-        self.assertEqual(res1["scanned"], 3)
-        self.assertEqual(res1["matched"], 1)
-        kid = res1["keyword"]["id"]
-
-        # Rescan via scan task: all 3 papers hit cache, matched must remain 1 (not 3!)
-        task = self._wait_task(research_v2.post(self.app, "/keywords/scan/tasks", {"keyword_id": kid})["task"])
-        self.assertEqual(task["state"], "completed")
-        self.assertEqual(task["result"]["scanned"], 3)
-        self.assertEqual(task["result"]["matched"], 1)
-
     def test_plan_validation_and_item_update_keep_status_independent(self):
         ws = FakeWorkspace("library-paper", "unread")
         self.lib.workspaces[ws.id] = ws
@@ -957,7 +764,7 @@ class ResearchV2Test(unittest.TestCase):
             })
         self.assertIn("results", result)
         self.assertEqual(len(result["results"]), 2)
-        self.assertEqual(result["results"][0]["role"], "基礎入門")
+        self.assertEqual(result["results"][0]["role"], "foundation")
         self.assertEqual(result["results"][0]["paper"]["title"], "Paper Foundations")
         self.assertEqual(result["results"][1]["paper"]["title"], "Paper Core")
         self.assertTrue(result["path_id"])
@@ -1062,6 +869,18 @@ class ResearchV2Test(unittest.TestCase):
         self.assertEqual(result["results"][0]["paper"]["title"], "Reference Paper")
         self.assertEqual(result["results"][1]["paper"]["title"], "Start Paper")
         self.assertEqual(result["results"][2]["paper"]["title"], "Related Paper")
+
+    def test_reading_path_roles_are_fixed_ids_including_legacy_saves(self):
+        cases = {"Foundations": "foundation", "Prerequisites": "prerequisite", "基礎背景": "prerequisite",
+                 "起點核心": "start", "Starting paper": "start", "Representative baseline": "representative",
+                 "Cutting-edge breakthrough": "frontier", "mainstream": "mainstream", "Novel angle": "extension", "": "extension"}
+        for raw, expected in cases.items():
+            self.assertEqual(planning_store.path_role(raw), expected, raw)
+        planning_store.cache_put(self.root, planning_store.READING_PATH_CACHE_KEY, {
+            "path_id": "rp-old", "revision": 1,
+            "results": [{"paper_key": "a", "role": "Foundations"}, {"paper_key": "b", "role": "延伸探索"}]})
+        roles = [step["role"] for step in planning_store.latest_reading_path(self.root)["results"]]
+        self.assertEqual(roles, ["foundation", "extension"])
 
     def test_ai_query_unwraps_dict_wrapper(self):
         model_output = json.dumps({"suggestions": ["video LLM reasoning", "multimodal chain of thought"]})

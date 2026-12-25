@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from . import paperdata, translate
+from .i18n import tr
 
 
 def enqueue(jobs, ws, body: dict) -> dict:
@@ -9,6 +10,16 @@ def enqueue(jobs, ws, body: dict) -> dict:
     pending = last.get("state") == "confirm"
     explicit = body.get("pages") is not None
     pages = paperdata.parse_pages(body["pages"]) if explicit else None
+    if explicit:
+        meta = (ws.load("paper") or {}).get("meta") or {}
+        total_pages = int(meta.get("page_count") or len(meta.get("pages") or []) or 0)
+        if not pages:
+            raise ValueError(
+                tr("請輸入 1 到 {max} 之間的有效頁碼範圍", max=total_pages) if total_pages
+                else tr("頁碼格式不正確，請輸入例如 12-14 或 3, 5-7")
+            )
+        if total_pages and any(n < 1 or n > total_pages for n in pages):
+            raise ValueError(tr("請輸入 1 到 {max} 之間的有效頁碼範圍", max=total_pages))
     cap_check = False
     scope = body.get("scope") or (last.get("scope") if pending else None)
     read = bool(last.get("read")) if pending else bool(body.get("read"))

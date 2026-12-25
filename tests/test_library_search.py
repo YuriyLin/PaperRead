@@ -1,11 +1,13 @@
 import json
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from easyread import chat, chat_store, engines, library_search, passage_search, usage
+from easyread import chat, chat_models, chat_store, config, engines, library_search, passage_search, usage
 from easyread.library import Library
 
 
@@ -63,6 +65,102 @@ class LibrarySearchTest(unittest.TestCase):
         saved = chat_store.append(ws, "t1", {"content": "Q", "library_scope": {"papers": ["paper-1"]}}, "Ans [1]", "m", "Model",
                                   sources=[{"paper": "paper-1", "title": "Quantum", "anchor": "b1", "text": "Cryo"}], missing=[])
         self.assertEqual(saved["sources"][0]["anchor"], "b1")
+
+    def test_answer_ignores_tempdir_cleanup_permission_error(self):
+        held_handles = []
+        created_dirs = []
+
+        def cleanup_locks():
+            for fh in held_handles:
+                try:
+                    fh.close()
+                except OSError:
+                    pass
+            for d in created_dirs:
+                shutil.rmtree(d, ignore_errors=True)
+
+        self.addCleanup(cleanup_locks)
+
+        def fake_run(_cfg, _prompt, cwd, **_kwargs):
+            cwd_path = Path(cwd)
+            created_dirs.append(cwd_path)
+            held_handles.append(open(cwd_path / "cli-lock.tmp", "w", encoding="utf-8"))
+            return "Cryogenic CMOS reduces wiring [1]."
+
+        with mock.patch.object(config, "load", return_value={"engine": "codex"}), \
+             mock.patch.object(chat_models, "engine_cfg", return_value=({"engine": "codex"}, {"id": "codex", "name": "Codex"})), \
+             mock.patch.object(engines, "run", side_effect=fake_run):
+            res = library_search.answer(
+                self.lib,
+                self.lib.passage_index,
+                {"papers": ["paper-1"], "query": "wiring"},
+            )
+
+        self.assertEqual(res["answer"], "Cryogenic CMOS reduces wiring [1].")
+        self.assertEqual([s["paper"] for s in res["sources"]], ["paper-1"])
+        self.assertNotIn("error", res)
+
+    def test_answer_stream_early_close_and_error_ignore_tempdir_cleanup_error(self):
+        held_handles = []
+        held_procs = []
+        created_dirs = []
+
+        def cleanup_locks():
+            for proc in held_procs:
+                if proc.poll() is None:
+                    proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except Exception:
+                    proc.kill()
+            for fh in held_handles:
+                try:
+                    fh.close()
+                except OSError:
+                    pass
+            for d in created_dirs:
+                shutil.rmtree(d, ignore_errors=True)
+
+        self.addCleanup(cleanup_locks)
+
+        def fake_run_stream(_cfg, _prompt, cwd, **_kwargs):
+            cwd_path = Path(cwd)
+            created_dirs.append(cwd_path)
+            held_handles.append(open(cwd_path / "stream-lock.tmp", "w", encoding="utf-8"))
+            held_procs.append(subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"], cwd=cwd_path))
+            return "Streamed answer [1]."
+
+        with mock.patch.object(config, "load", return_value={"engine": "codex"}), \
+             mock.patch.object(chat_models, "engine_cfg", return_value=({"engine": "codex"}, {"id": "codex", "name": "Codex"})), \
+             mock.patch.object(engines, "run", side_effect=fake_run_stream):
+            gen = library_search.answer_stream(
+                self.lib,
+                self.lib.passage_index,
+                {"papers": ["paper-1"], "query": "wiring"},
+            )
+            first = next(gen)
+            self.assertEqual(first["type"], "meta")
+            second = next(gen)
+            self.assertEqual(second["type"], "delta")
+            gen.close()
+
+        def fake_run_error(_cfg, _prompt, cwd, **_kwargs):
+            cwd_path = Path(cwd)
+            created_dirs.append(cwd_path)
+            held_handles.append(open(cwd_path / "err-lock.tmp", "w", encoding="utf-8"))
+            raise engines.EngineError("cli failed")
+
+        with mock.patch.object(config, "load", return_value={"engine": "codex"}), \
+             mock.patch.object(chat_models, "engine_cfg", return_value=({"engine": "codex"}, {"id": "codex", "name": "Codex"})), \
+             mock.patch.object(engines, "run", side_effect=fake_run_error):
+            events = list(library_search.answer_stream(
+                self.lib,
+                self.lib.passage_index,
+                {"papers": ["paper-1"], "query": "wiring"},
+            ))
+
+        self.assertEqual([e["type"] for e in events], ["meta", "error"])
+        self.assertIn("cli failed", events[1]["error"])
 
 
 if __name__ == "__main__":

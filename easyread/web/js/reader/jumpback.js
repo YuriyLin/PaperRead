@@ -2,26 +2,36 @@
    左下角出現“返回剛才讀的地方”；瀏覽器的後退（Alt+←、滑鼠側鍵、手機返回手勢）也能回去。跳了幾次就能回幾次。 */
 (function (PR) {
   "use strict";
-  const stack = [];
+  const stack = [], forward = [];
+  let position = history.state?.easyreadBack || 0;
   let btn = null;
+  let goBtn = null;
   let hit = null;  // 剛才點的是哪一段（點了這段裡的 [n]、“公式 (4)”），回來時高亮的就是它
   document.addEventListener("pointerdown", (e) => {
     const b = e.target.closest && e.target.closest('#paper [id^="b-"]');
     hit = b ? { el: b, t: Date.now() } : null;
   }, true);
 
-  /* 在跳轉前呼叫：目標就在眼前（一屏以內）就不記 */
-  PR.rememberSpot = function (target) {
+  /* 在跳轉前呼叫：目標就在眼前（一屏以內）就不記；有記下才回傳 true */
+  PR.rememberSpot = function (target, origin) {
     const r = target.getBoundingClientRect();
-    if (r.top > -innerHeight * 0.5 && r.bottom < innerHeight * 1.5) return;
-    const from = hit && Date.now() - hit.t < 3000 && hit.el.isConnected ? hit.el : null;  // 從目錄、筆記卡片跳的就沒有
+    if (r.top > -innerHeight * 0.5 && r.bottom < innerHeight * 1.5) return false;
+    const from = (origin?.closest?.('#paper [id^="b-"]') ||
+      (hit && Date.now() - hit.t < 3000 && hit.el.isConnected ? hit.el : null));  // 從目錄、筆記卡片跳的就沒有
     hit = null;
     const id = from ? from.id.slice(2) : PR.readingBlock();
     const el = document.getElementById("b-" + id) || document.getElementById("b-head");
-    stack.push({ id, off: el ? el.getBoundingClientRect().top : 0, y: scrollY, exact: !!from });
+    forward.length = 0;
+    stack.push({ id, targetId: target.id || "", off: el ? el.getBoundingClientRect().top : 0, y: scrollY, exact: !!from, origin: origin || null });
     if (stack.length > 30) stack.shift();
-    try { history.pushState({ easyreadBack: stack.length }, "", location.href); } catch (e) { /* file:// 下可能不讓改歷史 */ }
+    try {
+      // 由閱讀器定位，避免瀏覽器在 popstate 後用舊的滾動位置覆蓋目標。
+      history.scrollRestoration = "manual";
+      history.pushState({ easyreadBack: position + 1 }, "", location.href);
+      position++;
+    } catch (e) { /* file:// 下可能不讓改歷史 */ }
     show();
+    return true;
   };
 
   function label() {
@@ -29,33 +39,63 @@
     const sec = s && PR.blockById[s.id] && PR.sectionOf ? PR.sectionOf(s.id) : "";
     return sec ? PR.t("返回剛才讀的地方：{sec}", { sec }) : PR.t("返回剛才讀的地方");
   }
+  function dismiss() {
+    stack.length = 0;
+    forward.length = 0;
+    if (btn) btn.hidden = true;
+  }
+  PR.dismissJumpBack = dismiss;
   function show() {
     if (!btn) {
-      btn = PR.el("button", { class: "jump-back", type: "button", title: PR.t("回到跳轉前的位置（瀏覽器後退也可以）") });
-      btn.onclick = () => (history.state && history.state.easyreadBack ? history.back() : goBack());
+      btn = PR.el("div", { class: "jump-back", role: "group" });
+      goBtn = PR.el("button", { class: "jb-go", type: "button", title: PR.t("回到跳轉前的位置（瀏覽器後退也可以）") });
+      goBtn.onclick = () => (history.state && history.state.easyreadBack ? history.back() : goBack());
+      const closeBtn = PR.el("button", { class: "jb-close", type: "button", "aria-label": PR.t("關閉返回提示"), title: PR.t("關閉") });
+      closeBtn.innerHTML = PR.icon("x", "sm");
+      closeBtn.onclick = (e) => { e.stopPropagation(); dismiss(); };
+      btn.appendChild(goBtn);
+      btn.appendChild(closeBtn);
       document.body.appendChild(btn);
     }
-    btn.innerHTML = PR.icon("back", "sm") + "<span>" + PR.esc(label()) + "</span>" + (stack.length > 1 ? "<em>" + stack.length + "</em>" : "");
+    goBtn.innerHTML = PR.icon("back", "sm") + "<span>" + PR.esc(label()) + "</span>" + (stack.length > 1 ? "<em>" + stack.length + "</em>" : "");
     btn.hidden = false;
   }
   function goBack() {
     const s = stack.pop();
     if (!s) return;
+    forward.push(s);
     const el = document.getElementById("b-" + s.id);
-    if (el && s.exact) {  // 知道是從哪段跳走的：把那段放回螢幕中間並高亮
-      PR.centerOn(el);
+    if (el && s.exact) {  // 知道是從哪段跳走的：把剛點的引用或該段放回螢幕中間並高亮
+      const targetEl = s.origin?.isConnected && s.origin.getClientRects?.().length ? s.origin : el;
+      PR.centerOn(targetEl);
       el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
-    } else if (el) window.scrollTo({ top: scrollY + el.getBoundingClientRect().top - s.off, behavior: "smooth" });  // 不知道：回到原來的位置，不亂高亮
-    else window.scrollTo({ top: s.y, behavior: "smooth" });
+    } else if (el) PR.centerOn(el, false, s.off);
+    else window.scrollTo({ top: s.y, behavior: PR.jumpBehavior ? PR.jumpBehavior() : "smooth" });
     if (stack.length) show(); else btn.hidden = true;
   }
-  window.addEventListener("popstate", () => { if (stack.length) goBack(); });
+  window.addEventListener("popstate", (e) => {
+    const next = e.state?.easyreadBack || 0;
+    const delta = next - position;
+    position = next;
+    if (delta < 0 && stack.length) {
+      for (let i = 1; i < -delta && stack.length > 1; i++) forward.push(stack.pop());
+      goBack();
+    } else if (delta > 0 && forward.length) {
+      let s;
+      for (let i = 0; i < delta && forward.length; i++) stack.push(s = forward.pop());
+      let target = "";
+      try { target = decodeURIComponent(location.hash.slice(1)); } catch { /* ignore malformed hash */ }
+      target = target || s?.targetId || "";
+      if (target && PR.jumpTo) PR.jumpTo(target, { noBack: true });
+      show();
+    }
+  });
 
   /* 自己滾回原處了，按鈕就收起來 */
   window.addEventListener("scroll", PR.debounce(() => {
     const s = stack[stack.length - 1];
-    if (!s || !btn || btn.hidden) return;
+    if (!s || s.origin || !btn || btn.hidden) return;
     const el = document.getElementById("b-" + s.id);
-    if (el && Math.abs(el.getBoundingClientRect().top - s.off) < innerHeight * 0.4) { stack.pop(); if (stack.length) show(); else btn.hidden = true; }
+    if (el && Math.abs(el.getBoundingClientRect().top - s.off) < innerHeight * 0.4) btn.hidden = true;
   }, 300), { passive: true });
 })(window.PR);

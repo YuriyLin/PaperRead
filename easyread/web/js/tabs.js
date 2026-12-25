@@ -19,8 +19,39 @@
   let isDetachedWindow = new URLSearchParams(location.search).has("detached");
   let isAutoHide = false;
   let hideTimer = null;
+  let pendingPaletteOpen = false;
   const tabsBar = document.querySelector(".tabs-bar");
   const hoverTrigger = document.querySelector("#tabsHoverTrigger");
+  const EDITOR_SELECTOR = ".ProseMirror, .tiptap, .cm-editor, [data-note-editor]";
+
+  function isInNoteEditor(e) {
+    const raw = e?.target;
+    const targetEl = raw && raw.nodeType === 3 ? raw.parentElement : raw;
+    if (targetEl?.closest?.(EDITOR_SELECTOR)) return true;
+    const doc = targetEl?.ownerDocument || (typeof document !== "undefined" ? document : null);
+    return !!doc?.activeElement?.closest?.(EDITOR_SELECTOR);
+  }
+
+  function ensureCommandPaletteAssets() {
+    if (typeof document === "undefined" || !document.head) return;
+    if (!document.querySelector?.('link[href*="command-palette.css"]')) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "/web/css/command-palette.css";
+      document.head.append(link);
+    }
+    if (!document.querySelector?.('script[src*="command-palette.js"]') && !window.PR?.openCommandPalette) {
+      const script = document.createElement("script");
+      script.src = "/web/js/common/command-palette.js";
+      script.onload = () => {
+        if (pendingPaletteOpen) {
+          pendingPaletteOpen = false;
+          window.PR?.openCommandPalette?.();
+        }
+      };
+      document.head.append(script);
+    }
+  }
 
   const GROUP_COLORS = [
     { id: "grey", hex: "#64748b" },
@@ -256,13 +287,22 @@
   }
 
   /* ---------------- Virtual Tabs & LRU Sleeping ---------------- */
+  function canSleepTab(tab) {
+    if (!tab || tab.id === "library" || tab.sleeping || tab.closing || tab.id === active) return false;
+    try {
+      const fn = tab.frame?.contentWindow?.PR?.canSleepTab;
+      if (typeof fn === "function" && fn() === false) return false;
+    } catch (_) {}
+    return true;
+  }
+
   function enforceMemoryLimit() {
     const liveTabs = [...tabs.values()].filter(t => t.id !== "library" && !t.sleeping);
     if (liveTabs.length <= maxLiveTabs) return;
 
-    // Pick oldest non-active tab that is not being saved
+    // Pick oldest non-active tab that is not being saved or locked by active editing
     const candidates = liveTabs
-      .filter(t => t.id !== active && !t.closing && !selectedTabs.has(t.id))
+      .filter(t => !selectedTabs.has(t.id) && canSleepTab(t))
       .sort((a, b) => (a.lastActiveAt || 0) - (b.lastActiveAt || 0));
 
     if (candidates.length > 0) {
@@ -272,8 +312,7 @@
 
   async function sleepTab(id) {
     const tab = tabs.get(id);
-    if (!tab || id === "library" || tab.sleeping || tab.closing) return;
-    if (tab.id === active) return; // Do not sleep active tab
+    if (!canSleepTab(tab)) return;
 
     await save(tab);
     const win = tab.frame.contentWindow;
@@ -470,14 +509,42 @@
   }
 
   /* ---------------- Keyboard Shortcuts ---------------- */
+  // The palette key can be changed or cleared in Settings → Shortcuts.
+  function isPaletteKey(e) {
+    const palette = window.PR?.commandPalette;
+    if (palette?.matchesKey) return palette.matchesKey(e);
+    let combo = "mod+k"; // the palette script has not loaded yet
+    try {
+      const saved = JSON.parse(localStorage.getItem("easyread-keys") || "{}");
+      if (saved && Object.prototype.hasOwnProperty.call(saved, "palette")) combo = saved.palette || "";
+    } catch (_) { /* unreadable settings: keep the default */ }
+    if (!combo || !(e.ctrlKey || e.metaKey)) return false;
+    return combo === ["mod", e.altKey && "alt", e.shiftKey && "shift", (e.key || "").toLowerCase()].filter(Boolean).join("+");
+  }
+
   function keyboard(e) {
+    if (!e || e.defaultPrevented) return;
     if (!(e.ctrlKey || e.metaKey)) return;
+    const key = (e.key || "").toLowerCase();
+    if (isPaletteKey(e)) {
+      if (isInNoteEditor(e)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation?.();
+      if (window.PR?.isCommandPaletteOpen?.()) window.PR?.closeCommandPalette?.();
+      else if (window.PR?.openCommandPalette) window.PR.openCommandPalette();
+      else {
+        pendingPaletteOpen = true;
+        ensureCommandPaletteAssets();
+      }
+      return;
+    }
+    if (e.altKey) return;
     if (e.key === "Tab") {
       e.preventDefault();
       e.stopImmediatePropagation();
       const ids = [...tabs.keys()], step = e.shiftKey ? -1 : 1;
       select(ids[(ids.indexOf(active) + step + ids.length) % ids.length]);
-    } else if (e.key.toLowerCase() === "w") {
+    } else if (key === "w") {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (selectedTabs.size > 1 && selectedTabs.has(active)) {
@@ -1148,6 +1215,12 @@
       create(id, url.href, t("正在開啟…"));
       // Attempt to auto-categorize based on library categories
       tryAutoGroup(id);
+    } else if (url.hash) {
+      const existingTab = tabs.get(id);
+      if (existingTab?.sleeping) {
+        existingTab.url = url.href;
+        if (existingTab.sleepState) existingTab.sleepState.url = url.href;
+      }
     }
     select(id);
     if (existing && url.hash) {
@@ -1455,6 +1528,52 @@
     select("library");
   };
 
+  function goLibrary() {
+    if (!tabs.has("library")) create("library", "/", t("文獻庫"));
+    const libTab = tabs.get("library");
+    if (libTab?.frame) {
+      try {
+        const lwin = libTab.frame.contentWindow;
+        if (lwin?.location?.pathname && lwin.location.pathname !== "/" && lwin.location.pathname !== "/index.html") {
+          libTab.frame.src = "/";
+        }
+      } catch (_) {
+        libTab.frame.src = "/";
+      }
+    }
+    select("library");
+  }
+
+  function goResearch() {
+    if (!tabs.has("library")) create("library", "/research", t("文獻庫"));
+    const libTab = tabs.get("library");
+    if (libTab?.frame) {
+      libTab.frame.src = "/research";
+    }
+    select("library");
+  }
+
+  function isTrustedChildSource(source) {
+    if (!source) return true;
+    if (source === window) return true;
+    for (const tab of tabs.values()) {
+      if (tab.frame?.contentWindow === source) return true;
+    }
+    return false;
+  }
+
+  window.addEventListener?.("message", (event) => {
+    if (!event || event.origin !== location.origin) return;
+    if (!isTrustedChildSource(event.source)) return;
+    const data = event.data;
+    if (!data || typeof data !== "object" || Array.isArray(data) || typeof data.type !== "string") return;
+    if (data.type === "paperread:open-command-palette") {
+      if (typeof data.query === "string") window.PR?.openCommandPalette?.(data.query);
+      else if (typeof window.PR?.toggleCommandPalette === "function") window.PR.toggleCommandPalette();
+      else window.PR?.openCommandPalette?.();
+    }
+  });
+
   window.easyreadTabs = {
     open,
     select,
@@ -1476,6 +1595,9 @@
     detachTabs,
     setAutoHide,
     getAutoHide: () => isAutoHide,
+    getActiveTab: () => tabs.get(active) || null,
+    goLibrary,
+    goResearch,
   };
 
   window.easyreadDesktop?.onBeforeQuit(() => window.easyreadTabs.saveAll());
@@ -1561,6 +1683,8 @@
       }
     });
   }
+
+  ensureCommandPaletteAssets();
 
   const initial = new URLSearchParams(location.search).get("open");
   if (initial) void open(initial);

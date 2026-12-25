@@ -110,7 +110,10 @@
       state.tile = tile;
     } catch (error) {
       // A missing, encrypted or unsupported source must leave the preview usable.
-      if (state.pending === request) console.warn("PDF detail unavailable", error);
+      if (state.pending === request) {
+        console.warn("PDF detail unavailable", error);
+        state.retryAfter = Date.now() + 30000;  // a page that cannot be drawn is not retried on every scroll
+      }
     } finally {
       if (state.pending === request) state.pending = null;
       page?.cleanup();
@@ -123,7 +126,7 @@
       if (!view) { clear(state); continue; }
       if (covers(state.pending?.tile, view)) continue;
       cancel(state);
-      if (!covers(state.tile, view) && Date.now() >= retryAfter) paint(state, padded(view));
+      if (!covers(state.tile, view) && Date.now() >= Math.max(retryAfter, state.retryAfter || 0)) paint(state, padded(view));
     }
   }
   function schedule() {

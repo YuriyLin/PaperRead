@@ -61,7 +61,7 @@
     for (const x of S.paper.blocks || []) { if (x.type === "heading") h = x; if (x.id === p.block) break; }
     const b = PR.blockById[p.block];
     if (h) {
-      const sec = (h.num ? h.num + " " : "") + PR.plain(PR.textFor(h.id));
+      const sec = PR.headingLabel(h);
       return back ? PR.t("已回到上次讀到「{sec}」", { sec }) : PR.t("上次讀到「{sec}」", { sec });
     }
     if (b) return back ? PR.t("已回到上次讀到第 {page} 頁", { page: b.page }) : PR.t("上次讀到第 {page} 頁", { page: b.page });

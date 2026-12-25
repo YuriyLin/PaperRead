@@ -5,7 +5,7 @@
   const body = document.body;
 
   /* ---------- 偏好 ---------- */
-  const DEF = Object.assign({ theme: "auto", mode: "zh", lead: "translation", biOrder: "translation" }, PR.TYPE_DEFAULTS);
+  const DEF = Object.assign({ theme: "auto", mode: "zh", lead: "translation", biOrder: "translation", biLayout: "stacked" }, PR.TYPE_DEFAULTS);
   /* 1.3.1 測試版存過 readingLanguage（zh / en），換成 lead；傳進來的是存下的原樣，還沒合預設值 */
   PR.migratePrefs = function (p) {
     if (p.lead == null && p.readingLanguage != null) p.lead = p.readingLanguage === "en" ? "original" : "translation";
@@ -31,13 +31,19 @@
   };
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => PR.applyPrefs());
   const relayout = PR.debounce(() => { PR.fitWide(); PR.renderMargin(); PR.syncPage && PR.syncPage(true); }, 60);
+  PR.restoreReadingAnchor = function (node, before, wasColumns) {
+    if (!node) return;
+    if (wasColumns !== body.classList.contains("bi-columns") && PR.centerOn) PR.centerOn(node, true, before);
+    else window.scrollBy(0, node.getBoundingClientRect().top - before);
+  };
   PR.setPref = function (k, v, quiet) {
+    const wasColumns = body.classList.contains("bi-columns");
     const anchor = PR.readingBlock && PR.readingBlock();
     const node = anchor && document.getElementById("b-" + anchor);
     const before = node ? node.getBoundingClientRect().top : 0;
     PR.prefs[k] = v;
     PR.applyPrefs();
-    if (node) window.scrollBy(0, node.getBoundingClientRect().top - before);  // 調字號時閱讀位置不跳
+    PR.restoreReadingAnchor(node, before, wasColumns);
     if (!quiet) PR.renderSettings();
     else syncSettings();
     relayout();
@@ -157,7 +163,7 @@
     set('[data-act="drawer"]', PR.t("目錄"), PR.keyOf("toc"));
     set('[data-act="pages"]', PR.t("PDF 原頁，跟隨閱讀位置"), PR.keyOf("pages"));
     set("#inkToggle", PR.t("手寫註記"), PR.keyOf("inkToggle"));
-    set("#stickerToggle", PR.t("貼紙素材庫"), PR.keyOf("stickerToggle"));
+    set("#stickerToggle", PR.t("貼紙素材庫"), "");
     set("[data-ink-erase]", PR.t("橡皮擦"), PR.keyOf("inkEraser"));
     set('[data-act="notes"]', PR.t("筆記面板"), PR.keyOf("notes"));
     set('[data-act="chat"]', PR.t("邊讀邊問 AI"), PR.keyOf("chat"));
@@ -228,7 +234,6 @@
 
   /* ---------- 抽屜 ---------- */
   let tab = "toc";
-  let termsView = "glossary", paperKeywords = null, paperNoText = false;
   PR.toggleDrawer = function (force, which) {
     if (which) tab = which;
     const open = force != null ? force : !body.classList.contains("drawer-open");
@@ -245,10 +250,11 @@
   PR.$(".drawer-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; PR.renderDrawer(true); } });
 
   PR.renderDrawer = function (reopened = false) {
+    if (PR.$('.drawer-tabs [data-tab="' + tab + '"]')?.hidden) tab = "toc";  // the feature behind the tab was switched off
     PR.$$(".drawer-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
     const box = PR.$(".drawer-body");
     if (tab === "citations") PR.citationsDrawer(box, reopened);
-    else box.innerHTML = ({ toc: tocHtml, terms: termsHtml, about: aboutHtml, recent: recentHtml })[tab]();
+    else box.innerHTML = ({ toc: tocHtml, terms: termsHtml, symbols: PR.symbolsDrawer, about: aboutHtml, recent: recentHtml })[tab]();
     box.className = "drawer-body " + tab;
   };
   /* 最近讀過的論文：不用回文獻庫就能換一篇 */
@@ -279,65 +285,19 @@
     for (const h of PR.headings) {
       if (h.appendix && !app) { html += '<div class="group">' + PR.t("附錄") + "</div>"; app = true; }
       html += '<a href="#b-' + h.id + '" data-go="' + h.id + '" class="' + "l" + h.level + (cur === h.id ? " on" : "") + '">' +
-        (counts[h.id] ? '<span class="cnt">' + counts[h.id] + "</span>" : "") + '<span class="n">' + PR.esc(h.num || "") + "</span>" + PR.titleHtml((PR.textFor(h.id) || h.zh || "").replace(/\*\*/g, "")) + "</a>";
+        (counts[h.id] ? '<span class="cnt">' + counts[h.id] + "</span>" : "") + '<span class="n">' + PR.esc(h.num || "") + "</span>" + PR.titleHtml(PR.headingText(h.num, PR.textFor(h.id) || h.zh).replace(/\*\*/g, "")) + "</a>";
     }
     const done = new Set((S.paper.translation || {}).done_pages || []);
     const miss = ((S.paper.meta || {}).pages || []).filter((p) => !done.has(p.n));
     if (miss.length) html += '<div class="group">' + ((S.job || {}).read || (S.paper.translation || {}).en_pages?.length ? PR.t("還沒整理的頁") : PR.t("未譯的頁")) + '</div>' + miss.map((p) => '<a href="#orig-' + p.n + '" data-go-orig="' + p.n + '" class="l1"><span class="n"></span>' + PR.t("原文第 {n} 頁", { n: p.n }) + "</a>").join("");
     return html + "</nav>";
   }
-  PR.refreshKeywords = function () { paperKeywords = null; if (tab === "terms") PR.renderDrawer(); };
-  function keywordGroups() {
-    const groups = new Map();
-    (paperKeywords || []).forEach((link) => {
-      let g = groups.get(link.keyword_id);
-      if (!g) { g = { id: link.keyword_id, name: link.name, match_text: link.match_text, hits: 0, manual: [], auto: [] }; groups.set(link.keyword_id, g); }
-      if (link.source === "auto") { g.hits += link.occurrences || 0; g.auto.push(link); } else g.manual.push(link);
-    });
-    return [...groups.values()];
-  }
-  function paperKeywordsHtml() {
-    if (paperKeywords == null) return '<p class="hint">' + PR.t("載入關鍵字中…") + "</p>";
-    const groups = keywordGroups();
-    const list = groups.map((g) => {
-      const sources = g.auto.concat(g.manual);
-      const status = g.hits ? PR.t("原文找到 {n} 處", { n: g.hits }) : (paperNoText ? PR.t("尚無可比對原文") : PR.t("原文未找到"));
-      return '<div class="kw-item"><div><b>' + PR.esc(g.name) + "</b><small>" + PR.esc(g.match_text) + " · " + status + (g.manual.length ? " · " + PR.t("手動收錄") : "") + "</small></div>" +
-        '<details><summary>' + PR.t("展開命中片段") + " (" + sources.length + ")</summary><ul>" +
-        sources.map((l) => "<li><blockquote>" + PR.esc(l.quote || PR.t("手動收錄")) + "</blockquote>" + (l.anchor ? '<button class="btn sm line" data-kw-jump="' + PR.esc(l.anchor) + '">' + PR.t("跳轉") + "</button>" : "") + "</li>").join("") + "</ul></details>" +
-        "</div>";
-    }).join("");
-    const ids = groups.map((g) => g.id).join(",");
-    const topBar = '<div class="kw-top-bar">' +
-      '<form class="kw-add-box" id="kwAddForm">' +
-        '<span class="kw-add-icon">' + PR.icon("plus", "sm") + '</span>' +
-        '<input class="input kw-add-input" id="kwQuickAdd" placeholder="' + PR.esc(PR.t("+ 新增關鍵字… (輸入後按 Enter 加入)")) + '" maxlength="120" autocomplete="off">' +
-        '<button class="kw-add-btn" type="submit" title="' + PR.esc(PR.t("新增關鍵字")) + '">' + PR.icon("arrowUp", "sm") + '</button>' +
-      '</form>' +
-    '</div>';
-    const footer = '<div class="kw-footer">' +
-      '<span class="kw-footer-count">' + PR.t("共 {n} 個關鍵字", { n: groups.length }) + '</span>' +
-      '<a class="kw-footer-link" href="/research?mode=keywords' + (ids ? "&ids=" + encodeURIComponent(ids) : "") + '">' +
-        PR.t("前往跨論文搜尋") + " ↗" +
-      '</a>' +
-    '</div>';
-    return topBar +
-      (paperNoText ? '<p class="hint">' + PR.t("本篇尚無可比對原文；這不代表原文沒有這些關鍵字。") + "</p>" : "") +
-      (list ? '<div class="terms-keywords">' + list + "</div>" : '<p class="hint">' + PR.t("尚未為本篇收錄關鍵字。") + "</p>") +
-      footer;
-  }
   function termsHtml() {
     const g = S.paper.glossary || [];
-    if (PR.store.mode === "server" && paperKeywords == null) {
-      PR.api("/api/research/v2/keywords?paper_id=" + encodeURIComponent(PR.pid)).then((data) => { paperKeywords = data.links || []; paperNoText = (data.no_text || []).some((x) => x.id === PR.pid); if (tab === "terms" && termsView === "keywords") PR.renderDrawer(); }).catch(() => { paperKeywords = []; });
-    }
-    const tabs = '<div class="seg" style="margin:0 0 10px"><button data-terms-view="glossary" class="' + (termsView === "glossary" ? "on" : "") + '">' + PR.t("術語表") + '</button><button data-terms-view="keywords" class="' + (termsView === "keywords" ? "on" : "") + '">' + PR.t("我的關鍵字") + '</button></div>';
     const hint = '<p class="hint" style="margin:0 0 10px">' + PR.t("譯法不合心意？改右邊的譯法，按 Enter 即可自動替換正文中的舊譯法（記為你的修改，公式不動，隨時可在段落右鍵“恢復譯者稿”）。") + "</p>";
     const freeReplace = '<div class="term-free" style="margin:0 0 12px;padding:10px;background:var(--surface-2);border-radius:8px;border:1px solid var(--rule)"><div class="hint" style="margin:0 0 6px;font-weight:600">' + PR.t("任意替換") + '</div><div style="display:flex;gap:6px"><input class="input" id="tFrom" placeholder="' + PR.t("原譯法") + '"><input class="input" id="tTo" placeholder="' + PR.t("新譯法") + '"><button class="btn sm line" data-term="free">' + PR.t("替換") + "</button></div></div>";
-    const addBtn = g.length ? '<div class="row" style="margin:0 0 8px"><button class="btn sm line" data-keywords-add>' + PR.t("加入關鍵字") + '</button></div>' : '';
     const table = g.length ? '<table class="terms-t">' + g.map((t, i) =>
       "<tr>" +
-        '<td><input type="checkbox" data-keyword-term="' + i + '"></td>' +
         '<td class="term-en">' + PR.esc(t.en) + "</td>" +
         '<td class="term-zh-cell">' +
           '<input class="input term-in" data-i="' + i + '" value="' + PR.esc(t.zh) + '" title="' + PR.esc(PR.t("按 Enter 直接替換正文")) + '">' +
@@ -345,9 +305,7 @@
         "</td>" +
       "</tr>"
     ).join("") + "</table>" : '<p class="hint">' + PR.t("這篇論文還沒有術語表。") + "</p>";
-    const glossary = hint + freeReplace + addBtn + table;
-    const keywords = paperKeywordsHtml();
-    return tabs + (termsView === "glossary" ? glossary : keywords);
+    return hint + freeReplace + table;
   }
   function aboutHtml() {
     const tr = S.paper.translation || {};
@@ -361,13 +319,14 @@
     return '<div class="about"><h3>' + (en ? PR.t("英文原文") : PR.t("譯文")) + "</h3><p>" + (en ? PR.t("{done} / {n} 頁，其中 {en} 頁沒有翻譯。", { done, n: (m.pages || []).length, en }) : PR.t("{done} / {n} 頁。", { done, n: (m.pages || []).length })) + PR.esc(tr.note || "") + "</p>" +
       "<h3>" + PR.t("儲存") + "</h3><p>" + status + "</p>" + (PR.store.pending ? "<p>" + PR.t("還有 {n} 條修改在等待寫入。", { n: PR.store.pending }) + "</p>" : "") +
       '<div class="row">' + (pdf ? '<a class="btn sm line" href="' + pdf + '" target="_blank" rel="noopener">' + PR.t("開啟原 PDF") + "</a>" : "") +
+      (PR.store.mode === "server" && PR.canAsk() && (m.pages || []).length ? '<button class="btn sm line" data-x="retranslate-pages">' + PR.t("重譯指定頁…") + "</button>" : "") +
       (PR.store.mode === "server" ? '<a class="btn sm line" href="/api/p/' + PR.pid + '/export?format=epub">' + PR.t("匯出 EPUB") + "</a>" : "") +
       '<button class="btn sm line" data-x="md">' + PR.t("匯出筆記…") + "</button>" + (PR.store.mode === "static" && !S.demo ? '<button class="btn sm line" data-x="ops">' + PR.t("匯出我的修改") + "</button>" : "") + "</div>" +
       "<h3>" + PR.t("怎麼用") + "</h3><p>" + PR.t("點一下段落，上方出現操作條：筆記、提問、問 AI、原文、改譯文、原頁。右鍵段落是完整選單。選中文字可以用四種顏色劃線、寫筆記、提問；開啟問 AI 時，選中的文字可以直接拖進輸入框，一次引用多段。雙擊一段直接改譯文。") + "</p>" +
       "<h3>" + PR.t("快捷鍵") + "</h3>" + (PR.keysOn
         ? '<div class="keyrows">' + PR.KEY_ACTIONS.filter(([id, , , , need]) => PR.keymap[id] && (!need || PR.feature(need))).map(([id, label]) => "<kbd>" + PR.esc(PR.keyOf(id)) + "</kbd><span>" + label + "</span>").join("") +
           "<kbd>1–4</kbd><span>" + PR.t("選中文字後：四色劃線") + "</span><kbd>Esc</kbd><span>" + PR.t("關閉面板、取消選中") + "</span></div>"
-        : "<p>" + PR.t("快捷鍵已關閉。") + "</p>") +
+        : (PR.keymap.palette ? '<div class="keyrows"><kbd>' + PR.esc(PR.keyName(PR.keymap.palette)) + '</kbd><span>' + PR.t("全域搜尋與指令面板") + "</span></div>" : "") + '<p class="hint" style="margin-top:8px">' + PR.t("單鍵快捷鍵已關閉。") + "</p>") +
       '<button class="btn sm line" data-x="keys">' + PR.t("設定快捷鍵和功能") + "</button></div>";
   }
   PR.$("#drawer").addEventListener("keydown", (e) => {
@@ -398,66 +357,7 @@
       PR.toast(PR.t("已替換 {n} 處", { n }));
     }
   });
-  PR.$("#drawer").addEventListener("submit", (e) => {
-    if (e.target.id === "kwAddForm") {
-      e.preventDefault();
-      const input = PR.$("#kwQuickAdd");
-      const raw = (input?.value || "").trim();
-      if (!raw) return;
-      let name = raw, match = raw;
-      if (raw.includes("/")) {
-        const parts = raw.split("/");
-        name = parts[0].trim();
-        match = parts.slice(1).join("/").trim() || name;
-      } else {
-        const glossary = S.paper.glossary || [];
-        const lower = raw.toLowerCase();
-        const byZh = glossary.find((g) => g && g.zh && g.zh.trim().toLowerCase() === lower);
-        if (byZh && byZh.en) {
-          name = byZh.zh.trim();
-          match = byZh.en.trim();
-        } else {
-          const byEn = glossary.find((g) => g && g.en && g.en.trim().toLowerCase() === lower);
-          if (byEn && byEn.zh) {
-            name = byEn.zh.trim();
-            match = byEn.en.trim();
-          }
-        }
-      }
-      PR.addKeyword({ name, match_text: match, paper_id: PR.pid })
-        .then((saved) => {
-          PR.toast(PR.t("已加入關鍵字「{name}」", { name }));
-          if (input) input.value = "";
-          return PR.scanKeyword(saved.keyword.id);
-        })
-        .then(() => PR.refreshKeywords())
-        .catch((error) => PR.toast(PR.t("加入關鍵字失敗：{message}", { message: error.message })));
-    }
-  });
   PR.$("#drawer").addEventListener("click", (e) => {
-    const termsTab = e.target.closest("[data-terms-view]");
-    if (termsTab) { termsView = termsTab.dataset.termsView; return PR.renderDrawer(); }
-    const kwApi = (path, body) => PR.api("/api/research/v2/keywords" + path, { method: "POST", body });
-    const kwFail = (error) => PR.toast(PR.t("加入關鍵字失敗：{message}", { message: error.message }));
-    const kwJump = e.target.closest("[data-kw-jump]");
-    if (kwJump) { const id = "b-" + kwJump.dataset.kwJump; if (!document.getElementById(id)) return PR.toast(PR.t("找不到這個段落，來源可能已變動")); PR.jumpTo(id); return; }
-    const kwNew = e.target.closest("[data-kw-new]");
-    if (kwNew) {
-      const name = PR.$("#kwNewName")?.value.trim(), match = PR.$("#kwNewMatch")?.value.trim();
-      if (!name || !match) return PR.toast(PR.t("請填寫關鍵字名稱與原文比對詞"));
-      PR.addKeyword({ name, match_text: match, paper_id: PR.pid }).then((saved) => PR.scanKeyword(saved.keyword.id)).catch(kwFail);
-      return;
-    }
-    const keywordAdd = e.target.closest("[data-keywords-add]");
-    if (keywordAdd) {
-      const selected = PR.$$("[data-keyword-term]:checked", PR.$("#drawer")).map((box) => S.paper.glossary[Number(box.dataset.keywordTerm)]).filter(Boolean);
-      if (!selected.length) return PR.toast(PR.t("請先勾選術語"));
-      Promise.all(selected.map((term) => PR.addKeyword({ name: term.zh || term.en, match_text: term.en || term.zh, paper_id: PR.pid })))
-        .then(() => { PR.toast(PR.t("已加入 {n} 個關鍵字，正在比對其他論文原文…", { n: selected.length })); return PR.scanKeyword(); })
-        .then((task) => { if (task && task.state === "completed") PR.toast(PR.t("原文比對完成")); })
-        .catch((error) => PR.toast(PR.t("加入關鍵字失敗：{message}", { message: error.message })));
-      return;
-    }
     const go = e.target.closest("[data-go]");
     if (go) { e.preventDefault(); PR.toggleDrawer(false); PR.jumpTo("b-" + go.dataset.go); return; }
     const og = e.target.closest("[data-go-orig]");
@@ -474,7 +374,19 @@
       return;
     }
     const x = e.target.closest("[data-x]");
-    if (x) x.dataset.x === "keys" ? PR.openSettings("keys") : x.dataset.x === "md" ? PR.openExport() : PR.download(x.dataset.x);
+    if (x) {
+      if (x.dataset.x === "retranslate-pages") {
+        const curBlock = PR.readingBlock && PR.readingBlock();
+        const curPage = (curBlock && PR.blockById && PR.blockById[curBlock] && PR.blockById[curBlock].page) || 1;
+        const totalPages = ((S.paper.meta || {}).pages || []).length;
+        PR.toggleDrawer(false);
+        if (PR.retranslatePages) {
+          PR.retranslatePages({ id: PR.pid, pages: totalPages, defaultRange: String(curPage), onDone: () => PR.poll && PR.poll() }, PR.$('[data-act="drawer"]'));
+        }
+        return;
+      }
+      x.dataset.x === "keys" ? PR.openSettings("keys") : x.dataset.x === "md" ? PR.openExport() : PR.download(x.dataset.x);
+    }
   });
 
   PR.download = function (kind) {
@@ -488,10 +400,12 @@
   let popHideT = null, popSticky = false;
   PR.popover = function (anchor, html, opts) {
     if (!html) return;
+    const pop = PR.$("#popover"), sticky = !!(opts && opts.sticky);
+    if (popSticky && !sticky && pop.classList.contains("open")) return;  // hovering a link must not wipe a form being filled in
     clearTimeout(popHideT);
-    const pop = PR.$("#popover");
-    pop.onclick = null;
-    popSticky = !!(opts && opts.sticky);
+    pop.onclick = pop.onkeydown = null;
+    if (pop.classList.contains("open")) PR.emit("popover-closed");
+    popSticky = sticky;
     pop.classList.toggle("wide", !!(opts && opts.wide));
     pop.innerHTML = html;
     pop.classList.add("open");
@@ -501,7 +415,12 @@
     if (y + h > innerHeight - 10) y = r.top - h - 8;
     pop.style.left = x + "px"; pop.style.top = Math.max(58, y) + "px";
   };
-  PR.hidePopover = () => { clearTimeout(popHideT); PR.$("#popover").classList.remove("open"); };
+  PR.hidePopover = () => {
+    clearTimeout(popHideT);
+    popSticky = false;
+    PR.$("#popover").classList.remove("open");
+    PR.emit("popover-closed");
+  };
   PR.hidePopoverSoon = () => { if (popSticky) return; clearTimeout(popHideT); popHideT = setTimeout(PR.hidePopover, 220); };
   PR.$("#popover").addEventListener("mouseenter", () => clearTimeout(popHideT));
   PR.$("#popover").addEventListener("mouseleave", () => PR.hidePopoverSoon());

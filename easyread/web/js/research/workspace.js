@@ -2,16 +2,16 @@
 (function (PR) {
   "use strict";
   const API = "/api/research/v2";
-  const S = { items: [], saved: [], candidates: [], summaries: [], comparisons: [], statuses: [], categories: [], tab: "board", mode: "topic",
+  const S = { items: [], saved: [], candidates: [], summaries: [], reports: [], statuses: [], categories: [], tab: "board", mode: "topic",
     results: [], authors: [], selectedAuthor: null, resultKind: "works", resultAuthor: "", relationRequest: null, hasMore: false, error: "", errorAction: "", checked: new Set(), page: 1, filters: { category: "", status: "", interested: false, pdf: "" }, sort: "added",
+    candidateQuery: "", candidateFilter: "all", candidateSort: "added", candidateSelected: new Set(), pathCandidateKeys: null,
     venueQuery: "", venueOptions: [], venueSelected: [], venueWarning: "", venueBusy: false, resultFilters: null, exploreSort: "relevance_score:desc", yearFrom: "", yearTo: "", onlyOA: false, searchReason: "", filterExpanded: false,
-    compareTask: null, compareProposal: null, comparePoll: "",
-    compareSelection: new Set(), compareSetupOpen: false, boardExpanded: new Set(), pathGoalPreset: "foundations",
+    reportTask: null, reportRecord: null, reportQuery: "", reportSort: "latest", vaultConfigured: false, vaultPath: "",
+    boardExpanded: new Set(), pathGoalPreset: "foundations",
     pathResults: [], pathTopic: null, pathGoal: null, pathId: "", pathRevision: 0, pathModel: "", pathGeneratedAt: "", pathStartPaper: null,
     pathConfigOpen: false, pathRetryRequest: null, pathView: typeof window.matchMedia === "function" && window.matchMedia("(max-width: 700px)").matches ? "list" : "map", pathShowSequence: true, pathShowRelations: false,
     pathRelations: [], pathRelationError: "", pathRelationsLoading: false, pathSelectedKey: "", pathMapView: { scale: 1, panX: 0, panY: 0 }, pathSaveError: "", pathLatestLoaded: false, pathIncomingStart: null,
-    compareDimensions: new Set(["研究問題", "核心方法", "資料集", "評估指標", "限制"]), // i18n-ok: 比較維度是送給後端的固定識別值。
-    compareCustomDimension: "", compareFocus: "", comparePickerOpen: false, comparePickerCategory: "", comparePickerExpanded: false, quickPeekTaskId: "", quickPeekRecords: {}, keywords: [], keywordSelected: new Set(), keywordMode: "all", keywordManual: false, keywordArchived: false, keywordQuery: "", keywordMatches: [] };
+    quickPeekTaskId: "", quickPeekRecords: {} };
   const RESEARCH_API = "/api/research/v1";
   const esc = PR.esc;
   const titleHtml = (value, fallback = "") => PR.titleHtml ? PR.titleHtml(value || fallback) : esc(value || fallback);
@@ -157,8 +157,7 @@
       const lib = await PR.api("/api/library");
       PR.token = lib.token;
       const data = await PR.api(API);
-      const keywordData = await PR.api(API + "/keywords");
-      Object.assign(S, { items: normalizeItems(data.items), saved: data.saved || [], candidates: data.candidates || [], summaries: data.summaries || [], statuses: (data.statuses || []).filter((x) => x.id !== "paused"), categories: data.categories || [], keywords: keywordData.keywords || [] });
+      Object.assign(S, { items: normalizeItems(data.items), saved: data.saved || [], candidates: data.candidates || [], summaries: data.summaries || [], statuses: (data.statuses || []).filter((x) => x.id !== "paused"), categories: data.categories || [] });
       if (S.tab === "path") {
         await loadLatestPath();
         const retryId = new URLSearchParams(location.search).get("retry_task");
@@ -178,9 +177,10 @@
         }
       }
       paint();
-      if (S.tab === "comparisons") {
-        refreshComparisons().catch((error) => { S.comparisonError = error.message || String(error); renderComparisons(); });
+      if (S.tab === "matrix") {
+        Promise.all([refreshReports(), window.PRMatrix ? window.PRMatrix.loadList().then(() => renderMatrixTab()) : Promise.resolve()]).catch((error) => { S.reportError = error.message || String(error); renderMatrixTab(); });
       }
+      if (S.tab === "radar" && window.PRRadar) window.PRRadar.load();
       if (S.tab === "explore") {
         if (S.relationTarget) {
           const { id, relation, title, doi } = S.relationTarget;
@@ -205,312 +205,71 @@
         const data = await PR.api(API);
         S.items = normalizeItems(lib.items || data.items); S.saved = data.saved || []; S.candidates = data.candidates || S.candidates; S.summaries = data.summaries || S.summaries;
         S.statuses = (data.statuses || S.statuses).filter((x) => x.id !== "paused");
-        if ($(".rw-candidate-more[open]") || (document.activeElement?.closest(".rw-view") && document.activeElement.matches("input,select,textarea"))) S.pendingRender = true;
+        if ($(".rw-candidate-more[open], .rw-cand-menu[open]") || (document.activeElement?.closest(".rw-view") && document.activeElement.matches("input,select,textarea"))) S.pendingRender = true;
         else renderActive();
       } catch (_) { /* keep last known view while the local service reconnects */ }
       poll();
     }, 7000);
   }
+  // 已整理摘要 lives under 候選清單, so that tab stays highlighted there.
+  const navTab = (tab) => tab === "summaries" ? "candidates" : tab;
+  let shownTab = "";
+  function markTabs() {
+    $$(".rw-tabs [data-tab]").forEach((b) => {
+      const on = b.dataset.tab === navTab(S.tab);
+      b.classList.toggle("on", on);
+      b.setAttribute?.("aria-selected", String(on));
+      if (b.tabIndex !== undefined) b.tabIndex = on ? 0 : -1;
+      // The strip scrolls sideways on narrow windows; bring a newly opened tab into view once.
+      if (on && shownTab !== S.tab && b.parentElement?.scrollTo) {
+        b.parentElement.scrollTo({ left: b.offsetLeft - (b.parentElement.clientWidth - b.offsetWidth) / 2 });
+      }
+    });
+    shownTab = S.tab;
+  }
+  function onTabKey(e) {
+    const tab = e.target?.closest?.(".rw-tabs [data-tab]");
+    if (!tab || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const tabs = [...$$(".rw-tabs [data-tab]")], at = tabs.indexOf(tab);
+    const next = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1
+      : (at + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+    e.preventDefault();
+    switchTab(tabs[next].dataset.tab);
+    tabs[next].focus();
+  }
   function paint() {
-    $$(".rw-tabs [data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === S.tab));
+    markTabs();
     $$(".rw-view").forEach((v) => { v.hidden = v.dataset.view !== S.tab; });
     renderActive();
     $("[data-count='active']").textContent = allTasks().filter((i) => i.status !== "done").length || "";
     $("[data-count='candidates']").textContent = S.candidates.length || "";
-    $("[data-count='summaries']").textContent = S.summaries.length || "";
+    $$("[data-count='summaries']").forEach((n) => { n.textContent = S.summaries.length || ""; });
+  }
+  function renderRadar() {
+    if (window.PRRadar) window.PRRadar.render();
   }
   function renderActive() {
-    ({ explore: renderExplore, candidates: renderCandidates, summaries: renderSummaries, comparisons: renderComparisons, keywords: renderKeywords, board: renderBoard, path: renderPath }[S.tab] || renderExplore)();
+    ({ explore: renderExplore, candidates: renderCandidates, summaries: renderSummaries, matrix: renderMatrixTab, radar: renderRadar, board: renderBoard, path: renderPath }[S.tab] || renderExplore)();
     renderTitleNodes();
     $("[data-count='active']").textContent = allTasks().filter((i) => i.status !== "done").length || "";
     $("[data-count='candidates']").textContent = S.candidates.length || "";
-    $("[data-count='summaries']").textContent = S.summaries.length || "";
+    $$("[data-count='summaries']").forEach((n) => { n.textContent = S.summaries.length || ""; });
   }
   function switchTab(tab) {
     if (tab !== "board") closeQuickPeek(false);
     S.tab = tab;
-    $$(".rw-tabs [data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+    markTabs();
     $$(".rw-view").forEach((v) => { v.hidden = v.dataset.view !== tab; });
     if (tab === "path" && !S.pathLatestLoaded) loadLatestPath().finally(renderActive);
     else renderActive();
-    if (tab === "comparisons") refreshComparisons();
-    if (tab === "keywords") loadKeywords();
-  }
-  const KW_BUSY = ["queued", "running", "cancelling"];
-  const kwSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const kwUid = (prefix) => prefix + "-" + (window.crypto && crypto.randomUUID ? crypto.randomUUID().slice(0, 12) : Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
-  async function loadKeywords(startScan = true) {
-    const [keywords] = await Promise.all([PR.api(API + "/keywords" + (S.keywordArchived ? "?archived=1" : ""))]);
-    S.keywords = keywords.keywords || []; S.keywordNoText = keywords.no_text || [];
-    const active = new Set(S.keywords.map((k) => k.id));
-    S.keywordSelected = new Set([...S.keywordSelected].filter((id) => active.has(id)));
-    if (!S.keywordArchived && S.keywordSelected.size) await loadKeywordMatches();
-    else S.keywordMatches = [];
-    renderKeywords();
-    if (startScan && !(S.keywordScan?.task && KW_BUSY.includes(S.keywordScan.task.state))) startKeywordScan();
-  }
-  async function loadKeywordMatches() {
-    const ids = [...S.keywordSelected];
-    if (!ids.length) { S.keywordMatches = []; return; }
-    const qs = new URLSearchParams({ ids: ids.join(","), mode: S.keywordMode, manual: S.keywordManual ? "1" : "0" });
-    S.keywordMatches = (await PR.api(API + "/keywords/matches?" + qs)).matches || [];
-  }
-  function keywordScanHtml() {
-    const scan = S.keywordScan || {}, task = scan.task;
-    const retry = ' <button class="btn sm line" data-action="keyword-scan">' + PR.t("重試") + "</button>";
-    if (scan.error) return esc(scan.error) + retry;
-    if (!task) return "";
-    if (KW_BUSY.includes(task.state)) return PR.t("原文比對中… {done}/{total}", { done: task.done || 0, total: task.total || 0 }) + ' <button class="btn sm line" data-action="keyword-scan-cancel">' + PR.t("取消") + "</button>";
-    if (task.state === "completed") return PR.t("原文比對完成");
-    return esc(task.state === "cancelled" ? PR.t("原文比對已取消") : (task.message ? PR.t(task.message) : PR.t("原文比對失敗"))) + retry;
-  }
-  function updateKeywordScanStatus() { const el = $("[data-kw-scan-status]"); if (el) el.innerHTML = keywordScanHtml(); }
-  async function startKeywordScan(keywordId = "") {
-    try {
-      S.keywordScan = { task: (await PR.api(API + "/keywords/scan/tasks", { method: "POST", body: keywordId ? { keyword_id: keywordId } : {} })).task, error: "" };
-    } catch (error) { S.keywordScan = { task: null, error: error.message }; }
-    updateKeywordScanStatus();
-    pollKeywordScan();
-  }
-  async function pollKeywordScan() {
-    if (S.keywordPolling) return;
-    S.keywordPolling = true;
-    try {
-      while (S.keywordScan?.task && KW_BUSY.includes(S.keywordScan.task.state)) {
-        await kwSleep(900);
-        const res = await PR.api(API + "/keywords/scan/tasks/" + encodeURIComponent(S.keywordScan.task.id));
-        if (!res.task) { S.keywordScan = { task: null, error: "" }; break; }
-        S.keywordScan.task = res.task; updateKeywordScanStatus();
+    if (tab === "matrix") {
+      refreshReports();
+      if (window.PRMatrix && !window.PRMatrix.state.activeMatrix && !window.PRMatrix.state.loading) {
+        window.PRMatrix.loadList().then(() => renderMatrixTab());
       }
-    } catch (error) { S.keywordScan = { task: S.keywordScan?.task || null, error: error.message }; }
-    finally { S.keywordPolling = false; }
-    if (S.keywordScan?.task?.state === "completed") { try { await loadKeywords(false); } catch (error) { /* keep the previous list */ } }
-    updateKeywordScanStatus();
-  }
-  function applyKeywordSearch() {
-    const input = $("[data-keyword-search]"); if (!input) return;
-    const q = input.value.trim().toLowerCase();
-    $$(".rw-keyword-item").forEach((row) => { row.hidden = !!q && !String(row.dataset.kwText || "").includes(q); });
-  }
-  function highlightMatch(text, ...terms) {
-    if (PR.highlightSnippet) return PR.highlightSnippet(text, terms);
-    if (!text) return "";
-    const list = terms.flatMap((t) => Array.isArray(t) ? t : [t]);
-    const valid = list
-      .map((t) => (t == null ? "" : String(t)).trim())
-      .filter(Boolean)
-      .sort((a, b) => b.length - a.length)
-      .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, (m) => "\\" + m));
-    if (!valid.length) return esc(text);
-    const regex = new RegExp("(" + valid.join("|") + ")", "gi");
-    const parts = text.split(regex);
-    return parts.map((p, idx) => idx % 2 === 1 ? '<mark class="rw-kw-mark">' + esc(p) + "</mark>" : esc(p)).join("");
-  }
-  function renderKeywords() {
-    const host = $("[data-view='keywords']"); if (!host) return;
-    const prevList = host.querySelector(".rw-kw-list");
-    const prevScrollTop = prevList ? prevList.scrollTop : 0;
-    const selected = S.keywordSelected;
-    S.keywordExpandedPapers = S.keywordExpandedPapers || new Set();
-
-    const rows = S.keywords.map((k) => {
-      const archived = Number(k.archived) === 1;
-      const id = escAttr(k.id);
-      const isSelected = selected.has(k.id);
-      const hasDistinctMatch = k.match_text && k.match_text.trim().toLowerCase() !== k.name.trim().toLowerCase();
-      return '<div class="rw-keyword-item' + (isSelected ? " selected" : "") + '" data-kw-text="' + escAttr((k.name + " " + k.match_text).toLowerCase()) + '">' +
-        '<label class="rw-kw-label">' +
-          '<input type="checkbox" class="rw-kw-checkbox" data-keyword-id="' + id + '"' + (isSelected ? " checked" : "") + ">" +
-          '<div class="rw-kw-content">' +
-            '<div class="rw-kw-title-line">' +
-              '<b class="rw-kw-name" title="' + escAttr(k.name) + '">' + titleHtml(k.name) + "</b>" +
-              '<span class="rw-kw-badge">' + PR.t("{n} 篇", { n: k.papers || 0 }) + "</span>" +
-              (archived ? '<span class="rw-stale-badge">' + PR.t("已封存") + "</span>" : "") +
-            "</div>" +
-            (hasDistinctMatch ? '<small class="rw-kw-match-sub" title="' + escAttr(k.match_text) + '">' + titleHtml(k.match_text) + "</small>" : "") +
-          "</div>" +
-        "</label>" +
-        '<button type="button" class="btn icon sm rw-kw-more-btn" data-action="keyword-menu" data-keyword-id="' + id + '" title="' + escAttr(PR.t("更多操作")) + '">' +
-          PR.icon("more", "sm") +
-        "</button>" +
-      "</div>";
-    }).join("") || '<div class="rw-kw-sidebar-empty"><p>' + PR.t("尚未收集關鍵字。可在此處直接新增，或在閱讀器中反白文字加入。") + "</p></div>";
-
-    const batchBar = selected.size > 0
-      ? '<div class="rw-kw-batch-bar">' +
-          '<span class="rw-kw-batch-count">' + PR.t("已選取 {n} 項", { n: selected.size }) + "</span>" +
-          '<div class="rw-kw-batch-btns">' +
-            (S.keywordArchived
-              ? '<button class="btn sm line" data-action="keyword-batch-restore">' + PR.t("批次恢復") + "</button>"
-              : '<button class="btn sm line" data-action="keyword-batch-archive">' + PR.t("批次封存") + "</button>") +
-            '<button class="btn sm line danger" data-action="keyword-batch-delete">' + PR.t("批次移除") + "</button>" +
-            '<button class="btn sm line" data-action="keyword-select-none">' + PR.t("取消全選") + "</button>" +
-          "</div>" +
-        "</div>"
-      : (S.keywords.length > 0
-          ? '<div class="rw-kw-batch-bar empty">' +
-              '<span class="rw-kw-batch-count">' + PR.t("共 {n} 個關鍵字", { n: S.keywords.length }) + "</span>" +
-              '<button class="btn sm line" data-action="keyword-select-all">' + PR.t("全選") + "</button>" +
-            "</div>"
-          : "");
-
-    const matches = S.keywordMatches.map((m) => {
-      const pid = escAttr(m.paper_id);
-      const links = m.links || [];
-      const kwCounts = {};
-      links.forEach((l) => { kwCounts[l.name] = (kwCounts[l.name] || 0) + (l.occurrences || 1); });
-      const pills = Object.entries(kwCounts).map(([kname, count]) =>
-        '<span class="rw-kw-pill"><b>' + titleHtml(kname) + "</b><small>" + PR.t("{n} 處", { n: count }) + "</small></span>"
-      ).join("");
-
-      const renderExcerpt = (l) => {
-        const isAuto = l.source === "auto";
-        const anchor = l.anchor ? "b-" + escAttr(l.anchor) : "";
-        const pageInfo = l.page ? '<span class="rw-kw-page">' + PR.t("第 {page} 頁", { page: l.page }) + "</span>" : "";
-        return '<a class="rw-kw-excerpt-card" href="/read/' + pid + (anchor ? "#" + anchor : "") + '">' +
-          '<div class="rw-kw-excerpt-meta">' +
-            '<span class="rw-kw-tag">' + titleHtml(l.name) + "</span>" +
-            '<span class="rw-kw-source-type ' + escAttr(l.source) + '">' + (isAuto ? PR.t("自動比對") : PR.t("手動收錄")) + "</span>" +
-            pageInfo +
-            '<span class="rw-kw-jump-hint">' + PR.t("定位到此段") + " ↗</span>" +
-          "</div>" +
-          '<blockquote class="rw-kw-quote">' +
-            highlightMatch(l.quote || PR.t("原文命中"), l.match_text, l.name) +
-          "</blockquote>" +
-        "</a>";
-      };
-
-      const firstExcerpts = links.slice(0, 2).map(renderExcerpt).join("");
-      const remainingLinks = links.slice(2);
-      let extraHtml = "";
-      let toggleBtn = "";
-      if (remainingLinks.length > 0) {
-        const isExpanded = S.keywordExpandedPapers.has(pid);
-        const extraExcerpts = remainingLinks.map(renderExcerpt).join("");
-        extraHtml = '<div class="rw-kw-excerpts-extra" id="extra-' + pid + '"' + (isExpanded ? "" : " hidden") + ">" + extraExcerpts + "</div>";
-        toggleBtn = '<button type="button" class="btn sm line rw-kw-toggle-excerpts" data-action="toggle-paper-excerpts" data-pid="' + pid + '" data-count="' + remainingLinks.length + '">' +
-          "<span>" + (isExpanded ? PR.t("收合額外段落 ▴") : PR.t("展開另外 {n} 個段落 ▾", { n: remainingLinks.length })) + "</span>" +
-        "</button>";
-      }
-
-      return '<article class="rw-card rw-kw-paper-card">' +
-        '<div class="rw-kw-paper-head">' +
-          '<h3><a href="/read/' + pid + '">' + titleHtml(m.title) + "</a></h3>" +
-          '<div class="rw-kw-paper-stats">' +
-            '<span class="rw-kw-total-badge">' + PR.t("共 {n} 處命中", { n: m.occurrences || links.length }) + "</span>" +
-          "</div>" +
-        "</div>" +
-        (pills ? '<div class="rw-kw-pills">' + pills + "</div>" : "") +
-        '<div class="rw-kw-excerpts-list">' + firstExcerpts + extraHtml + toggleBtn + "</div>" +
-      "</article>";
-    }).join("");
-
-    host.innerHTML =
-      '<div class="rw-section-head">' +
-        "<div>" +
-          "<h2>" + PR.t("跨論文關鍵字搜尋") + "</h2>" +
-          '<p class="muted">' + PR.t("在全篇文獻庫中檢索關鍵字出現的段落，直接定位原文脈絡（僅限經 AI 翻譯整理內文後之論文方可比對檢索）。") + "</p>" +
-        "</div>" +
-      "</div>" +
-      '<div class="rw-kw-layout">' +
-        '<aside class="rw-kw-sidebar">' +
-          '<div class="rw-panel rw-kw-box">' +
-            '<div class="rw-kw-box-title">' +
-              "<span>" + PR.t("關鍵字清單") + "</span>" +
-            "</div>" +
-            '<form class="rw-kw-add-box" id="rw-kw-add-form">' +
-              '<span class="rw-kw-add-icon">' + PR.icon("plus", "sm") + "</span>" +
-              '<input class="input rw-kw-add-input" id="rw-kw-add-name" placeholder="' + escAttr(PR.t("輸入關鍵字名稱後 Enter 新增…")) + '" maxlength="120" autocomplete="off">' +
-              '<button class="rw-kw-add-btn" type="submit" data-action="keyword-create" title="' + escAttr(PR.t("新增關鍵字")) + '">' + PR.icon("arrowUp", "sm") + "</button>" +
-            "</form>" +
-            '<div class="rw-kw-segmented">' +
-              '<button type="button" class="rw-kw-seg-btn ' + (S.keywordMode === "all" ? "on" : "") + '" data-action="keyword-mode" data-kw-mode="all">' + PR.t("符合全部") + "</button>" +
-              '<button type="button" class="rw-kw-seg-btn ' + (S.keywordMode === "any" ? "on" : "") + '" data-action="keyword-mode" data-kw-mode="any">' + PR.t("符合任一") + "</button>" +
-            "</div>" +
-            '<div class="rw-kw-filter-row">' +
-              '<label class="rw-check"><input type="checkbox" data-keyword-manual' + (S.keywordManual ? " checked" : "") + "><span>" + PR.t("僅手動收錄") + "</span></label>" +
-              '<label class="rw-check"><input type="checkbox" data-keyword-archived' + (S.keywordArchived ? " checked" : "") + "><span>" + PR.t("顯示已封存") + "</span></label>" +
-            "</div>" +
-            '<div class="rw-kw-search-wrap">' +
-              '<span class="rw-kw-search-icon">' + PR.icon("search", "sm") + "</span>" +
-              '<input class="input rw-kw-search" type="search" data-keyword-search placeholder="' + escAttr(PR.t("篩選關鍵字清單…")) + '" aria-label="' + escAttr(PR.t("搜尋關鍵字")) + '" value="' + escAttr(S.keywordQuery || "") + '">' +
-            "</div>" +
-            '<div class="rw-kw-scan-wrap" data-kw-scan-status aria-live="polite">' + keywordScanHtml() + "</div>" +
-            batchBar +
-            '<div class="rw-kw-list">' + rows + "</div>" +
-          "</div>" +
-        "</aside>" +
-        '<main class="rw-kw-main">' +
-          (S.keywordArchived
-            ? '<div class="rw-kw-empty-box">' +
-                '<div class="rw-kw-empty-icon">' + PR.icon("archive", "lg") + "</div>" +
-                '<h3 class="rw-kw-empty-title">' + PR.t("目前顯示已封存的關鍵字") + "</h3>" +
-                '<p class="rw-kw-empty-desc">' + PR.t("可勾選專案進行「批次恢復」或「批次移除」；取消勾選「顯示已封存」即可回到正常搜尋。") + "</p>" +
-              "</div>"
-            : (selected.size
-                ? (matches
-                    ? '<div class="rw-kw-results-banner">' +
-                        '<span>' + PR.t("共找到 {n} 篇論文符合搜尋條件", { n: S.keywordMatches.length }) + "</span>" +
-                        '<span class="rw-kw-banner-filter">' + (S.keywordMode === "all" ? PR.t("模式：符合全部") : PR.t("模式：符合任一")) + "</span>" +
-                      '</div>' +
-                      '<div class="rw-kw-results">' + matches + "</div>"
-                    : '<div class="rw-kw-empty-box">' +
-                        '<div class="rw-kw-empty-icon">' + PR.icon("search", "lg") + "</div>" +
-                        '<h3 class="rw-kw-empty-title">' + PR.t("找不到符合目前條件的論文") + "</h3>" +
-                        '<p class="rw-kw-empty-desc">' + PR.t("找不到符合目前條件的論文。可切換為「符合任一」或取消「僅使用者收錄」。") + "</p>" +
-                      "</div>")
-                : '<div class="rw-kw-empty-box">' +
-                    '<div class="rw-kw-empty-icon">' + PR.icon("search", "lg") + "</div>" +
-                    '<h3 class="rw-kw-empty-title">' + PR.t("選擇或新增關鍵字以展開跨論文探索") + "</h3>" +
-                    '<p class="rw-kw-empty-desc">' + PR.t("從左側勾選 1 個或多個關鍵字，系統將自動比對庫中所有已標註的論文段落。") + "</p>" +
-                  "</div>")) +
-        "</main>" +
-      "</div>";
-    applyKeywordSearch();
-    const newList = host.querySelector(".rw-kw-list");
-    if (newList && prevScrollTop) newList.scrollTop = prevScrollTop;
-    requestAnimationFrame(syncKeywordColumns);
-  }
-  let kwResizeObserver = null;
-  function syncKeywordColumns() {
-    const host = $("[data-view='keywords']"); if (!host) return;
-    const sidebar = host.querySelector(".rw-kw-sidebar .rw-kw-box");
-    const main = host.querySelector(".rw-kw-main");
-    if (!sidebar || !main) return;
-    if (window.innerWidth <= 900) {
-      main.style.height = "";
-      main.style.maxHeight = "";
-      const res = main.querySelector(".rw-kw-results");
-      if (res) { res.style.height = ""; res.style.maxHeight = ""; }
-      const emp = main.querySelector(".rw-kw-empty-box");
-      if (emp) { emp.style.height = ""; emp.style.minHeight = ""; emp.style.maxHeight = ""; }
-      return;
     }
-    const h = sidebar.offsetHeight;
-    if (!h || h < 100) return;
-    main.style.height = h + "px";
-    main.style.maxHeight = h + "px";
-    const banner = main.querySelector(".rw-kw-results-banner");
-    const results = main.querySelector(".rw-kw-results");
-    if (results) {
-      const bannerH = banner ? (banner.offsetHeight + 12) : 0;
-      const availH = Math.max(120, h - bannerH);
-      results.style.height = availH + "px";
-      results.style.maxHeight = availH + "px";
-    }
-    const emptyBox = main.querySelector(".rw-kw-empty-box");
-    if (emptyBox) {
-      emptyBox.style.height = h + "px";
-      emptyBox.style.minHeight = h + "px";
-      emptyBox.style.maxHeight = h + "px";
-    }
-    if (typeof window !== "undefined" && window.ResizeObserver && !kwResizeObserver) {
-      kwResizeObserver = new ResizeObserver(() => syncKeywordColumns());
-      kwResizeObserver.observe(sidebar);
-    }
+    if (tab === "radar" && window.PRRadar) window.PRRadar.load();
   }
-  if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("resize", syncKeywordColumns);
-  if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("input", (event) => { const field = event.target.closest && event.target.closest("[data-keyword-search]"); if (field) { S.keywordQuery = field.value; applyKeywordSearch(); } });
   function renderExplore() {
     const host = $("[data-view='explore']");
     const relationHero = renderRelationHero();
@@ -570,157 +329,461 @@
     const metadata = [w.authors, w.year, w.venue, citations].filter(Boolean).map(esc).join(" · ");
     const targetId = relationTargetId(w);
     const relationBtn = targetId ? btn(PR.t("關聯研究"), "explore-relation", "line", 'data-work="' + escAttr(targetId) + '" data-title="' + escAttr(w.title || "") + '" data-doi="' + escAttr(w.doi || "") + '"') : "";
-    return '<article class="rw-card rw-paper"><h3>' + titleHtml(w.title) + '</h3><div class="meta">' + metadata + '</div><div>' + (w.pdf_url ? '<span class="rw-chip oa">' + PR.t("有公開 PDF") + '</span>' : w.is_oa ? '<span class="rw-chip">' + PR.t("可公開取用，PDF 未確認") + '</span>' : '<span class="rw-chip">' + PR.t("公開 PDF 未確認") + '</span>') + (w.publication_type ? '<span class="rw-chip">' + PR.t("書目型別：") + esc(w.publication_type) + '</span>' : "") + (inCandidate ? '<span class="rw-chip">' + PR.t("候選論文") + '</span>' : "") + '</div><p class="abstract">' + esc(w.abstract || PR.t("來源未提供摘要。")) + '</p>' + (w.recommendation_reason ? '<div class="rw-source"><span>' + PR.t("推薦依據：") + '</span> ' + esc(w.recommendation_reason) + '</div>' : "") + '<div class="rw-source"><span>' + PR.t("資料來源：") + '</span> ' + esc((w.sources || [w.source || "OpenAlex"]).join(PR.lang && PR.lang() === "en" ? ", " : "、")) /* i18n-ok */ + ' · ' + esc(S.checkedAt || "") + '</div><div class="actions">' + btn(inCandidate ? PR.t("移出候選") : PR.t("加入候選"), "candidate", inCandidate ? "line" : "accent", 'data-key="' + escAttr(key) + '"') + relationBtn + (w.url ? '<a class="btn sm line" target="_blank" rel="noopener" href="' + escAttr(w.url) + '">' + PR.t("論文來源") + '</a>' : "") + "</div></article>";
+    return '<article class="rw-card rw-paper"><h3>' + titleHtml(w.title) + '</h3><div class="meta">' + metadata + '</div><div>' + (w.pdf_url ? '<span class="rw-chip oa">' + PR.t("有公開 PDF") + '</span>' : w.is_oa ? '<span class="rw-chip">' + PR.t("可公開取用，PDF 未確認") + '</span>' : '<span class="rw-chip">' + PR.t("公開 PDF 未確認") + '</span>') + (w.publication_type ? '<span class="rw-chip">' + PR.t("書目型別：") + esc(w.publication_type) + '</span>' : "") + (inCandidate ? '<span class="rw-chip">' + PR.t("候選論文") + '</span>' : "") + '</div><p class="abstract">' + esc(w.abstract || PR.t("來源未提供摘要。")) + '</p>' + (w.recommendation_reason ? '<div class="rw-source"><span>' + PR.t("推薦依據：") + '</span> ' + esc(w.recommendation_reason) + '</div>' : "") + '<div class="rw-source"><span>' + PR.t("資料來源：") + '</span> ' + esc((w.sources || [w.source || "OpenAlex"]).join(PR.lang === "en" ? ", " : "、")) /* i18n-ok */ + ' · ' + esc(S.checkedAt || "") + '</div><div class="actions">' + btn(inCandidate ? PR.t("移出候選") : PR.t("加入候選"), "candidate", inCandidate ? "line" : "accent", 'data-key="' + escAttr(key) + '"') + relationBtn + (w.url ? '<a class="btn sm line" target="_blank" rel="noopener" href="' + escAttr(w.url) + '">' + PR.t("論文來源") + '</a>' : "") + "</div></article>";
+  }
+  function candidateStateIcon(kind) {
+    const body = {
+      ok: '<circle cx="8" cy="8" r="6"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8"/>',
+      running: '<circle cx="8" cy="8" r="5.5" stroke-opacity=".28"/><path d="M8 2.5A5.5 5.5 0 0 1 13.5 8"/>',
+      failed: '<path d="M8 2.4L14 13H2L8 2.4z"/><path d="M8 6.4v3.1M8 11.4h.01"/>',
+      pending: '<circle cx="8" cy="8" r="6"/><path d="M8 4.8v3.4l2.3 1.4"/>',
+      unlinked: '<circle cx="8" cy="8" r="6"/><path d="M8 5.2v3.3M8 10.9h.01"/>',
+      unqueued: '<path d="M4.5 2.5h7a1 1 0 0 1 1 1v10L8 10.8 3.5 13.5v-10a1 1 0 0 1 1-1z"/>',
+      summary: '<path d="M8 2l1.4 3.4L13 6.8 9.4 8.2 8 11.6 6.6 8.2 3 6.8l3.6-1.4L8 2z"/>',
+      default: '<path d="M4.5 2h5l3 3v9a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M9.5 2v3h3"/>',
+    }[kind] || "";
+    return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
+  }
+    const MORE_DOTS_SVG = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12.5" cy="8" r="1.1"/></svg>';
+    const VENUE_MAP = [
+      [/^arXiv\b/i, "arXiv"],
+      [/Conference on Computer Vision and Pattern Recognition|\bCVPR\b/i, "CVPR"],
+      [/AAAI Conference on Artificial Intelligence|\bAAAI\b/i, "AAAI"],
+      [/Association for Computational Linguistics|\bACL\b/i, "ACL"],
+      [/Robotics,\s*Automation and Mechatronics|\bIEEE\s*RAM\b|\(RAM\)/i, "IEEE RAM"],
+      [/International Conference on Computer Vision|\bICCV\b/i, "ICCV"],
+      [/European Conference on Computer Vision|\bECCV\b/i, "ECCV"],
+      [/Neural Information Processing Systems|\bNeurIPS\b|\bNIPS\b/i, "NeurIPS"],
+      [/International Conference on Learning Representations|\bICLR\b/i, "ICLR"],
+      [/International Conference on Machine Learning|\bICML\b/i, "ICML"],
+      [/Empirical Methods in Natural Language Processing|\bEMNLP\b/i, "EMNLP"],
+      [/International Journal of Computer Applications/i, "IJCA"],
+    ];
+  function simplifyVenue(raw) {
+    let s = String(raw || "").trim();
+    if (!s) return "";
+    // Collapse duplicated venue strings joined by " / " or " - " (e.g. OpenAlex CVPR Proceedings duplicate)
+    const parts = s.split(/\s+-\s+|\s*\/\s*/).map((x) => x.trim()).filter(Boolean);
+    if (parts.length >= 2 && parts[0] && parts[parts.length - 1] && parts[0].toLowerCase() === parts[parts.length - 1].toLowerCase()) {
+      s = parts[0];
+    }
+    for (const [re, label] of VENUE_MAP) {
+      if (re.test(s)) return label;
+    }
+    return s;
+  }
+  function formatAuthors(raw, maxCount = 3) {
+    const parts = String(raw || "").split(",").map((s) => s.trim()).filter(Boolean);
+    if (!parts.length) return "";
+    const normalized = [];
+    const singleLatinToken = /^[A-Z][a-zA-Z'’-]+$/;
+    for (let i = 0; i < parts.length; i++) {
+      const cur = parts[i];
+      const next = parts[i + 1];
+      if (next && singleLatinToken.test(cur) && singleLatinToken.test(next)) {
+        normalized.push(next + " " + cur);
+        i++;
+      } else {
+        normalized.push(cur);
+      }
+    }
+    const sep = PR.lang === "en" ? ", " : ", "; // i18n-ok: author separator
+    if (normalized.length > maxCount) {
+      const hasCjk = normalized.some((n) => /[\u4e00-\u9fff]/.test(n));
+      const suffix = hasCjk && PR.lang !== "en" ? " 等" : " et al."; // i18n-ok: standard bibliographic suffix
+      return normalized.slice(0, maxCount).join(sep) + suffix;
+    }
+    return normalized.join(sep);
+  }
+  function extractCandidateSummaryPreview(record) {
+    const md = String(record?.summary_markdown || "").trim();
+    // i18n-ok: regex backtick strip does not contain UI prose
+    if (md) {
+      const lines = md.split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line && !/^#{1,6}\s+/.test(line))
+        .map((line) => line
+          .replace(/^[-*•]\s+/, "")
+          .replace(/\*\*(.*?)\*\*/g, "$1")
+          .replace(/__(.*?)__/g, "$1")
+          .replace(new RegExp("`([^`]+)`", "g"), "$1")
+          .replace(/\s+/g, " ")
+          .trim())
+        .filter(Boolean);
+      const text = lines.join(" ");
+      if (text) return { text, isStructured: true };
+    }
+    return { text: String(record?.paper?.abstract || "").trim(), isStructured: false };
+  }
+  function cleanPdfError(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    const parts = s
+      .replace(/[。．]+[；;，,、]+/g, "；") // i18n-ok: punctuation
+      .replace(/[；;，,、]+[。．]+/g, "；") // i18n-ok: punctuation
+      .split(/[；;]+/)
+      .map((x) => x.replace(/^[\s。．；;，,、]+|[\s。．；;，,、]+$/g, "").trim())
+      .filter(Boolean);
+    const noPdfRe = /沒有可公開下載的\s*PDF|沒找到能下載的\s*PDF|找不到可下載的公開\s*PDF/;
+    const unique = [];
+    let sawNoPdf = false;
+    for (const part of parts) {
+      if (noPdfRe.test(part)) {
+        if (sawNoPdf) continue;
+        sawNoPdf = true;
+      }
+      if (!unique.includes(part)) unique.push(part);
+    }
+    return unique.join("；"); // i18n-ok: separator
+  }
+  function candidateStatusMeta(record) {
+    const w = record?.paper || {};
+    const paper = alreadyInLibrary(w);
+    const saved = savedFor(w);
+    const pdfState = saved?.pdf_state || "";
+    if (paper) {
+      return {
+        icon: "ok", tone: "ok",
+        label: PR.t("已在看板"),
+        help: PR.t("論文已匯入文獻庫並位於閱讀看板，可直接開啟閱讀。"),
+        bucket: "queued", sortRank: 1, inBoard: true, paper, saved, pdfState,
+      };
+    }
+    if (pdfState === "running") {
+      return {
+        icon: "running", tone: "accent",
+        label: PR.t("PDF 處理中"),
+        help: PR.t("正在下載並匯入 PDF，完成後即可開啟閱讀或比較。"),
+        bucket: "queued", sortRank: 2, inBoard: true, paper, saved, pdfState,
+      };
+    }
+    if (pdfState === "failed") {
+      const cleanedErr = saved?.pdf_error ? cleanPdfError(PR.t(saved.pdf_error)) : "";
+      return {
+        icon: "failed", tone: "danger",
+        label: PR.t("無公開 PDF"),
+        help: cleanedErr || PR.t("找不到可公開下載的 PDF，可點擊卡片上傳連結手動附加 PDF，或至閱讀看板重試。"),
+        bucket: "attention", sortRank: 0, inBoard: true, paper, saved, pdfState,
+      };
+    }
+    if (pdfState === "pending") {
+      return {
+        icon: "pending", tone: "warn",
+        label: PR.t("等待 PDF"),
+        help: PR.t("已加入閱讀看板，PDF 尚在等待處理。"),
+        bucket: "queued", sortRank: 3, inBoard: true, paper, saved, pdfState,
+      };
+    }
+    if (pdfState === "imported") {
+      return {
+        icon: "unlinked", tone: "warn",
+        label: PR.t("待連結專案"),
+        help: PR.t("PDF 已標記匯入，但找不到對應的文獻專案；請重新整理文獻庫確認。"),
+        bucket: "attention", sortRank: 0, inBoard: true, paper, saved, pdfState,
+      };
+    }
+    if (!saved) {
+      return {
+        icon: "unqueued", tone: "muted",
+        label: PR.t("待篩選"),
+        help: PR.t("尚未加入閱讀看板；加入後會自動尋找公開 PDF 供精讀與全文比較。"),
+        bucket: "unqueued", sortRank: 4, inBoard: false, paper, saved, pdfState,
+      };
+    }
+    return {
+      icon: "default", tone: "muted",
+      label: PR.t("已在看板"),
+      help: PR.t("已加入閱讀看板，尚未取得全文 PDF。"),
+      bucket: "queued", sortRank: 3, inBoard: true, paper, saved, pdfState,
+    };
   }
   function renderCandidates() {
     const host = $("[data-view='candidates']"), records = S.candidates || [];
-    host.innerHTML = '<div class="rw-section-head"><div><h2>候選論文</h2><p>' + PR.t("加入候選後會依來源摘要在背景整理摘要；全文比較需先加入閱讀看板並取得、整理 PDF。") + '</p></div><button class="btn line" data-tab="path">規劃閱讀路徑</button></div>' + /* i18n-dom: shared DOM translator localizes rendered UI text. */
-      (records.length ? '<div class="rw-results">' + records.map((record) => {
-        const w = record.paper || {}, paper = alreadyInLibrary(w), saved = savedFor(w), id = paper?.id || "";
-        const summaryControl = record.summary_markdown
-          ? btn(PR.t("檢視摘要"), "view-summary", "accent", 'data-key="' + escAttr(record.paper_key) + '"')
-          : record.summary_status === "failed"
-            ? btn(PR.t("重試整理摘要"), "retry-summary", "line", 'data-key="' + escAttr(record.paper_key) + '"')
+    const keySet = new Set(records.map((r) => r.paper_key));
+    for (const k of Array.from(S.candidateSelected)) {
+      if (!keySet.has(k)) S.candidateSelected.delete(k);
+    }
+    const enriched = records.map((record, addedIndex) => ({
+      record,
+      addedIndex,
+      meta: candidateStatusMeta(record),
+      preview: extractCandidateSummaryPreview(record),
+    }));
+    const counts = {
+      all: enriched.length,
+      unqueued: enriched.filter((x) => x.meta.bucket === "unqueued").length,
+      queued: enriched.filter((x) => x.meta.bucket === "queued").length,
+      attention: enriched.filter((x) => x.meta.bucket === "attention").length,
+      summarizing: enriched.filter((x) => !x.record.summary_markdown && ["queued", "running"].includes(x.record.summary_status)).length,
+    };
+    const activeFilter = S.candidateFilter || "all";
+    const query = String(S.candidateQuery || "").trim().toLowerCase();
+    const visible = enriched.filter(({ record, meta, preview }) => {
+      if (activeFilter !== "all" && meta.bucket !== activeFilter) return false;
+      if (!query) return true;
+      const w = record.paper || {};
+      const hay = [w.title, w.authors, w.year, w.venue, preview.text, w.abstract].filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(query);
+    }).slice().sort((a, b) => {
+      if (S.candidateSort === "year_desc") {
+        return (Number(b.record.paper?.year || 0) - Number(a.record.paper?.year || 0)) || (a.addedIndex - b.addedIndex);
+      }
+      if (S.candidateSort === "status") {
+        return (a.meta.sortRank - b.meta.sortRank) || (a.addedIndex - b.addedIndex);
+      }
+      return a.addedIndex - b.addedIndex;
+    });
+
+    const progressNotice = counts.summarizing > 0
+      ? '<div class="rw-cand-progress" role="status"><i class="spin"></i> ' + esc(PR.t("正在背景整理 {n} 篇來源摘要…", { n: counts.summarizing })) + '</div>'
+      : '';
+
+    const filterPills = [
+      { id: "all", label: PR.t("全部"), count: counts.all, icon: "", tone: "" },
+      { id: "unqueued", label: PR.t("待篩選"), count: counts.unqueued, icon: "unqueued", tone: "muted" },
+      { id: "queued", label: PR.t("已在看板"), count: counts.queued, icon: "ok", tone: "ok" },
+      { id: "attention", label: PR.t("需留意"), count: counts.attention, icon: "failed", tone: "danger" },
+    ].map((f) => '<button type="button" class="rw-cand-filter' + (activeFilter === f.id ? " is-active" : "") + '" data-action="cand-filter" data-filter="' + f.id + '" aria-pressed="' + (activeFilter === f.id) + '">' + (f.icon ? '<span class="rw-cand-legend is-' + f.tone + '" aria-hidden="true">' + candidateStateIcon(f.icon) + '</span>' : '') + esc(f.label) + ' <span class="rw-cand-fcount">' + f.count + '</span></button>').join("");
+
+    const toolbar = records.length
+      ? '<div class="rw-cand-bar">' +
+        '<input class="rw-search" type="search" data-cand-search value="' + escAttr(S.candidateQuery || "") + '" placeholder="' + escAttr(PR.t("搜尋標題、作者、年份或摘要…")) + '">' +
+        '<div class="rw-cand-filters" role="group" aria-label="' + escAttr(PR.t("依狀態篩選")) + '">' + filterPills + '</div>' +
+        '<select class="rw-matrix-select rw-cand-sort" data-cand-sort aria-label="' + escAttr(PR.t("候選排序")) + '">' +
+        '<option value="added"' + (S.candidateSort === "added" ? " selected" : "") + '>' + PR.t("依加入時間") + '</option>' +
+        '<option value="year_desc"' + (S.candidateSort === "year_desc" ? " selected" : "") + '>' + PR.t("依年份新→舊") + '</option>' +
+        '<option value="status"' + (S.candidateSort === "status" ? " selected" : "") + '>' + PR.t("依狀態") + '</option>' +
+        '</select></div>'
+      : '';
+
+    const selCount = S.candidateSelected.size;
+    const batchBar = selCount > 0
+      ? '<div class="rw-cand-batch" role="region" aria-label="' + escAttr(PR.t("批次操作")) + '">' +
+        '<span class="rw-cand-batch-count">' + esc(PR.t("已選取 {n} 篇", { n: selCount })) + '</span>' +
+        '<button type="button" class="linkish" data-action="cand-select-all">' + PR.t("全選目前篩選") + '</button>' +
+        '<button type="button" class="linkish" data-action="cand-clear-selection">' + PR.t("取消選取") + '</button>' +
+        '<span class="grow"></span>' +
+        '<button type="button" class="btn sm line" data-action="cand-batch-queue">' + PR.t("批次加入閱讀看板") + '</button>' +
+        '<button type="button" class="btn sm accent" data-action="cand-batch-path">' + PR.t("以此 {n} 篇規劃閱讀路徑", { n: selCount }) + '</button>' +
+        '<button type="button" class="btn sm line rw-m-danger" data-action="cand-batch-remove">' + PR.t("移除候選") + '</button>' +
+        '</div>'
+      : '';
+
+    const cardsHtml = visible.map(({ record, meta, preview }) => {
+      const w = record.paper || {}, paper = meta.paper, saved = meta.saved, id = paper?.id || "";
+      const checked = S.candidateSelected.has(record.paper_key);
+      const hasSummary = Boolean(record.summary_markdown);
+      const summaryControl = hasSummary
+        ? btn(PR.t("檢視摘要"), "view-summary", id ? "line" : "accent", 'data-key="' + escAttr(record.paper_key) + '"')
+        : record.summary_status === "failed"
+          ? btn(PR.t("重試整理摘要"), "retry-summary", "line", 'data-key="' + escAttr(record.paper_key) + '"')
           : ["queued", "running"].includes(record.summary_status)
             ? "" : btn(PR.t("整理摘要"), "retry-summary", "line", 'data-key="' + escAttr(record.paper_key) + '"');
-        const summaryStatus = !record.summary_markdown && ["queued", "running", "failed"].includes(record.summary_status)
-          ? '<div class="rw-state" role="status">' + (record.summary_status === "failed"
-            ? esc(PR.t("摘要整理失敗：{message}", { message: record.summary_error ? PR.t(record.summary_error) : PR.t("請重試。") }))
-            : '<i class="spin"></i> ' + (record.summary_status === "running" ? PR.t("AI 正在整理摘要…") : PR.t("已加入背景摘要佇列…"))) + '</div>' : "";
-        const moreActions = (record.summary_markdown
+      const primaryReadAction = id
+        ? '<a class="btn sm accent" href="/read/' + escAttr(id) + '">' + PR.t("開啟閱讀") + '</a>'
+        : btn(PR.t("加入閱讀看板"), "queue", hasSummary ? "line" : "accent", 'title="' + escAttr(PR.t("加入閱讀看板並取得 PDF")) + '" data-key="' + escAttr(record.paper_key) + '"');
+
+      const uploadKey = saved?.paper_key || record.paper_key;
+      const summaryStatus = !hasSummary && ["queued", "running", "failed"].includes(record.summary_status)
+        ? '<div class="rw-state" role="status">' + (record.summary_status === "failed"
+          ? esc(PR.t("摘要整理失敗：{message}", { message: record.summary_error ? PR.t(record.summary_error) : PR.t("請重試。") }))
+          : '<i class="spin"></i> ' + (record.summary_status === "running" ? PR.t("AI 正在整理摘要…") : PR.t("已加入背景摘要佇列…"))) + '</div>'
+        : meta.pdfState === "failed"
+          ? '<div class="rw-cand-inline-hint"><button type="button" class="linkish rw-cand-upload-link" data-action="attach-pdf" data-key="' + escAttr(uploadKey) + '">' + PR.t("未找到公開 PDF · 點此上傳") + '</button></div>'
+          : "";
+
+      const moreActions = (w.url ? '<a class="btn sm line" href="' + escAttr(w.url) + '" target="_blank" rel="noopener">' + PR.t("開啟來源連結") + '</a>' : "")
+        + (hasSummary
           ? btn(PR.t("下載"), "download-summary", "line", 'data-key="' + escAttr(record.paper_key) + '"')
             + btn(PR.t("匯入 Obsidian"), "export-summary-vault", "line", 'data-key="' + escAttr(record.paper_key) + '"')
-            + btn(PR.t("重新整理摘要"), "candidate-summary", "line", 'data-key="' + escAttr(record.paper_key) + '" data-force-summary="1"') + '<hr>' : "")
-          + btn(PR.t("移出候選"), "remove-candidate", "line", 'data-key="' + escAttr(record.paper_key) + '"');
-        const pdfState = saved?.pdf_state || "";
-        const fullTextStatus = paper
-          ? PR.t("全文已匯入，正在整理中")
-          : pdfState === "running" ? PR.t("PDF 下載／匯入中")
-            : pdfState === "failed" ? PR.t("PDF 取得失敗")
-              : pdfState === "pending" ? PR.t("等待取得 PDF")
-                  : pdfState === "imported" ? PR.t("PDF 已匯入，但尚未連結到文獻專案")
-                    : !saved ? PR.t("尚未加入閱讀看板")
-                      : PR.t("尚未取得全文");
-        const fullTextHelp = paper
-          ? PR.t("論文 PDF 已匯入，但尚未完成全文整理。")
-          : pdfState === "running" ? PR.t("正在下載並匯入 PDF，完成後即可開啟閱讀或比較。")
-            : pdfState === "failed" ? PR.t("PDF 下載或匯入失敗；可到閱讀看板重試，或手動附加 PDF。") + (saved.pdf_error ? " " + PR.t(saved.pdf_error) : "")
-              : pdfState === "pending" ? PR.t("已加入閱讀看板，PDF 尚在等待處理。")
-                : pdfState === "imported" ? PR.t("PDF 已標記匯入，但找不到對應的文獻專案；請重新整理文獻庫確認。")
-                  : PR.t("候選論文只有書目資料或來源摘要；加入閱讀看板並取得、整理 PDF 後，才能進行全文比較。");
-        const fullTextBadge = '<span class="rw-chip rw-fulltext-state" title="' + escAttr(fullTextHelp) + '">' + esc(fullTextStatus) + '</span>';
-        return '<article class="rw-card rw-paper"><div class="rw-candidate-titleline"><h3>' + titleHtml(w.title || "未命名論文") + '</h3>' + fullTextBadge + '</div><div class="meta">' + esc([w.authors, w.year, w.venue].filter(Boolean).join(" · ")) + '</div><p class="abstract">' + esc(w.abstract || PR.t("來源未提供摘要。")) + '</p>' + (record.summary_markdown ? '<span class="rw-chip" title="' + escAttr(PR.t("此摘要根據搜尋來源提供的書目摘要整理，並不代表已取得論文全文。")) + '">' + PR.t("已整理來源摘要") + '</span>' : '') + summaryStatus + '<div class="actions rw-candidate-actions">' + summaryControl + (id ? '<a class="btn sm line" href="/read/' + escAttr(id) + '">' + PR.t("開啟閱讀") + '</a>' : btn(PR.t("加入閱讀看板"), "queue", "line", 'title="' + escAttr(PR.t("加入閱讀看板並取得 PDF")) + '" data-key="' + escAttr(record.paper_key) + '"')) + '<details class="rw-candidate-more"><summary class="btn sm line">' + PR.t("更多") + '</summary><div class="menu-list">' + moreActions + '</div></details>' + '</div></article>'; /* i18n-dom: shared DOM translator localizes rendered UI text. */
-      }).join("") + '</div>' : '<div class="rw-empty">' + PR.t("候選清單目前是空的。先到研究探索搜尋，再按「加入候選」。") + '</div>'); /* i18n-dom: shared DOM translator localizes rendered UI text. */
+            + btn(PR.t("重新整理摘要"), "candidate-summary", "line", 'data-key="' + escAttr(record.paper_key) + '" data-force-summary="1"')
+          : "")
+        + '<hr>'
+        + btn(PR.t("移出候選"), "remove-candidate", "line rw-m-danger", 'data-key="' + escAttr(record.paper_key) + '"');
+
+      const stateIcon = '<span class="rw-state-icon is-' + meta.tone + '" tabindex="0" role="img" aria-label="' + escAttr(meta.label + ": " + meta.help) + '">' + candidateStateIcon(meta.icon) + '<span class="rw-state-tip" role="tooltip"><strong>' + esc(meta.label) + '</strong><span>' + esc(meta.help) + '</span></span></span>';
+      const venueShort = simplifyVenue(w.venue);
+      const venueLine = [w.year, venueShort].filter(Boolean).join(" · ");
+      const authorsShort = formatAuthors(w.authors, 3);
+      const previewText = preview.text || PR.t("來源未提供摘要。");
+
+      return '<article class="rw-card rw-paper rw-candidate-card' + (meta.inBoard ? " is-in-board" : "") + (id ? " is-in-library" : "") + (hasSummary ? " has-summary" : "") + (checked ? " is-selected" : "") + '"' + (hasSummary ? ' data-summary-card="' + escAttr(record.paper_key) + '"' : '') + '>' +
+        '<div class="rw-candidate-top">' +
+          '<label class="rw-cand-check" title="' + escAttr(PR.t("選取此論文")) + '"><input type="checkbox" data-cand-select value="' + escAttr(record.paper_key) + '"' + (checked ? " checked" : "") + ' aria-label="' + escAttr(PR.t("選取：{title}", { title: w.title || PR.t("未命名論文") })) + '"></label>' +
+          '<div class="rw-cand-top-right">' +
+            stateIcon +
+            '<details class="rw-m-menu rw-cand-menu">' +
+              '<summary class="rw-m-iconbtn" title="' + escAttr(PR.t("候選操作")) + '" aria-label="' + escAttr(PR.t("候選操作")) + '">' + MORE_DOTS_SVG + '</summary>' +
+              '<div class="menu-list">' + moreActions + '</div>' +
+            '</details>' +
+          '</div>' +
+        '</div>' +
+        '<h3>' + titleHtml(w.title || PR.t("未命名論文")) + '</h3>' +
+        (venueLine ? '<div class="rw-cand-venue" title="' + escAttr([w.year, w.venue].filter(Boolean).join(" · ")) + '">' + esc(venueLine) + '</div>' : '') +
+        (authorsShort ? '<div class="rw-cand-authors" title="' + escAttr(w.authors || "") + '">' + esc(authorsShort) + '</div>' : '') +
+        '<p class="abstract' + (preview.isStructured ? ' is-summary-preview' : '') + '">' + esc(previewText) + '</p>' +
+        summaryStatus +
+        '<div class="actions rw-candidate-actions">' + (id ? primaryReadAction + summaryControl : summaryControl + primaryReadAction) + '</div>' +
+      '</article>'; /* i18n-dom: shared DOM translator localizes rendered UI text. */
+    }).join("");
+
+    const emptyMsg = !records.length
+      ? '<div class="rw-empty">' + PR.t("候選清單目前是空的。先到研究探索搜尋，再按「加入候選」。") + '</div>'
+      : (!visible.length
+        ? '<div class="rw-empty">' + PR.t("找不到符合篩選條件的候選論文。") + '</div>'
+        : '<div class="rw-results rw-cand-grid">' + cardsHtml + '</div>');
+
+    host.innerHTML = '<div class="rw-section-head"><div><h2>' + PR.t("候選論文") + '</h2><p>' + PR.t("背景自動整理來源重點摘要；欲精讀或全文比較，請先加入閱讀看板。") + '</p>' + progressNotice + '</div><div class="actions"><button class="btn accent" data-tab="path">' + PR.t("規劃閱讀路徑") + '</button></div></div>' + toolbar + batchBar + emptyMsg; /* i18n-dom: shared DOM translator localizes rendered UI text. */
   }
 
   function renderSummaries() {
     const host = $("[data-view='summaries']"), records = S.summaries || [];
-    host.innerHTML = '<div class="rw-section-head"><div><h2>已整理摘要</h2><p>整理結果會獨立儲存；論文移出候選清單後，摘要仍會保留。</p></div></div>' + /* i18n-dom: shared DOM translator localizes rendered UI text. */
-      (records.length ? '<div class="rw-results">' + records.map((record) => '<article class="rw-card rw-paper"><h3>' + titleHtml(record.paper.title || "未命名論文") + '</h3><div class="meta">' + esc([record.paper.authors, record.paper.year, record.paper.venue].filter(Boolean).join(" · ")) + '</div><span class="rw-chip">已整理摘要</span><div class="rw-source"><span>' + PR.t("整理模型：") + '</span>' + esc(record.summary_model || "未提供") + (record.updated ? ' · ' + esc(record.updated) : '') + '</div><div class="actions rw-candidate-actions">' + btn("檢視摘要", "view-summary", "accent", 'data-key="' + escAttr(record.paper_key) + '"') + '<details class="rw-candidate-more"><summary class="btn sm line">' + PR.t("更多") + '</summary><div class="menu-list">' + btn("下載", "download-summary", "line", 'data-key="' + escAttr(record.paper_key) + '"') + btn(PR.t("匯入 Obsidian"), "export-summary-vault", "line", 'data-key="' + escAttr(record.paper_key) + '"') + btn("移到回收站", "trash-summary", "line", 'data-key="' + escAttr(record.paper_key) + '"') + '</div></details></div></article>').join("") + '</div>' : '<div class="rw-empty">' + PR.t("目前還沒有摘要。加入候選論文後會在背景自動整理摘要。") + '</div>'); /* i18n-dom: shared DOM translator localizes rendered UI text. */
+    host.innerHTML = '<div class="rw-section-head"><div><h2>已整理摘要</h2><p>整理結果會獨立儲存；論文移出候選清單後，摘要仍會保留。</p></div><button class="btn line" data-tab="candidates">返回候選清單</button></div>' + /* i18n-dom: shared DOM translator localizes rendered UI text. */
+      (records.length ? '<div class="rw-results">' + records.map((record) => {
+        const metaText = [record.paper.authors, record.paper.year, record.paper.venue].filter(Boolean).join(" · ");
+        return '<article class="rw-card rw-paper rw-candidate-card"><h3>' + titleHtml(record.paper.title || PR.t("未命名論文")) + '</h3><div class="meta" title="' + escAttr(metaText) + '">' + esc(metaText) + '</div><div class="rw-candidate-chips"><span class="rw-chip is-summary">' + candidateStateIcon("summary") + PR.t("已整理摘要") + '</span></div><div class="rw-source"><span>' + PR.t("整理模型：") + '</span>' + esc(record.summary_model || PR.t("未提供")) + (record.updated ? ' · ' + esc(record.updated) : '') + '</div><div class="actions rw-candidate-actions">' + btn(PR.t("檢視摘要"), "view-summary", "accent", 'data-key="' + escAttr(record.paper_key) + '"') + '<details class="rw-candidate-more"><summary class="btn sm line">' + PR.t("更多") + '</summary><div class="menu-list">' + btn(PR.t("下載"), "download-summary", "line", 'data-key="' + escAttr(record.paper_key) + '"') + btn(PR.t("匯入 Obsidian"), "export-summary-vault", "line", 'data-key="' + escAttr(record.paper_key) + '"') + btn(PR.t("移到回收站"), "trash-summary", "line", 'data-key="' + escAttr(record.paper_key) + '"') + '</div></details></div></article>'; /* i18n-dom: shared DOM translator localizes rendered UI text. */
+      }).join("") + '</div>' : '<div class="rw-empty">' + PR.t("目前還沒有摘要。加入候選論文後會在背景自動整理摘要。") + '</div>'); /* i18n-dom: shared DOM translator localizes rendered UI text. */
   }
-  const compareDimensionOptions = ["研究問題", "核心方法", "資料集", "評估指標", "實驗條件", "成本", "限制"]; // i18n-ok: 比較維度是送給後端的固定識別值。
-  function renderComparisonSetup() {
-    const selected = [...S.compareSelection].map((id) => S.items.find((item) => item.id === id)).filter(Boolean);
-    const missing = selected.filter((item) => Number(item.parsed_blocks || 0) <= 0);
-    const dimensions = compareDimensionOptions.concat([...S.compareDimensions].filter((value) => !compareDimensionOptions.includes(value)));
-    const papers = selected.length
-      ? '<ul class="rw-compare-papers">' + selected.map((item) => '<li><b>' + titleHtml(item.title_zh || item.title_en || item.short_zh || item.id) + '</b><small>' + esc([item.year, item.venue].filter(Boolean).join(" · ")) + '</small></li>').join("") + '</ul>'
-      : '<p class="rw-empty">' + PR.t("沒有找到選取的文獻，請返回文獻庫重新選擇。") + '</p>';
-    const warning = missing.length ? '<p class="rw-stale">' + PR.t("以下論文尚未完成全文整理，無法開始比較：") + ' ' + esc(missing.map((item) => item.title_zh || item.title_en || item.id).join("、")) + '</p>' : ""; // i18n-ok: 論文標題分隔符。
-    const checks = dimensions.map((value) => '<label><input type="checkbox" data-compare-dimension="' + escAttr(value) + '"' + (S.compareDimensions.has(value) ? ' checked' : '') + '> ' + PR.t(value) + '</label>').join("");
-    const compareBusy = S.compareTask && ["queued", "running", "cancelling"].includes(S.compareTask.state);
-    const canStart = selected.length >= 2 && selected.length <= 5 && !missing.length && S.compareDimensions.size > 0 && !compareBusy;
-    return '<section class="rw-panel rw-compare-config"><div class="rw-section-head"><div><h3>' + PR.t("設定跨論文比較") + '</h3><p>' + PR.t("先選擇比較維度與分析焦點，確認後才會開始 AI 比較。") + '</p></div><button class="btn line" data-action="compare-cancel">' + PR.t("返回論文比較") + '</button></div>' +
-      '<div class="rw-compare-select"><h3>' + PR.t("本次比較論文（{n} 篇）", { n: selected.length }) + '</h3>' + papers + '</div>' + warning +
-      '<label class="rw-field"><span>' + PR.t("比較焦點（選填）") + '</span><input data-compare-focus value="' + escAttr(S.compareFocus) + '" placeholder="' + escAttr(PR.t("例如：各方法在資料效率上的差異")) + '"></label>' +
-      '<div><h3>' + PR.t("比較維度") + '</h3><div class="rw-compare-dimensions">' + checks + '</div></div>' +
-      '<div class="rw-compare-custom"><input data-compare-custom value="' + escAttr(S.compareCustomDimension) + '" placeholder="' + escAttr(PR.t("新增自訂維度")) + '"><button class="btn sm line" data-action="compare-add-dimension">' + PR.t("加入") + '</button></div>' +
-      '<div class="actions"><button class="btn accent" data-action="compare-start"' + (canStart ? "" : " disabled") + '>' + PR.t("開始比較") + '</button></div></section>';
+  function formatReportDateTime(value) {
+    if (!value) return PR.t("日期未提供");
+    const d = typeof value === "number"
+      ? new Date(value * 1000)
+      : (/^\d+(?:\.\d+)?$/.test(String(value)) ? new Date(Number(value) * 1000) : new Date(value));
+    if (Number.isNaN(d.getTime())) return PR.t("日期未提供");
+    const pad = (n) => String(n).padStart(2, "0");
+    return [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join("/") + " " + [pad(d.getHours()), pad(d.getMinutes())].join(":");
   }
-  function comparePickerInitialLimit() {
-    const columns = Math.floor(((window.innerWidth || 960) - 64) / 270);
-    return Math.max(2, Math.min(5, columns || 2));
+  function spaceCjkLatin(text) {
+    return String(text || "")
+      .replace(/([\u4e00-\u9fff])([A-Za-z0-9])/g, "$1 $2")
+      .replace(/([A-Za-z0-9])([\u4e00-\u9fff])/g, "$1 $2")
+      .replace(/\s+/g, " ")
+      .trim();
   }
-  function comparePaperChoice(item, selected) {
-    const title = item.title_zh || item.title_en || item.short_zh || item.id;
-    const fullText = Number(item.parsed_blocks || 0) > 0;
-    const fullTextLabel = fullText ? PR.t("全文已整理") : PR.t("尚未完成全文整理");
-    return '<label class="rw-compare-paper-choice' + (fullText ? '' : ' is-disabled') + '"><input type="checkbox" data-compare-paper="' + escAttr(item.id) + '"' + (selected.has(item.id) ? ' checked' : '') + (fullText ? '' : ' disabled') + '><span><b>' + titleHtml(title) + '</b><small>' + esc([item.year, item.venue].filter(Boolean).join(' · ')) + ' · ' + fullTextLabel + '</small></span></label>';
+  const REPORT_ACRONYMS = new Set(["VLM", "VLMS", "LLM", "LLMS", "AI", "RL", "SFT", "DPO", "GRPO", "PPO", "3D", "2D", "QA", "PDF", "OCR", "RAG", "MLP", "IOU", "OD", "VQA", "GPT", "R1", "NLP", "CVPR", "ICCV", "ECCV", "ICLR", "ICML", "NEURIPS", "ACL"]);
+  const REPORT_SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "of", "on", "or", "the", "to", "via", "with"]);
+  function smartTitleCase(text) {
+    const s = String(text || "").trim();
+    return s.replace(/[A-Z][A-Za-z0-9'?-]*(?:\s+[A-Za-z0-9'?-]+){2,}/g, (run) => {
+      const letters = run.match(/[A-Za-z]/g) || [];
+      if (letters.length < 14) return run;
+      const upper = letters.filter((c) => c >= "A" && c <= "Z").length;
+      if (upper / letters.length < 0.85) return run;
+      return run.replace(/[A-Za-z0-9]+/g, (word, offset) => {
+        const up = word.toUpperCase();
+        if (REPORT_ACRONYMS.has(up)) return up === "VLMS" ? "VLMs" : up === "LLMS" ? "LLMs" : up;
+        const low = word.toLowerCase();
+        const prev = run.slice(0, offset);
+        const afterPunct = /[?:!—]\s*$/.test(prev);
+        if (offset > 0 && !afterPunct && REPORT_SMALL_WORDS.has(low)) return low;
+        return low.charAt(0).toUpperCase() + low.slice(1);
+      });
+    });
   }
-  function renderComparisonPicker() {
-    const papers = S.items || [];
-    const selected = S.compareSelection;
-    const categories = [...new Set((S.categories || []).map((category) => String(category || "").trim()).filter(Boolean))];
-    const uncategorizedCount = papers.filter((item) => !(item.tags || []).length).length;
-    const categoryEntries = categories.map((name) => ({ key: name, label: name })).concat(uncategorizedCount ? [{ key: "__uncategorized__", label: PR.t("未分類") }] : []);
-    const category = S.comparePickerCategory;
-    const papersInCategory = category ? (category === "__uncategorized__" ? papers.filter((item) => !(item.tags || []).length) : papers.filter((item) => inCat(item, category))) : papers;
-    const renderFolders = () => '<div class="rw-compare-picker-intro"><h3>' + PR.t("選擇論文分類") + '</h3><p>' + PR.t("先選擇分類，再從分類中的論文勾選要比較的專案。") + '</p></div><div class="rw-compare-folders">' + categoryEntries.map(({ key, label }) => {
-      const count = key === "__uncategorized__" ? uncategorizedCount : papers.filter((item) => inCat(item, key)).length;
-      return '<button type="button" class="rw-compare-folder" data-action="compare-picker-category" data-category="' + escAttr(key) + '" aria-label="' + escAttr(label + " " + count) + '"><svg class="rw-folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h6l1.8 2h9.2v9.8a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7V6.5Z"></path><path d="M3.5 9h17"></path></svg><span><b>' + esc(label) + '</b><small>' + PR.t("{n} 篇文獻", { n: count }) + '</small></span></button>';
-    }).join('') + '</div>';
-    const renderPapers = () => {
-      const limit = !category && !categories.length && !S.comparePickerExpanded ? comparePickerInitialLimit() : papersInCategory.length;
-      const visible = papersInCategory.slice(0, limit);
-      const choices = visible.length ? visible.map((item) => comparePaperChoice(item, selected)).join('') : '<p class="rw-empty">' + PR.t("文獻庫目前沒有可選的論文。") + '</p>';
-      const more = !category && !categories.length && !S.comparePickerExpanded && papersInCategory.length > limit ? '<div class="actions rw-compare-more"><button class="btn line" data-action="compare-picker-more">' + PR.t("顯示更多論文") + '</button></div>' : '';
-      const categoryLabel = category === "__uncategorized__" ? PR.t("未分類") : category;
-      return (category ? '<div class="rw-compare-breadcrumb"><button type="button" class="btn line" data-action="compare-picker-back">' + PR.t("返回分類") + '</button><span>' + esc(categoryLabel) + ' (' + papersInCategory.length + ')</span></div>' : '<div class="rw-compare-picker-intro"><h3>' + PR.t("選擇論文") + '</h3><p>' + PR.t("文獻庫尚未建立分類，先從最近的論文中選取；需要時可再顯示更多。") + '</p></div>') + '<div class="rw-compare-paper-list">' + choices + '</div>' + more;
-    };
-    const content = categories.length && !category ? renderFolders() : renderPapers();
-    const canContinue = selected.size >= 2 && selected.size <= 5;
-    return '<section class="rw-panel rw-compare-picker"><div class="rw-section-head"><div><h3>' + PR.t('選擇比較論文') + '</h3><p>' + PR.t('直接在這裡選擇 2 至 5 篇已完成全文整理的論文，再設定比較維度。') + '</p></div><span class="rw-chip">' + PR.t('已選 {n} 篇', { n: selected.size }) + '</span></div>' + content + '<div class="actions"><button class="btn accent" data-action="compare-open-setup"' + (canContinue ? '' : ' disabled') + '>' + PR.t('下一步：設定比較') + '</button></div></section>';
+  function isReportMatrixStale(record, matrices) {
+    if (!record || !record.matrix_id || !Array.isArray(matrices)) return false;
+    const mat = matrices.find((m) => m && m.id === record.matrix_id);
+    if (!mat || !mat.updated || !record.updated) return false;
+    const mTime = Date.parse(mat.updated);
+    const rTime = Date.parse(record.updated);
+    if (!Number.isNaN(mTime) && !Number.isNaN(rTime)) return mTime > rTime;
+    return String(mat.updated) > String(record.updated);
   }
-  function renderComparisons() {
-    const host = $("[data-view='comparisons']"), records = S.comparisons || [];
-    if (!host) return;
-    if (S.comparisonsLoading) { host.innerHTML = '<div class="rw-empty"><i class="spin"></i> ' + PR.t("正在載入比較結果…") + '</div>'; return; }
-    const error = S.comparisonError ? '<div class="rw-error" role="alert">' + esc(S.comparisonError) + ' <button class="btn sm line" data-action="comparisons-refresh">' + PR.t("重試") + '</button></div>' : '';
-    const cards = records.map((record) => {
-      const dateLabel = record.created ? new Date(record.created * 1000).toLocaleDateString(PR.lang === "en" ? "en-US" : "zh-TW") : PR.t("日期未提供");
-      return '<article class="rw-card rw-paper"><div class="rw-section-head"><div><h3>' + titleHtml(record.title || PR.t("跨論文比較")) + '</h3><p class="meta">' + esc(dateLabel) + ' · ' + PR.t("{n} 篇論文", { n: record.paper_count || 0 }) + '</p></div></div><p>' + esc(record.status === "pending" ? PR.t("比較草稿尚待核對原文證據與評估條件。") : PR.t("可開啟這份比較結果檢視內容與證據。")) + '</p><div class="actions">' + btn(PR.t("檢視比較結果"), "view-comparison", "accent", 'data-id="' + escAttr(record.id) + '"') + btn(PR.t("編輯名稱"), "edit-comparison-title", "line", 'data-id="' + escAttr(record.id) + '"') + (record.status === "accepted" ? btn(PR.t("下載"), "export-comparison-record", "line", 'data-id="' + escAttr(record.id) + '"') : '') + '</div></article>';
-    }).join("");
-    const task = S.compareTask;
-    const active = task && ["queued", "running", "cancelling"].includes(task.state);
-    const taskMarkup = active ? '<div class="rw-task-state" role="status"><i class="spin"></i><div><b>' + PR.t("正在整理跨論文比較…") + '</b><p>' + esc(task.message ? PR.t(task.message) : PR.t("正在讀取已整理的全文，請稍候。")) + '</p>' + (task.total ? '<progress max="' + task.total + '" value="' + (task.done || 0) + '"></progress>' : '') + '</div></div>' : task?.state === "failed" ? '<div class="rw-error" role="alert">' + esc(task.message ? PR.t(task.message) : PR.t("比較工作未完成。")) + ' <button class="btn sm line" data-action="comparisons-refresh">' + PR.t("重試") + '</button></div>' : '';
-    host.innerHTML = '<div class="rw-section-head"><div><h2>' + PR.t("論文比較") + '</h2><p>' + PR.t("比較只從文獻庫已完成全文整理的論文開始；先設定比較維度，再產生可審閱的結果。") + '</p></div><div class="actions"><button class="btn line" data-action="compare-open-picker">' + PR.t("選擇比較論文") + '</button><button class="btn line" data-action="comparisons-refresh">' + PR.t("重新整理") + '</button></div></div>' + (S.compareSetupOpen ? renderComparisonSetup() : (S.comparePickerOpen ? renderComparisonPicker() : '')) + error + taskMarkup + (cards ? '<div class="rw-results">' + cards + '</div>' : (!active && !S.compareSetupOpen && !S.comparePickerOpen ? '<div class="rw-empty">' + PR.t("目前還沒有比較結果。請按「選擇比較論文」開始。") + '</div>' : ''));
-  }
-  async function startComparison(button) {
-    const selected = [...S.compareSelection];
-    const missing = selected.filter((id) => !S.items.find((item) => item.id === id && Number(item.parsed_blocks || 0) > 0));
-    if (selected.length < 2 || selected.length > 5) return PR.toast(PR.t("跨論文比較需要選擇 2 至 5 篇論文。"));
-    if (missing.length) return PR.toast(PR.t("所選論文都必須先完成 PDF 與全文整理，才能比較。"));
-    if (!S.compareDimensions.size) return PR.toast(PR.t("請至少選擇一個比較維度。"));
-    if (S.compareTask && ["queued", "running", "cancelling"].includes(S.compareTask.state)) return;
-    if (!(await ensureVault())) return;
-    if (button) { button.disabled = true; button.innerHTML = '<i class="spin"></i> ' + PR.t("正在開始…"); }
-    try {
-      S.comparisonError = "";
-      S.compareTask = await PR.api(RESEARCH_API + "/comparison", { method: "POST", body: {
-        paper_ids: selected, dimensions: [...S.compareDimensions], focus: S.compareFocus,
-      } });
-      PR.researchTaskMonitor?.track(S.compareTask, true);
-      S.compareSetupOpen = false;
-      S.compareSelection = new Set();
-      history.replaceState({}, "", "/research?mode=comparisons");
-      renderComparisons();
-    } catch (error) {
-      S.comparisonError = error.message || String(error);
-      renderComparisons();
-      PR.toast(PR.t(S.comparisonError));
-    } finally { if (button?.isConnected) { button.disabled = false; button.textContent = PR.t("開始比較"); } }
-  }
-  async function refreshComparisons() {
-    S.comparisonsLoading = true; S.comparisonError = ""; renderComparisons();
-    try {
-      const [results, status] = await Promise.all([PR.api(RESEARCH_API + "/comparisons"), PR.api("/api/research/v1/monitor")]);
-      S.comparisons = results.comparisons || [];
-      S.compareTask = (status.tasks || []).find((item) => item.kind === "comparison") || null;
-      if (S.compareTask) PR.researchTaskMonitor?.track(S.compareTask);
+  function reportPaperLine(record) {
+    const itemMap = new Map((S.items || []).map((it) => [it.id, it]));
+    const titles = [];
+    const list = Array.isArray(record.papers) && record.papers.length ? record.papers : (record.paper_ids || []).map((id) => ({ id }));
+    for (const p of list) {
+      const item = (p && p.id && itemMap.get(p.id)) || {};
+      const raw = smartTitleCase(String(p?.title || p?.title_zh || p?.title_en || item.title_zh || item.title_en || item.title || "").trim());
+      if (!raw) continue;
+      titles.push(raw.length > 26 ? raw.slice(0, 26).trim() + "…" : raw);
+      if (titles.length >= 3) break;
     }
-    catch (error) { S.comparisonError = error.message || String(error); }
-    finally { S.comparisonsLoading = false; renderComparisons(); }
+    if (!titles.length) return "";
+    const sep = PR.lang === "en" ? ", " : "、"; // i18n-ok: punctuation
+    const total = list.length;
+    return titles.join(sep) + (total > 3 ? " " + PR.t("等 {n} 篇", { n: total }) : "");
   }
+  function renderReportList() {
+    if (S.reportsLoading) return '<div class="rw-empty"><i class="spin"></i> ' + PR.t("正在載入綜述報告…") + '</div>';
+    const error = S.reportError ? '<div class="rw-error" role="alert">' + esc(S.reportError) + ' <button class="btn sm line" data-action="reports-refresh">' + PR.t("重試") + '</button></div>' : '';
+    const task = S.reportTask;
+    const active = task && ["queued", "running", "cancelling"].includes(task.state);
+    const taskMarkup = active
+      ? '<div class="rw-task-state" role="status"><i class="spin"></i><div><b>' + PR.t("正在生成綜述報告…") + '</b><p>' + esc(task.message ? PR.t(task.message) : PR.t("正在讀取矩陣與原文證據，請稍候。")) + '</p>' + (task.total ? '<progress max="' + task.total + '" value="' + (task.done || 0) + '"></progress>' : '') + '</div></div>'
+      : task?.state === "failed" ? '<div class="rw-error" role="alert">' + esc(task.message ? PR.t(task.message) : PR.t("綜述報告未完成。")) + ' <button class="btn sm line" data-action="' + (task.matrix_id ? "report-retry" : "reports-refresh") + '"' + (task.matrix_id ? ' data-matrix-id="' + escAttr(task.matrix_id) + '"' : "") + '>' + PR.t("重試") + '</button></div>' : '';
+    const allReports = S.reports || [];
+    const matrices = window.PRMatrix?.state?.matrices || [];
+    const query = String(S.reportQuery || "").trim().toLowerCase();
+    const filtered = allReports.filter((record) => {
+      if (!query) return true;
+      const papers = reportPaperLine(record);
+      const hay = [record.title, record.preview, papers].filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(query);
+    }).slice().sort((a, b) => {
+      if (S.reportSort === "title") return String(a.title || "").localeCompare(String(b.title || ""), PR.lang === "en" ? "en" : "zh-Hant");
+      const ta = String(a.updated || a.created || ""), tb = String(b.updated || b.created || "");
+      return tb.localeCompare(ta);
+    });
+    const toolbar = allReports.length
+      ? '<div class="rw-report-bar">' +
+        '<input class="rw-search" type="search" data-report-search value="' + escAttr(S.reportQuery || "") + '" placeholder="' + escAttr(PR.t("搜尋報告名稱、論文或摘要…")) + '">' +
+        '<select class="rw-matrix-select rw-report-sort" data-report-sort aria-label="' + escAttr(PR.t("報告排序")) + '">' +
+        '<option value="latest"' + (S.reportSort !== "title" ? " selected" : "") + '>' + PR.t("依最新") + '</option>' +
+        '<option value="title"' + (S.reportSort === "title" ? " selected" : "") + '>' + PR.t("依名稱") + '</option>' +
+        '</select></div>'
+      : '';
+    const moreDots = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12.5" cy="8" r="1.1"/></svg>';
+    const cards = filtered.map((record) => {
+      const exported = record.obsidian_path ? ' · ' + PR.t("已匯出至 Obsidian Vault") : '';
+      const stale = isReportMatrixStale(record, matrices);
+      const paperSummary = reportPaperLine(record);
+      const count = (record.paper_ids || record.papers || []).length;
+      return '<article class="rw-card rw-paper rw-report-card">' +
+        '<div class="rw-report-card-top">' +
+        '<h3><button type="button" class="rw-report-titlelink" data-action="view-report" data-id="' + escAttr(record.id) + '">' + titleHtml(spaceCjkLatin(record.title || PR.t("文獻綜述報告"))) + '</button></h3>' +
+        '<details class="rw-m-menu rw-report-menu">' +
+        '<summary class="rw-m-iconbtn" title="' + escAttr(PR.t("報告操作")) + '" aria-label="' + escAttr(PR.t("報告操作")) + '">' + moreDots + '</summary>' +
+        '<div class="menu-list">' +
+        '<button type="button" class="btn sm line" data-action="edit-report-title" data-id="' + escAttr(record.id) + '">' + PR.t("編輯名稱") + '</button>' +
+        '<button type="button" class="btn sm line" data-action="download-report" data-id="' + escAttr(record.id) + '">' + PR.t("下載") + '</button>' +
+        '<button type="button" class="btn sm line" data-action="export-report-obsidian" data-id="' + escAttr(record.id) + '">' + PR.t("匯出至 Obsidian Vault") + '</button>' +
+        (record.matrix_id ? '<button type="button" class="btn sm line" data-action="open-source-matrix" data-matrix-id="' + escAttr(record.matrix_id) + '">' + PR.t("跳回來源矩陣") + '</button>' : '') +
+        '<hr>' +
+        '<button type="button" class="btn sm line rw-m-danger" data-action="delete-report" data-id="' + escAttr(record.id) + '">' + PR.t("刪除") + '</button>' +
+        '</div></details></div>' +
+        (stale ? '<div class="rw-report-badges"><span class="rw-chip is-stale">' + PR.t("來源矩陣已更新") + '</span></div>' : '') +
+        '<div class="meta">' + esc(formatReportDateTime(record.updated || record.created)) + ' · ' + PR.t("{n} 篇論文", { n: count }) + (paperSummary ? ' · ' + esc(paperSummary) : '') + exported + '</div>' +
+        (record.preview ? '<p class="rw-report-preview">' + esc(smartTitleCase(record.preview)) + '</p>' : '') +
+        '<div class="actions">' + btn(PR.t("檢視報告"), "view-report", "accent", 'data-id="' + escAttr(record.id) + '"') + '</div>' +
+        '</article>';
+    }).join("");
+    const empty = !cards && !active
+      ? '<div class="rw-empty">' + (query ? PR.t("找不到符合搜尋條件的綜述報告。") : PR.t("還沒有綜述報告。在矩陣視圖按「生成綜述報告」，完成後會出現在這裡。")) + '</div>'
+      : '';
+    return error + taskMarkup + toolbar + (cards ? '<div class="rw-results rw-report-grid">' + cards + '</div>' : empty);
+  }
+  function renderMatrixTab() {
+    const host = $("[data-view='matrix']");
+    if (!host || !window.PRMatrix) return;
+    const vaultBtn = S.vaultConfigured ? btn(PR.t("更換 Vault 路徑"), "vault-settings", "line") : "";
+    window.PRMatrix.render(host, renderReportList(), vaultBtn);
+  }
+  async function refreshReports() {
+    S.reportsLoading = true; S.reportError = ""; renderMatrixTabIfActive();
+    try {
+      const [results, status] = await Promise.all([PR.api(RESEARCH_API + "/reports"), PR.api(RESEARCH_API + "/status")]);
+      S.reports = results.reports || [];
+      S.vaultConfigured = Boolean(status.configured);
+      S.vaultPath = status.vault || "";
+      S.reportTask = (status.tasks || []).find((item) => item.kind === "matrix-report") || null;
+      if (S.reportTask) PR.researchTaskMonitor?.track(S.reportTask);
+    }
+    catch (error) { S.reportError = error.message || String(error); }
+    finally { S.reportsLoading = false; renderMatrixTabIfActive(); }
+  }
+  function renderMatrixTabIfActive() { if (S.tab === "matrix") renderMatrixTab(); }
   function applyPathSnapshot(snapshot) {
     if (!snapshot || !Array.isArray(snapshot.results)) return;
     S.pathResults = snapshot.results;
@@ -739,7 +802,7 @@
     if (S.pathLatestLoaded) return;
     S.pathLatestLoaded = true;
     const query = new URLSearchParams(location.search);
-    const incomingTitle = query.get("start_title") || query.get("title") || "";
+    const incomingTitle = query.get("start_title") || query.get("title") || S.pathStartPaper?.title || "";
     const incomingStart = incomingTitle ? { title: incomingTitle, doi: query.get("start_doi") || "", openalex_id: query.get("start_openalex") || "" } : null;
     const unsavedTopic = S.pathTopic, unsavedGoal = S.pathGoal;
     try {
@@ -761,24 +824,33 @@
     const selectedPreset = goals.find((item) => item.value === goal)?.id || (S.pathGoalPreset === "custom" ? "" : S.pathGoalPreset);
     const goalCards = goals.map((item) => '<button type="button" role="radio" class="rw-path-goal' + (selectedPreset === item.id ? ' is-selected' : '') + '" data-action="select-path-goal" data-goal="' + escAttr(item.id) + '" aria-checked="' + (selectedPreset === item.id) + '"><strong>' + esc(item.label) + '</strong><small>' + esc(item.description) + '</small></button>').join("");
     const placeholder = isFromPaper ? PR.t("例如：Long Video Understanding（選填，直接以起點論文規劃可留空）") : PR.t("例如：Long Video Understanding");
-    return '<section class="rw-panel rw-path-config"><h2>' + PR.t("規劃論文閱讀路徑") + '</h2><p class="rw-source">' + PR.t("以研究主題或目前論文為起點，AI 只會排序已取得的論文，並說明每篇的閱讀用途。") + '</p><div class="rw-form-grid"><label class="rw-field wide"><span>' + PR.t("研究主題") + '</span><input id="rw-path-topic" value="' + escAttr(topic) + '" placeholder="' + escAttr(placeholder) + '"></label>' + (startTitle ? '<div class="rw-field wide"><span>' + PR.t("起點論文") + '</span><strong>' + titleHtml(startTitle) + '</strong></div>' : '') + '<div class="rw-field wide"><span>' + PR.t("研究目標") + '</span><div class="rw-path-goal-grid" role="radiogroup" aria-label="' + escAttr(PR.t("選擇研究目標")) + '">' + goalCards + '</div><p class="rw-source">' + PR.t("選擇一個主要目標，AI 會依此安排閱讀順序。") + '</p></div><label class="rw-field wide"><span>' + PR.t("研究目標（可修改）") + '</span><textarea id="rw-path-goal" rows="2" placeholder="' + escAttr(PR.t("也可以直接輸入自訂研究目標")) + '">' + esc(goal) + '</textarea></label></div><button class="btn accent" data-action="generate-path"' + (S.pathLoading ? ' disabled' : '') + '>' + (S.pathLoading ? '<i class="spin"></i> ' + PR.t("AI 正在整理閱讀順序…") : PR.t("產生閱讀路徑")) + '</button></section>';
+    const scopeCount = Array.isArray(S.pathCandidateKeys) && S.pathCandidateKeys.length
+      ? S.candidates.filter((c) => S.pathCandidateKeys.includes(c.paper_key)).length
+      : 0;
+    const scopeNote = scopeCount
+      ? '<div class="rw-path-notice rw-cand-scope-note"><span>' + esc(PR.t("已選定候選清單中的 {n} 篇論文作為規劃範圍。", { n: scopeCount })) + '</span><button type="button" class="linkish" data-action="path-clear-candidate-scope">' + PR.t("改用全部候選") + '</button></div>'
+      : '';
+    return '<section class="rw-panel rw-path-config"><h2>' + PR.t("規劃論文閱讀路徑") + '</h2><p class="rw-source">' + PR.t("以研究主題或目前論文為起點，AI 只會排序已取得的論文，並說明每篇的閱讀用途。") + '</p>' + scopeNote + '<div class="rw-form-grid"><label class="rw-field wide"><span>' + PR.t("研究主題") + '</span><input id="rw-path-topic" value="' + escAttr(topic) + '" placeholder="' + escAttr(placeholder) + '"></label>' + (startTitle ? '<div class="rw-field wide"><span>' + PR.t("起點論文") + '</span><strong>' + titleHtml(startTitle) + '</strong></div>' : '') + '<div class="rw-field wide"><span>' + PR.t("研究目標") + '</span><div class="rw-path-goal-grid" role="radiogroup" aria-label="' + escAttr(PR.t("選擇研究目標")) + '">' + goalCards + '</div><p class="rw-source">' + PR.t("選擇一個主要目標，AI 會依此安排閱讀順序。") + '</p></div><label class="rw-field wide"><span>' + PR.t("研究目標（可修改）") + '</span><textarea id="rw-path-goal" rows="2" placeholder="' + escAttr(PR.t("也可以直接輸入自訂研究目標")) + '">' + esc(goal) + '</textarea></label></div><button class="btn accent" data-action="generate-path"' + (S.pathLoading ? ' disabled' : '') + '>' + (S.pathLoading ? '<i class="spin"></i> ' + PR.t("AI 正在整理閱讀順序…") : PR.t("產生閱讀路徑")) + '</button></section>';
   }
+  // Path roles are fixed ids from the backend (planning_store.PATH_ROLES).
+  const PATH_ROLE_LABELS = { start: "起點核心", prerequisite: "先備背景", foundation: "基礎入門", mainstream: "主流方法", representative: "代表性研究", frontier: "前沿突破", extension: "延伸探索" }; // i18n-ok: labels are passed through PR.t
+  const pathRoleLabel = (role) => PR.t(PATH_ROLE_LABELS[role] || PATH_ROLE_LABELS.extension);
   function pathDetail(step, index) {
     if (!step) return '<aside class="rw-path-detail rw-empty">' + PR.t("選取一篇論文以檢視完整資訊。") + '</aside>';
     const paper = step.paper || {}, key = step.paper_key || paperKey(paper), candidate = candidateFor(paper), library = alreadyInLibrary(paper);
-    const role = step.role ? PR.t(step.role) : PR.t("延伸探索");
+    const role = pathRoleLabel(step.role);
     return '<aside class="rw-path-detail"><div class="rw-path-detail-kicker">' + PR.t("閱讀順序 {n}", { n: index + 1 }) + '</div><span class="rw-chip">' + esc(role) + '</span><h3>' + titleHtml(paper.title || PR.t("未命名論文")) + '</h3><p class="meta">' + esc([paper.authors, paper.year, paper.venue].filter(Boolean).join(" · ")) + '</p><h4>' + PR.t("推薦理由") + '</h4><p>' + esc(step.reason || PR.t("未提供推薦理由。")) + '</p><h4>' + PR.t("來源摘要") + '</h4><p class="rw-path-abstract">' + esc(paper.abstract || PR.t("來源未提供摘要。")) + '</p><p class="rw-source">' + PR.t("論文來源：{source}", { source: esc(paper.source || "OpenAlex") }) + '</p><div class="rw-path-detail-actions">' + btn(candidate ? PR.t("移出候選") : PR.t("加入候選"), "candidate", candidate ? "line" : "accent", 'data-key="' + escAttr(key) + '" data-paper-index="' + index + '"') + (library ? '<a class="btn sm line" href="/read/' + escAttr(library.id) + '">' + PR.t("開啟閱讀") + '</a>' : btn(PR.t("加入閱讀看板"), "queue", "line", 'data-key="' + escAttr(key) + '"')) + (paper.url ? '<a class="btn sm line" target="_blank" rel="noopener" href="' + escAttr(paper.url) + '">' + PR.t("論文來源") + '</a>' : '') + '</div><div class="rw-path-reorder"><span>' + PR.t("調整閱讀順序") + '</span><div class="rw-path-order-controls">' + pathOrderButton(key, -1, index === 0) + pathOrderButton(key, 1, index === S.pathResults.length - 1) + '</div></div></aside>';
   }
   function pathList() {
     return '<div class="rw-path-list">' + S.pathResults.map((step, index) => {
       const paper = step.paper || {}, key = step.paper_key || paperKey(paper);
-      const role = step.role ? PR.t(step.role) : PR.t("延伸探索");
+      const role = pathRoleLabel(step.role);
       return '<article class="rw-card rw-path-card' + (key === S.pathSelectedKey ? ' is-selected' : '') + '"><button type="button" class="rw-path-index" data-action="path-select-paper" data-path-key="' + escAttr(key) + '">' + (index + 1) + '</button><div class="rw-path-card-content"><span class="rw-chip">' + esc(role) + '</span><h3>' + titleHtml(paper.title || PR.t("未命名論文")) + '</h3><p class="meta">' + esc([paper.year, paper.venue, paper.authors].filter(Boolean).join(" · ")) + '</p><p>' + esc(step.reason || PR.t("未提供推薦理由。")) + '</p><div class="rw-path-card-actions"><div class="actions">' + btn(PR.t("檢視詳情"), "path-select-paper", "line", 'data-path-key="' + escAttr(key) + '"') + '</div><div class="rw-path-order-controls">' + pathOrderButton(key, -1, index === 0) + pathOrderButton(key, 1, index === S.pathResults.length - 1) + '</div></div></div></article>';
     }).join("") + '</div>';
   }
   function renderPath() {
     const host = $("[data-view='path']"), query = new URLSearchParams(location.search);
-    const incomingTitle = query.get("start_title") || query.get("title") || "";
+    const incomingTitle = query.get("start_title") || query.get("title") || S.pathStartPaper?.title || "";
     const isFromPaper = Boolean(incomingTitle);
     if (isFromPaper && !S.pathGoal && S.pathGoalPreset === "foundations") S.pathGoalPreset = "paper";
     const rawQ = query.get("q") || "";
@@ -793,7 +865,7 @@
     const selected = S.pathResults[selectedIndex] || S.pathResults[0];
     const toolbar = '<div class="rw-path-toolbar"><div class="rw-path-view-switch" role="group" aria-label="' + escAttr(PR.t("閱讀路徑顯示方式")) + '"><button type="button" class="btn sm ' + (S.pathView === "map" ? "accent" : "line") + '" data-action="path-view" data-path-view="map" aria-pressed="' + (S.pathView === "map") + '">' + PR.t("地圖") + '</button><button type="button" class="btn sm ' + (S.pathView === "list" ? "accent" : "line") + '" data-action="path-view" data-path-view="list" aria-pressed="' + (S.pathView === "list") + '">' + PR.t("清單") + '</button></div><div class="rw-path-toggle-group"><button type="button" class="btn sm line" data-action="path-toggle-sequence" aria-pressed="' + S.pathShowSequence + '">' + PR.t("閱讀順序") + '</button><button type="button" class="btn sm line" data-action="path-toggle-relations" aria-pressed="' + S.pathShowRelations + '"' + (S.pathRelationsLoading ? " disabled" : "") + '>' + (S.pathRelationsLoading ? PR.t("正在更新引用…") : PR.t("引用關係")) + '</button>' + (S.pathShowRelations ? btn(PR.t("更新引用資料"), "path-refresh-relations", "line") : "") + '</div><div class="rw-path-zoom"><button type="button" class="btn sm line" data-action="path-zoom" data-zoom="out" aria-label="' + escAttr(PR.t("縮小")) + '">−</button><button type="button" class="btn sm line" data-action="path-zoom" data-zoom="in" aria-label="' + escAttr(PR.t("放大")) + '">＋</button><button type="button" class="btn sm line" data-action="path-fit">' + PR.t("符合視窗") + '</button></div></div>'; /* i18n-dom: shared DOM translator localizes rendered UI text. */
     const meta = '<section class="rw-path-summary"><div><span>' + PR.t("研究主題") + '</span><strong>' + (topic ? titleHtml(topic) : (S.pathStartPaper?.title ? titleHtml(S.pathStartPaper.title) : (incomingTitle ? titleHtml(incomingTitle) : esc(PR.t("未命名主題"))))) + '</strong></div><div><span>' + PR.t("研究目標") + '</span><strong>' + esc(goal) + '</strong></div><button type="button" class="btn sm line" data-action="path-toggle-settings" aria-expanded="' + S.pathConfigOpen + '">' + PR.t("修改設定") + '</button></section>';
-    const map = globalThis.PRPathMap?.render({ steps: S.pathResults, selectedKey: selected.paper_key, showSequence: S.pathShowSequence, showRelations: S.pathShowRelations, relations: S.pathRelations, view: S.pathMapView, esc, titleHtml, translate: (s) => PR.t(s), libraryFor: (paper) => { const item = alreadyInLibrary(paper); return item ? PR.t(statusLabel(item.status || "unread")) : ""; }, labels: { start: PR.t("起點論文"), paper: PR.t("論文"), mapLabel: PR.t("閱讀路徑地圖"), mapHelp: PR.t("拖曳空白處平移地圖；可使用工具列縮放與符合視窗。") } }) || "";
+    const map = globalThis.PRPathMap?.render({ steps: S.pathResults, selectedKey: selected.paper_key, showSequence: S.pathShowSequence, showRelations: S.pathShowRelations, relations: S.pathRelations, view: S.pathMapView, esc, titleHtml, translate: pathRoleLabel, libraryFor: (paper) => { const item = alreadyInLibrary(paper); return item ? PR.t(statusLabel(item.status || "unread")) : ""; }, labels: { start: PR.t("起點論文"), paper: PR.t("論文"), mapLabel: PR.t("閱讀路徑地圖"), mapHelp: PR.t("拖曳空白處平移地圖；可使用工具列縮放與符合視窗。") } }) || "";
     const relationNotice = S.pathShowRelations && S.pathRelationError ? '<div class="rw-path-notice">' + esc(S.pathRelationError) + ' ' + btn(PR.t("重試"), "path-refresh-relations", "line") + '</div>' : (S.pathShowRelations && !S.pathRelationsLoading && !S.pathRelations.length ? '<div class="rw-path-notice">' + PR.t("目前資料未找到圖內引用關係。") + '</div>' : "");
     const savedPathNotice = S.pathIncomingStart ? '<div class="rw-path-notice">' + PR.t("正在顯示上次儲存的閱讀路徑；請依目前起點論文修改設定後重新產生。") + '</div>' : "";
     host.innerHTML = (S.pathConfigOpen ? config : meta) + savedPathNotice + (S.pathSaveError ? '<div class="rw-error">' + esc(S.pathSaveError) + '</div>' : "") + (S.pathError ? '<div class="rw-error">' + esc(S.pathError) + ' ' + btn(PR.t("重試"), "generate-path") + '</div>' : "") + toolbar + '<div class="rw-path-legend"><span><i class="rw-path-legend-sequence"></i>' + PR.t("虛線：建議閱讀順序") + '</span><span><i class="rw-path-legend-citation"></i>' + PR.t("實線：引用者指向被引用論文") + '</span></div>' + relationNotice + (S.pathView === "map" ? '<div class="rw-path-layout">' + map + pathDetail(selected, selectedIndex) + '</div>' : '<div class="rw-path-list-layout">' + pathList() + pathDetail(selected, selectedIndex) + '</div>');
@@ -1156,12 +1228,43 @@
   }
   function openModal(title, bodyHtml, onSave, saveLabel = "儲存", options = {}) { // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
     const modal = $("#rw-modal");
-    modal.innerHTML = '<div class="rw-dialog' + (options.headerClose ? ' has-header-close' : '') + '" role="dialog" aria-modal="true"><div class="rw-dialog-head"><h2>' + titleHtml(title) + '</h2>' + (options.headerClose ? '<button type="button" class="rw-dialog-close" data-modal-close aria-label="關閉" title="關閉">×</button>' : '') + '</div><div class="rw-dialog-body">' + bodyHtml + '</div><div class="rw-dialog-foot">' + (saveLabel === "關閉" ? '<button class="btn line" data-modal-close>關閉</button>' : '<button class="btn line" data-modal-close>關閉</button><button class="btn accent" data-modal-save>' + esc(saveLabel) + '</button>') + '</div></div>'; // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
+    const saveVisible = typeof onSave === "function" && saveLabel && saveLabel !== PR.t("關閉") && saveLabel !== "\u95dc\u9589"; // i18n-ok
+    const dlgCls = "rw-dialog" + (options.headerClose ? " has-header-close" : "") + (options.dialogClass ? " " + options.dialogClass : "");
+    modal.innerHTML = '<div class="' + dlgCls + '" role="dialog" aria-modal="true" aria-labelledby="rw-dialog-title" tabindex="-1"><div class="rw-dialog-head"><h2 id="rw-dialog-title">' + titleHtml(title) + '</h2>' + (options.headerExtra || "") + (options.headerClose ? '<button type="button" class="rw-dialog-close" data-modal-close aria-label="關閉" title="關閉">×</button>' : '') + '</div><div class="rw-dialog-body">' + bodyHtml + '</div><div class="rw-dialog-foot"><button class="btn line" data-modal-close>' + PR.t("關閉") + '</button>' + (saveVisible ? '<button class="btn accent" data-modal-save>' + esc(saveLabel) + '</button>' : '') + '</div></div>'; // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
+    const opener = modal.hidden && document.activeElement !== document.body ? document.activeElement : modal._opener;
+    modal._opener = opener;
     modal.hidden = false;
-    $$("[data-modal-close]", modal).forEach((close) => { close.onclick = () => { modal.hidden = true; }; });
+    const close = () => {
+      if (modal.hidden) return;
+      modal.hidden = true;
+      modal.onkeydown = null;
+      if (opener?.isConnected) opener.focus?.({ preventScroll: true });
+    };
+    $$("[data-modal-close]", modal).forEach((button) => { button.onclick = close; });
     const save = $("[data-modal-save]", modal);
-    if (save) save.onclick = async () => { try { await onSave(modal); modal.hidden = true; } catch (e) { PR.toast(esc(e.message)); } };
-    modal.onclick = (e) => { if (options.dismissOnBackdrop !== false && e.target === modal) modal.hidden = true; };
+    if (save) save.onclick = async () => {
+      if (save.disabled) return;
+      save.disabled = true;
+      save.setAttribute("aria-busy", "true");
+      try { await onSave(modal); close(); }
+      catch (e) { PR.toast(esc(PR.t(e.message))); }
+      finally { save.disabled = false; save.removeAttribute("aria-busy"); }
+    };
+    let pressedBackdrop = false; // a drag that starts inside a field and ends outside is not a dismissal
+    modal.onmousedown = (e) => { pressedBackdrop = e.target === modal; };
+    modal.onclick = (e) => { if (options.dismissOnBackdrop !== false && e.target === modal && pressedBackdrop) close(); };
+    modal.onkeydown = (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (e.key === "Enter" && save && e.target.matches("input:not([type=checkbox]):not([type=radio]):not([type=color])")) { e.preventDefault(); save.click(); return; }
+      if (e.key !== "Tab") return;
+      const nodes = $$("a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex='0']", modal).filter((node) => node.offsetParent !== null);
+      if (!nodes.length) return;
+      const edge = e.shiftKey ? nodes[0] : nodes[nodes.length - 1];
+      if (document.activeElement === edge || !modal.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? nodes[nodes.length - 1] : nodes[0]).focus(); }
+    };
+    const first = $(".rw-dialog-body input:not([type=checkbox]):not([type=radio]):not([type=hidden]), .rw-dialog-body textarea", modal) || $(".rw-dialog", modal);
+    first?.focus?.({ preventScroll: true });
     return modal;
   }
   function queueModal(work) {
@@ -1313,53 +1416,256 @@
     const paper = record?.paper || {};
     return shortExportStem(paper.title_en || paper.title || paper.title_zh, "PaperRead");
   }
-  function formatComparisonMarkdown(rawContent, sources) {
+  function resolvePaperIdBySha(sha, sourceList) {
+    const target = String(sha || "").toLowerCase();
+    if (!target) return "";
+    const candidates = (sourceList || []).concat(S.items || []);
+    const found = candidates.find((p) => String(p?.sha256 || p?.source_sha256 || "").toLowerCase() === target);
+    return found?.id || "";
+  }
+  function scanBalancedCitations(text, onMatch) {
+    let out = "";
+    let i = 0;
+    while (i < text.length) {
+      if (text[i] === "[" && /^\[P\d+\s*[|·•]/.test(text.slice(i))) {
+        let depth = 0;
+        let j = i;
+        while (j < text.length) {
+          if (text[j] === "[") depth++;
+          else if (text[j] === "]") {
+            depth--;
+            if (depth === 0) { j++; break; }
+          } else if (text[j] === "\n") break;
+          j++;
+        }
+        if (depth > 0) {
+          const lineEnd = text.indexOf("\n", i);
+          const slice = lineEnd < 0 ? text.slice(i) : text.slice(i, lineEnd);
+          const lastClose = slice.lastIndexOf("]");
+          if (lastClose > 0) {
+            j = i + lastClose + 1;
+            depth = 0;
+          }
+        }
+        if (depth === 0) {
+          const raw = text.slice(i, j);
+          const replaced = onMatch(raw);
+          out += replaced;
+          i = j;
+          continue;
+        }
+      }
+      out += text[i];
+      i++;
+    }
+    return out;
+  }
+  function formatReportMarkdown(rawContent, sources) {
     if (!rawContent) return "";
     const sourceList = Array.isArray(sources) ? sources : [];
-    const citeRegex = /\[P(\d+)\s*(?:\|\s*(?:第?\s*(\d+)\s*頁)?\s*)?\|\s*([a-zA-Z0-9_\-]+)(?:\s*\|\s*([^\]]+))?\]/g;
-    const formatted = String(rawContent).replace(citeRegex, (match, pNum, page, blockId, quote) => {
+    const links = [];
+    // Convert easyread:// deep links to in-app /read/{id} links so sha256 never leaks in modal UI
+    let prepared = String(rawContent).replace(/\[([^\]]+)\]\s*\(easyread:\/\/open\?sha256=([0-9a-f]{64})\)/gi, (match, label, sha) => {
+      const pid = resolvePaperIdBySha(sha, sourceList);
+      if (pid) {
+        links.push('<a class="rw-paper-open-link" href="/read/' + escAttr(pid) + '" target="_blank" rel="noopener">' + PR.t("在 PaperRead 開啟") + ' ↗</a>');
+      } else {
+        links.push('<span class="rw-paper-open-muted">' + PR.t("已收錄論文") + '</span>');
+      }
+      return "RWCITE" + (links.length - 1) + "X";
+    });
+    // Support both legacy pipe format (with nested [70] brackets) and concise dot/hash format
+    prepared = scanBalancedCitations(prepared, (match) => {
+      const inner = match.slice(1, -1).trim();
+      let pNum = "", page = "", primaryBlock = "", quote = "";
+      if (inner.includes("|")) {
+        const parts = inner.split("|").map((s) => s.trim());
+        const pm = parts[0].match(/^P(\d+)$/i);
+        if (!pm) return match;
+        pNum = pm[1];
+        const p2 = parts[1] || "";
+        const pgMatch = p2.match(/(?:第\s*)?(\d+)(?:\s*[–\-~、,]\s*\d+)*\s*頁|頁\s*(\d+)(?:\s*[–\-~、,]\s*\d+)*/);
+        if (pgMatch) {
+          page = pgMatch[1] || pgMatch[2] || "";
+          const rawBlocks = String(parts[2] || "").split(/\s*[、,]\s*/).map((s) => s.replace(/^#/, "").trim()).filter(Boolean);
+          primaryBlock = rawBlocks[0] || "";
+          quote = parts.slice(3).join(" | ").trim();
+        } else {
+          const rawBlocks = p2.split(/\s*[、,]\s*/).map((s) => s.replace(/^#/, "").trim()).filter(Boolean);
+          primaryBlock = rawBlocks[0] || "";
+          quote = parts.slice(2).join(" | ").trim();
+        }
+      } else {
+        const dm = inner.match(/^P(\d+)\s*[·•]\s*(?:(?:第\s*)?(\d+)(?:\s*[–\-~、,]\s*\d+)*\s*頁\s*)?#?([a-zA-Z0-9_\-]+)?(?:\s+(.*))?$/i);
+        if (!dm) return match;
+        pNum = dm[1];
+        page = dm[2] || "";
+        primaryBlock = dm[3] || "";
+        quote = (dm[4] || "").trim();
+      }
       const idx = parseInt(pNum, 10) - 1;
       const paper = sourceList[idx] || {};
-      const paperId = paper.sha256 || paper.id || "";
+      const paperId = paper.id || "";
       const pageLabel = page ? PR.t("第 {page} 頁", { page }) : "";
-      const locLabel = [pageLabel, blockId ? "#" + blockId : ""].filter(Boolean).join(" ");
-      const quoteAttr = quote ? escAttr(quote.trim()) : "";
-      if (paperId && blockId) {
-        return '<a class="rw-evidence-jump" href="/read/' + escAttr(paperId) + '#b-' + escAttr(blockId) + '" target="_blank" title="' + quoteAttr + '">[P' + pNum + ' · ' + (locLabel || blockId) + ' ↗]</a>';
+      const locLabel = [pageLabel, primaryBlock ? "#" + primaryBlock : ""].filter(Boolean).join(" ");
+      const quoteAttr = quote ? escAttr(quote) : "";
+      if (paperId && primaryBlock) {
+        links.push('<a class="rw-evidence-jump" href="/read/' + escAttr(paperId) + '#b-' + escAttr(primaryBlock) + '" target="_blank" rel="noopener" title="' + quoteAttr + '">[P' + esc(pNum) + ' · ' + esc(locLabel || primaryBlock) + ' ↗]</a>');
+        return "RWCITE" + (links.length - 1) + "X";
       }
       return match;
     });
-    return PR.mdBlocks ? PR.mdBlocks(formatted) : esc(formatted);
+    // Strip stray unmatched closing bracket directly after a replaced citation token
+    prepared = prepared.replace(/(RWCITE\d+X)\s*\]/g, "$1");
+    prepared = prepared.replace(/\[(AI\s*推論|待驗證)\]/g, (_, tag) => {
+      links.push('<span class="rw-inline-tag">' + esc(tag.replace(/\s+/g, " ")) + '</span>');
+      return "RWCITE" + (links.length - 1) + "X";
+    });
+    let html = PR.mdBlocks ? PR.mdBlocks(prepared) : esc(prepared);
+    html = html.replace(/RWCITE(\d+)X/g, (m, i) => links[Number(i)] || m);
+    // Wrap tables in an independent horizontal scroll container for 3+ paper comparisons
+    html = html.replace(/<table\b[^>]*>[\s\S]*?<\/table>/g, (tbl) => '<div class="rw-table-wrap">' + tbl + '</div>');
+    // Fold pure-citation index lists uniformly (match innermost <ul> so nested sub-lists fold too)
+    html = html.replace(/<ul>((?:(?!<ul\b)[\s\S])*?)<\/ul>/g, (full, inner) => {
+      const items = inner.match(/<li>[\s\S]*?<\/li>/g) || [];
+      if (items.length < 1) return full;
+      const citeItems = items.filter((li) => li.includes('class="rw-evidence-jump"')).length;
+      if (citeItems / items.length < 0.75) return full;
+      const avgProse = items.reduce((sum, li) => {
+        const plain = li.replace(/<a\b[^>]*class="rw-evidence-jump"[^>]*>[\s\S]*?<\/a>/g, "").replace(/<[^>]+>/g, "").trim();
+        return sum + plain.length;
+      }, 0) / items.length;
+      if (avgProse > 28) return full;
+      let bodyHtml = "";
+      if (items.length >= 6) {
+        const byPaper = new Map();
+        for (const li of items) {
+          const pm = li.match(/\[P(\d+)\s*[·•|]/);
+          const groupKey = pm ? "P" + pm[1] : "";
+          if (!byPaper.has(groupKey)) byPaper.set(groupKey, []);
+          byPaper.get(groupKey).push(li);
+        }
+        const namedGroups = Array.from(byPaper.entries()).filter(([k]) => Boolean(k));
+        if (namedGroups.length >= 2) {
+          bodyHtml = '<div class="rw-cite-cols">' + Array.from(byPaper.entries()).map(([k, list]) => {
+            const pObj = k ? sourceList[parseInt(k.slice(1), 10) - 1] : null;
+            const pShort = pObj?.title ? " · " + smartTitleCase(String(pObj.title)).slice(0, 22) + (String(pObj.title).length > 22 ? "…" : "") : "";
+            return '<div class="rw-cite-col">' + (k ? '<div class="rw-cite-col-head">' + esc(k + pShort) + '</div>' : '') + '<ul>' + list.join("") + '</ul></div>';
+          }).join("") + '</div>';
+        } else {
+          bodyHtml = '<ul class="is-multi-col">' + inner + '</ul>';
+        }
+      } else {
+        bodyHtml = '<ul>' + inner + '</ul>';
+      }
+      return '<details class="rw-cite-fold"><summary>' + esc(PR.t("展開 {n} 處原文出處索引", { n: items.length })) + '</summary>' + bodyHtml + '</details>';
+    });
+    return html;
   }
-  function showComparisonRecord(proposal) {
-    S.compareProposal = proposal || null;
-    if (!proposal) return PR.toast(PR.t("找不到比較結果。"));
-    const status = proposal.status === "accepted" ? PR.t("已存入 Obsidian") : proposal.status === "rejected" ? PR.t("已捨棄") : PR.t("待審閱");
-    const sources = (proposal.sources || proposal.evidence || []).map((source) => {
-      const label = source.title || source.paper_title || source.id || PR.t("論文");
-      return '<li>' + titleHtml(label) + (source.location ? ' <small>' + esc(source.location) + '</small>' : '') + '</li>';
+  function buildReportToc(html) {
+    const toc = [];
+    const annotated = String(html || "").replace(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/g, (_, attrs, inner) => {
+      const idx = toc.length;
+      const label = inner.replace(/<[^>]+>/g, "").trim();
+      const id = "rw-sec-" + idx;
+      if (label) toc.push({ id, label });
+      const cleanAttrs = String(attrs || "").replace(/\s+id=(?:"[^"]*"|'[^']*')/i, "");
+      return '<h2' + cleanAttrs + ' id="' + id + '">' + inner + '</h2>';
+    });
+    return { html: annotated, toc };
+  }
+  function cleanExportMarkdown(rawContent, title) {
+    const body = String(rawContent || "")
+      .replace(/^\s*#\s+.*(?:\r?\n|$)/, "")
+      .replace(/\]\s+\(easyread:\/\//g, "](easyread://")
+      .trimStart();
+    return "# " + spaceCjkLatin(title) + "\n\n" + body;
+  }
+  function showReport(record) {
+    S.reportRecord = record || null;
+    if (!record) return PR.toast(PR.t("找不到這份綜述報告。"));
+    const displayTitle = spaceCjkLatin(record.title || PR.t("文獻綜述報告"));
+    const paperList = record.papers || [];
+    const rendered = buildReportToc(formatReportMarkdown(record.content || "", paperList));
+    const moreDots = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12.5" cy="8" r="1.1"/></svg>';
+    const headerMenu = '<details class="rw-m-menu rw-report-modal-menu">' +
+      '<summary class="rw-m-iconbtn" title="' + escAttr(PR.t("報告操作")) + '" aria-label="' + escAttr(PR.t("報告操作")) + '">' + moreDots + '</summary>' +
+      '<div class="menu-list">' +
+      '<button type="button" class="btn sm line" data-action="edit-report-title" data-id="' + escAttr(record.id) + '">' + PR.t("編輯名稱") + '</button>' +
+      '<hr>' +
+      '<button type="button" class="btn sm line rw-m-danger" data-action="delete-report" data-id="' + escAttr(record.id) + '">' + PR.t("刪除報告") + '</button>' +
+      '</div></details>';
+
+    const paperPills = paperList.map((p, idx) => {
+      let pid = p?.id || resolvePaperIdBySha(p?.sha256 || p?.source_sha256, S.items);
+      if (!pid && p?.title) {
+        const norm = normalizedTitle({ title: p.title });
+        const matched = (S.items || []).find((it) => normalizedTitle({ title: it.title_en || it.title_zh || it.title }) === norm);
+        if (matched) pid = matched.id || "";
+      }
+      const rawTitle = smartTitleCase(String(p?.title || p?.id || PR.t("論文")).trim());
+      const short = rawTitle.length > 34 ? rawTitle.slice(0, 34).trim() + "…" : rawTitle;
+      const tagText = "[P" + (idx + 1) + "] " + short;
+      return pid
+        ? '<a class="rw-chip is-paper" href="/read/' + escAttr(pid) + '" target="_blank" rel="noopener" title="' + escAttr(PR.t("在 PaperRead 開啟") + PR.t("：") + rawTitle) + '">' + esc(tagText) + ' ↗</a>'
+        : '<span class="rw-chip is-paper-static" title="' + escAttr(rawTitle) + '">' + esc(tagText) + '</span>';
     }).join("");
-    const sourceCount = (proposal.sources || proposal.evidence || []).length;
-    const linkedCount = Number.isFinite(Number(proposal.linked_paper_count)) ? Number(proposal.linked_paper_count) : sourceCount;
-    const linkReminder = sourceCount > linkedCount
-      ? '<p class="rw-source rw-export-reminder">' + PR.t("提醒：有部分選定論文尚未匯出單篇筆記。仍可產生比較報告，但這些論文於 Obsidian 中可能暫時無法建立雙向連結。建議先匯出單篇筆記，再重新產生比較報告。") + '</p>'
-      : "";
-    const actions = '<div class="rw-dialog-actions">' +
-      btn(PR.t("編輯名稱"), "edit-comparison-title", "line", 'data-id="' + escAttr(proposal.id) + '"') +
-      btn(PR.t("下載"), "export-comparison", "line") +
-      (proposal.status === "pending" ? btn(PR.t("接受並存入 Obsidian"), "compare-accept", "accent") + btn(PR.t("捨棄草稿"), "compare-reject", "line") : '') +
+
+    const tocHtml = rendered.toc.length >= 2
+      ? '<nav class="rw-report-toc" aria-label="' + escAttr(PR.t("章節導覽")) + '">' +
+        rendered.toc.map((s, idx) => '<button type="button" class="rw-toc-pill' + (idx === 0 ? " is-active" : "") + '" data-report-sec="' + escAttr(s.id) + '"' + (idx === 0 ? ' aria-current="location"' : '') + '>' + esc(s.label) + '</button>').join("") +
+        '</nav>'
+      : '';
+
+    const exportInfo = record.obsidian_path ? ' · ' + esc(record.obsidian_path) : '';
+    const metaRow = '<div class="rw-report-modal-meta"><span>' + esc(formatReportDateTime(record.updated || record.created)) + exportInfo + '</span>' +
+      (paperPills ? '<div class="rw-report-modal-papers">' + paperPills + '</div>' : '') +
       '</div>';
-    const body = '<div class="rw-source">' + PR.t("狀態：{status}；請先核對各篇論文的原文證據與評估條件。", { status }) + '</div>' +
-      '<article class="markdown rw-summary">' + formatComparisonMarkdown(proposal.content || "", proposal.sources || proposal.evidence || []) + '</article>' +
-      (sources ? '<section class="rw-evidence"><h3>' + PR.t("證據來源") + '</h3><ul>' + sources + '</ul>' + linkReminder + '</section>' : linkReminder) + actions;
-    openModal(proposal.title || PR.t("論文比較"), body, async () => {}, "關閉", { headerClose: true }); // i18n-ok: openModal uses this control sentinel.
+
+    const actions = '<div class="rw-dialog-actions">' +
+      btn(PR.t("匯出至 Obsidian Vault"), "export-report-obsidian", "line", 'data-id="' + escAttr(record.id) + '"') +
+      btn(PR.t("複製 Markdown"), "copy-report-md", "line", 'data-id="' + escAttr(record.id) + '"') +
+      btn(PR.t("匯出 Markdown"), "download-report", "accent", 'data-id="' + escAttr(record.id) + '"') +
+      '</div>';
+
+    const body = metaRow + tocHtml +
+      '<div class="rw-report-scroll"><article class="markdown rw-summary">' + rendered.html + '</article></div>' +
+      actions;
+    const modal = openModal(displayTitle, body, async () => {}, "關閉", { headerClose: true, headerExtra: headerMenu, dialogClass: "rw-report-dialog" }); // i18n-ok: openModal uses this control sentinel.
+    const scrollBox = $(".rw-report-scroll", modal);
+    const tocPills = Array.from($$(".rw-toc-pill[data-report-sec]", modal) || []);
+    if (scrollBox && tocPills.length) {
+      const headings = Array.from($$("h2[id^='rw-sec-']", scrollBox) || []);
+      const syncTocActive = () => {
+        let activeId = headings[0]?.id || tocPills[0]?.dataset?.reportSec || "";
+        const scrollRect = scrollBox.getBoundingClientRect ? scrollBox.getBoundingClientRect() : { top: 0 };
+        const nearBottom = (scrollBox.scrollHeight > scrollBox.clientHeight)
+          && (scrollBox.scrollTop + scrollBox.clientHeight >= scrollBox.scrollHeight - 16);
+        if (nearBottom && headings.length) {
+          activeId = headings[headings.length - 1].id;
+        } else {
+          for (const h of headings) {
+            const top = h.getBoundingClientRect ? (h.getBoundingClientRect().top - scrollRect.top) : (h.offsetTop - scrollBox.scrollTop);
+            if (top <= 48) activeId = h.id;
+          }
+        }
+        tocPills.forEach((pill) => {
+          const on = pill.dataset.reportSec === activeId;
+          pill.classList.toggle("is-active", on);
+          if (on) pill.setAttribute("aria-current", "location");
+          else pill.removeAttribute("aria-current");
+        });
+      };
+      scrollBox.addEventListener("scroll", syncTocActive, { passive: true });
+      syncTocActive();
+    }
   }
-  async function exportComparison(proposal) {
-    if (!proposal?.content) return;
-    const title = proposal.title || PR.t("論文比較");
-    const body = String(proposal.content).replace(/^\s*#\s+.*(?:\r?\n|$)/, "").trimStart();
-    await exportMarkdown(shortExportStem(title, "paper-comparison") + ".md", "# " + title + "\n\n" + body);
+  async function downloadReport(record) {
+    if (!record?.content) return;
+    const title = record.title || PR.t("文獻綜述報告");
+    await exportMarkdown(shortExportStem(title, "literature-review") + ".md", cleanExportMarkdown(record.content, title));
   }
+  const reportById = async (id) => S.reports.find((item) => item.id === id && item.content) || (S.reportRecord?.id === id ? S.reportRecord : await PR.api(RESEARCH_API + "/reports/" + encodeURIComponent(id)));
 
   async function chooseVault() {
     if (window.easyreadDesktop && typeof window.easyreadDesktop.pickFolder === "function") {
@@ -1371,12 +1677,101 @@
 
   async function ensureVault() {
     const status = await PR.api(RESEARCH_API + "/status");
+    S.vaultConfigured = Boolean(status.configured);
+    S.vaultPath = status.vault || "";
     if (status.configured) return true;
     const path = await chooseVault();
     if (!path) return false;
-    await PR.api(RESEARCH_API + "/setup", { method: "POST", body: { vault: path } });
+    const saved = await PR.api(RESEARCH_API + "/setup", { method: "POST", body: { vault: path } });
+    S.vaultConfigured = Boolean(saved.configured);
+    S.vaultPath = saved.vault || path;
     PR.toast(PR.t("已連結 Obsidian Vault。"));
     return true;
+  }
+
+  async function openVaultSettings(options = {}) {
+    const status = await PR.api(RESEARCH_API + "/status");
+    S.vaultConfigured = Boolean(status.configured);
+    S.vaultPath = status.vault || "";
+    const bodyHtml = '<label class="rw-field"><span>' + PR.t("Obsidian Vault 資料夾") + '</span>' +
+      '<div style="display:flex;gap:8px;align-items:center">' +
+        '<input id="rw-vault-path" value="' + escAttr(status.vault || "") + '" placeholder="' + escAttr(PR.t("填寫資料夾的完整路徑。")) + '">' +
+        '<button type="button" class="btn sm line" data-vault-pick>' + PR.t("選擇資料夾…") + '</button>' +
+      '</div>' +
+      '<small class="rw-source">' + (status.configured && status.vault ? esc(status.vault) : PR.t("未設定")) + '</small>' +
+      '</label>' +
+      (status.configured && status.vault
+        ? '<div class="rw-dialog-actions"><button type="button" class="btn sm line danger" data-vault-clear>' + PR.t("中斷連結 Vault") + '</button></div>'
+        : '');
+    const modal = openModal(status.configured ? PR.t("更換 Vault 路徑") : PR.t("連結 Vault"), bodyHtml, async (dialog) => {
+      const nextPath = ($("#rw-vault-path", dialog)?.value || "").trim();
+      if (!nextPath) throw new Error(PR.t("請輸入完整的資料夾路徑"));
+      const saved = await PR.api(RESEARCH_API + "/setup", { method: "POST", body: { vault: nextPath } });
+      S.vaultConfigured = Boolean(saved.configured);
+      S.vaultPath = saved.vault || nextPath;
+      PR.toast(PR.t("已連結 Obsidian Vault。"));
+      renderMatrixTabIfActive();
+      if (typeof options.onSaved === "function") setTimeout(() => options.onSaved(saved), 0);
+    }, PR.t("儲存"), { headerClose: true });
+    const pickBtn = $("[data-vault-pick]", modal);
+    if (pickBtn) pickBtn.onclick = async () => {
+      pickBtn.disabled = true;
+      try {
+        const picked = await chooseVault();
+        if (picked) {
+          const input = $("#rw-vault-path", modal);
+          if (input) input.value = picked;
+        }
+      } catch (err) { PR.toast(esc(err.message)); }
+      finally { if (pickBtn.isConnected) pickBtn.disabled = false; }
+    };
+    const clearBtn = $("[data-vault-clear]", modal);
+    if (clearBtn) clearBtn.onclick = async () => {
+      if (!(await PR.confirm({ title: PR.t("中斷連結 Obsidian Vault？"), body: PR.t("Vault 裡的檔案不會被刪除；之後匯出時需要重新選擇資料夾。"), ok: PR.t("中斷連結"), danger: true, at: clearBtn }))) return;
+      clearBtn.disabled = true;
+      try {
+        const cleared = await PR.api(RESEARCH_API + "/vault/clear", { method: "POST", body: {} });
+        S.vaultConfigured = Boolean(cleared.configured);
+        S.vaultPath = cleared.vault || "";
+        modal.hidden = true;
+        renderMatrixTabIfActive();
+        PR.toast(PR.t("已中斷連結 Obsidian Vault。"));
+      } catch (err) { PR.toast(esc(err.message)); }
+      finally { if (clearBtn.isConnected) clearBtn.disabled = false; }
+    };
+  }
+
+  async function exportReportToObsidian(reportId, button) {
+    if (!reportId) return;
+    if (button) button.disabled = true;
+    try {
+      const result = await PR.api(RESEARCH_API + "/reports/" + encodeURIComponent(reportId) + "/export-obsidian", { method: "POST", body: {} });
+      if (result.report) {
+        if (S.reportRecord?.id === result.report.id) S.reportRecord = result.report;
+        S.reports = S.reports.map((item) => item.id === result.report.id ? { ...item, ...result.report } : item);
+      }
+      if (result.conflicts?.length) {
+        const conflictPaths = result.conflicts.map((item) => (typeof item === "string" ? item : (item.path || item.id || ""))).filter(Boolean).join("、"); // i18n-ok
+        PR.toast(esc(PR.t("有檔案未能安全更新，請先檢查衝突。") + (conflictPaths ? " " + conflictPaths : "")), null, 8000);
+        return;
+      }
+      renderMatrixTabIfActive();
+      const modal = $("#rw-modal");
+      if (modal && !modal.hidden && S.reportRecord?.id === reportId && result.report) showReport(result.report);
+      PR.toast(PR.t("已匯出至 Obsidian Vault。"));
+    } catch (err) {
+      const msg = String(err?.message || "");
+      const status = await PR.api(RESEARCH_API + "/status").catch(() => null);
+      if ((status && !status.configured) || /Obsidian Vault|尚未設定|請先設定/i.test(msg)) { // i18n-ok
+        S.vaultConfigured = false;
+        S.vaultPath = "";
+        await openVaultSettings({ onSaved: () => exportReportToObsidian(reportId) });
+        return;
+      }
+      PR.toast(esc(PR.t("匯出失敗：{msg}", { msg: PR.t(msg) })));
+    } finally {
+      if (button?.isConnected) button.disabled = false;
+    }
   }
 
   async function exportSummaryToVault(record) {
@@ -1434,11 +1829,15 @@
     const topicField = $("#rw-path-topic"), goalField = $("#rw-path-goal");
     S.pathTopic = topicField?.value.trim() || ""; S.pathGoal = goalField?.value.trim() || "";
     const params = new URLSearchParams(location.search), retryRequest = S.pathRetryRequest;
-    const startPaper = retryRequest?.start_paper || { title: params.get("start_title") || params.get("title") || "", doi: params.get("start_doi") || "", openalex_id: params.get("start_openalex") || "" };
+    const startPaper = retryRequest?.start_paper || (S.pathStartPaper && S.pathStartPaper.title ? S.pathStartPaper : null) || { title: params.get("start_title") || params.get("title") || "", doi: params.get("start_doi") || "", openalex_id: params.get("start_openalex") || "" };
     if (!S.pathTopic && !startPaper.title) { S.pathError = "請輸入研究主題，或從閱讀器以目前論文作為起點。"; renderPath(); return; } /* i18n-dom: shared DOM translator localizes rendered UI text. */
     S.pathLoading = true; S.pathError = ""; renderPath();
     try {
-      const candidatePapers = (retryRequest?.candidate_papers || retryRequest?.papers || S.candidates.map((c) => c.paper).filter(Boolean)).slice(0, 30);
+      const scopedCandidates = Array.isArray(S.pathCandidateKeys) && S.pathCandidateKeys.length
+        ? S.candidates.filter((c) => S.pathCandidateKeys.includes(c.paper_key))
+        : S.candidates;
+      const effectiveCandidates = scopedCandidates.length ? scopedCandidates : S.candidates;
+      const candidatePapers = (retryRequest?.candidate_papers || retryRequest?.papers || effectiveCandidates.map((c) => c.paper).filter(Boolean)).slice(0, 30);
       const searchResults = (retryRequest?.search_results || S.results || []).slice(0, 30);
       const body = {
         topic: S.pathTopic, goal: S.pathGoal, start_paper: startPaper,
@@ -1472,28 +1871,29 @@
       renderPath();
     } catch (error) { PR.toast(PR.t(error.message)); }
   }
-  let lastComparisonRefresh = "";
+  let lastReportRefresh = "";
   if (typeof PR.on === "function") PR.on("research-task-update", (status) => {
     const task = status?.comparison;
     if (!task) return;
-    const wasActive = S.compareTask && ["queued", "running", "cancelling"].includes(S.compareTask.state);
-    S.compareTask = task;
-    if (S.tab === "comparisons") renderComparisons();
-    if (task.state === "completed" && wasActive && lastComparisonRefresh !== task.id) {
-      lastComparisonRefresh = task.id;
-      refreshComparisons();
+    const wasActive = S.reportTask && ["queued", "running", "cancelling"].includes(S.reportTask.state);
+    S.reportTask = task;
+    renderMatrixTabIfActive();
+    if (task.state === "completed" && wasActive && lastReportRefresh !== task.id) {
+      lastReportRefresh = task.id;
+      refreshReports();
     }
   });
   document.addEventListener("keydown", (e) => {
+    onTabKey(e);
     if (e.key !== "Escape") return;
     if (closeQuickPeek()) return;
-    $$(".rw-candidate-more[open]").forEach((menu) => { menu.open = false; $("summary", menu).focus(); });
+    $$(".rw-candidate-more[open], .rw-cand-menu[open]").forEach((menu) => { menu.open = false; $("summary", menu)?.focus(); });
   });
   document.addEventListener("click", async (e) => {
-    $$(".rw-candidate-more[open]").forEach((menu) => {
-      if (!menu.contains(e.target) || e.target.closest("[data-action]")) {
+    $$(".rw-candidate-more[open], .rw-cand-menu[open]").forEach((menu) => {
+      if (!menu.contains(e.target) || e.target.closest("[data-action], a[href]")) {
         menu.open = false;
-        if (menu.contains(e.target)) $("summary", menu).focus();
+        if (menu.contains(e.target)) $("summary", menu)?.focus();
       }
     });
     if (e.target.id === "rw-quick-peek-scrim") { closeQuickPeek(); return; }
@@ -1511,145 +1911,33 @@
     if (card && S.tab === "board" && Date.now() >= suppressQuickPeekUntil && !e.target.closest("a,button,input,select,textarea,label,summary")) {
       openQuickPeek(card.dataset.task, card); return;
     }
+    const candCard = e.target.closest(".rw-candidate-card[data-summary-card]");
+    if (candCard && S.tab === "candidates" && !e.target.closest("a,button,input,select,textarea,label,summary,details,.rw-state-icon")) {
+      const rec = S.candidates.find((c) => c.paper_key === candCard.dataset.summaryCard);
+      if (rec?.summary_markdown) { showSummary(rec); return; }
+    }
+    const tocBtn = e.target.closest("[data-report-sec]");
+    if (tocBtn) {
+      const modal = $("#rw-modal");
+      const target = modal && $("#" + CSS.escape(tocBtn.dataset.reportSec), modal);
+      if (target) target.scrollIntoView({ block: "start", behavior: "smooth" });
+      if (modal) {
+        $$(".rw-toc-pill[data-report-sec]", modal).forEach((p) => {
+          const on = p === tocBtn;
+          p.classList.toggle("is-active", on);
+          if (on) p.setAttribute("aria-current", "location");
+          else p.removeAttribute("aria-current");
+        });
+      }
+      return;
+    }
     const b = e.target.closest("[data-action]"); if (!b) return;
+    const openMenu = b.closest?.(".rw-m-menu[open]");
+    if (openMenu) openMenu.open = false;
     try {
+      if (window.PRMatrix && await window.PRMatrix.handleAction(b)) return;
+      if (window.PRRadar && await window.PRRadar.handleAction(b)) return;
       switch (b.dataset.action) {
-        case "keyword-mode": S.keywordMode = b.dataset.kwMode || (b.dataset.mode === "any" ? "any" : "all"); await loadKeywordMatches(); return renderKeywords();
-        case "keyword-archive": await PR.api(API + "/keywords/archive", { method: "POST", body: { keyword_id: b.dataset.keywordId, archived: true } }); S.keywordSelected.delete(b.dataset.keywordId); return loadKeywords(false);
-        case "keyword-restore": await PR.api(API + "/keywords/archive", { method: "POST", body: { keyword_id: b.dataset.keywordId, archived: false } }); return loadKeywords(false);
-        case "keyword-delete": {
-          if (!window.confirm(PR.t("確定要永久移除此關鍵字嗎？相關的比對關聯也會一併清除。"))) return;
-          await PR.api(API + "/keywords/delete", { method: "POST", body: { keyword_id: b.dataset.keywordId } });
-          S.keywordSelected.delete(b.dataset.keywordId); return loadKeywords(false);
-        }
-        case "keyword-batch-archive": {
-          if (!S.keywordSelected.size) return;
-          await PR.api(API + "/keywords/archive", { method: "POST", body: { keyword_ids: [...S.keywordSelected], archived: true } });
-          S.keywordSelected.clear(); return loadKeywords(false);
-        }
-        case "keyword-batch-restore": {
-          if (!S.keywordSelected.size) return;
-          await PR.api(API + "/keywords/archive", { method: "POST", body: { keyword_ids: [...S.keywordSelected], archived: false } });
-          S.keywordSelected.clear(); return loadKeywords(false);
-        }
-        case "keyword-batch-delete": {
-          if (!S.keywordSelected.size) return;
-          if (!window.confirm(PR.t("確定要永久移除選取的 {n} 個關鍵字嗎？相關比對關聯也會一併清除。", { n: S.keywordSelected.size }))) return;
-          await PR.api(API + "/keywords/delete", { method: "POST", body: { keyword_ids: [...S.keywordSelected] } });
-          S.keywordSelected.clear(); return loadKeywords(false);
-        }
-        case "keyword-select-all": {
-          $$(".rw-keyword-item:not([hidden]) [data-keyword-id]").forEach((cb) => S.keywordSelected.add(cb.dataset.keywordId));
-          if (!S.keywordArchived) await loadKeywordMatches();
-          return renderKeywords();
-        }
-        case "keyword-select-none": {
-          S.keywordSelected.clear();
-          if (!S.keywordArchived) await loadKeywordMatches();
-          return renderKeywords();
-        }
-        case "keyword-menu": {
-          const kid = b.dataset.keywordId;
-          const current = S.keywords.find((k) => k.id === kid);
-          if (!current) return;
-          const isArchived = Number(current.archived) === 1;
-          const items = [
-            {
-              label: PR.t("編輯關鍵字"),
-              icon: "edit",
-              fn: async () => {
-                const name = window.prompt(PR.t("關鍵字名稱"), current.name);
-                if (!name || !name.trim()) return;
-                const match = window.prompt(PR.t("原文比對詞"), current.match_text);
-                if (!match || !match.trim()) return;
-                const res = await PR.api(API + "/keywords/update", { method: "POST", body: { keyword_id: current.id, name: name.trim(), match_text: match.trim() } });
-                await loadKeywords(false);
-                if (res.scan_needed) startKeywordScan(current.id);
-              }
-            },
-            {
-              label: isArchived ? PR.t("恢復關鍵字") : PR.t("封存關鍵字"),
-              icon: "archive",
-              fn: async () => {
-                await PR.api(API + "/keywords/archive", { method: "POST", body: { keyword_id: current.id, archived: !isArchived } });
-                if (!isArchived) S.keywordSelected.delete(current.id);
-                await loadKeywords(false);
-              }
-            },
-            "-",
-            {
-              label: PR.t("移除關鍵字"),
-              icon: "trash",
-              danger: true,
-              fn: async () => {
-                if (!window.confirm(PR.t("確定要永久移除此關鍵字嗎？相關的比對關聯也會一併清除。"))) return;
-                await PR.api(API + "/keywords/delete", { method: "POST", body: { keyword_id: current.id } });
-                S.keywordSelected.delete(current.id);
-                await loadKeywords(false);
-              }
-            }
-          ];
-          return PR.menu(b, items);
-        }
-        case "toggle-paper-excerpts": {
-          const pid = b.dataset.pid;
-          if (!pid) return;
-          S.keywordExpandedPapers = S.keywordExpandedPapers || new Set();
-          if (S.keywordExpandedPapers.has(pid)) {
-            S.keywordExpandedPapers.delete(pid);
-          } else {
-            S.keywordExpandedPapers.add(pid);
-          }
-          const extraEl = $("#extra-" + pid);
-          if (extraEl) {
-            const isExp = S.keywordExpandedPapers.has(pid);
-            extraEl.hidden = !isExp;
-            const count = Number(b.dataset.count || 0);
-            const span = b.querySelector("span");
-            if (span) {
-              span.textContent = isExp ? PR.t("收合額外段落 ▴") : PR.t("展開另外 {n} 個段落 ▾", { n: count });
-            }
-          } else {
-            renderKeywords();
-          }
-          return;
-        }
-        case "keyword-edit": {
-          const current = S.keywords.find((k) => k.id === b.dataset.keywordId); if (!current) return;
-          const name = window.prompt(PR.t("關鍵字名稱"), current.name); if (!name || !name.trim()) return;
-          const match = window.prompt(PR.t("原文比對詞"), current.match_text); if (!match || !match.trim()) return;
-          const res = await PR.api(API + "/keywords/update", { method: "POST", body: { keyword_id: current.id, name: name.trim(), match_text: match.trim() } });
-          await loadKeywords(false); if (res.scan_needed) startKeywordScan(current.id); return;
-        }
-        case "keyword-create": {
-          const nameIn = $("#rw-kw-add-name");
-          const matchIn = $("#rw-kw-add-match");
-          const raw = (nameIn?.value || "").trim();
-          let name = raw, match = (matchIn?.value || "").trim();
-          if (!match) {
-            if (raw.includes("/")) {
-              const parts = raw.split("/");
-              name = parts[0].trim();
-              match = parts.slice(1).join("/").trim() || name;
-            } else {
-              match = name;
-            }
-          }
-          if (!name || !match) return PR.toast(PR.t("請填寫關鍵字名稱與原文比對詞"));
-          try {
-            const res = await PR.api(API + "/keywords", { method: "POST", body: { name, match_text: match } });
-            if (nameIn) nameIn.value = "";
-            if (matchIn) matchIn.value = "";
-            S.keywordSelected.add(res.keyword.id);
-            await loadKeywords(false);
-            if (res.scan_needed) startKeywordScan(res.keyword.id);
-          } catch (err) {
-            PR.toast(err.message || PR.t("新增關鍵字失敗"));
-          }
-          return;
-        }
-        case "keyword-scan": return startKeywordScan();
-        case "keyword-scan-cancel": { const id = S.keywordScan?.task?.id; if (id) { const r = await PR.api(API + "/keywords/scan/tasks/" + encodeURIComponent(id) + "/cancel", { method: "POST", body: {} }); S.keywordScan.task = r.task; updateKeywordScanStatus(); } return; }
         case "quick-peek-close": closeQuickPeek(); return;
         case "quick-peek-previous": return quickPeekAdjacent(-1);
         case "quick-peek-next": return quickPeekAdjacent(1);
@@ -1677,60 +1965,69 @@
           PR.toast(PR.t("星標已更新。"));
           return;
         }
-        case "compare-accept": case "compare-reject": {
-          const proposal = S.compareProposal; if (!proposal?.id) return;
-          if (b.dataset.action === "compare-accept" && !(await ensureVault())) return;
-          S.compareProposal = await PR.api(RESEARCH_API + "/proposals/" + proposal.id + "/review", { method: "POST", body: { decision: b.dataset.action === "compare-accept" ? "accept" : "reject" } });
-          if (S.tab === "comparisons") { showComparisonRecord(S.compareProposal); await refreshComparisons(); }
-          else renderCandidates();
-          if (S.compareProposal.status === "accepted") PR.toast(PR.t("比較草稿已存入 Obsidian。"));
+        case "reports-refresh": return refreshReports();
+        case "report-retry": {
+          const replaced = (S.reports || []).find((item) => item.matrix_id === b.dataset.matrixId);
+          b.disabled = true;
+          try { await window.PRMatrix.submitReport(b.dataset.matrixId, replaced?.id || ""); }
+          finally { b.disabled = false; }
           return;
         }
-        case "export-comparison": {
-          const proposal = S.compareProposal; await exportComparison(proposal);
+        case "open-source-matrix": {
+          const mid = b.dataset.matrixId;
+          if (window.PRMatrix) {
+            window.PRMatrix.state.viewMode = "matrix";
+            if (mid) await window.PRMatrix.loadList(mid);
+            renderMatrixTab();
+          }
           return;
         }
-        case "comparisons-refresh": return refreshComparisons();
-        case "view-comparison": {
-          const proposal = await PR.api(RESEARCH_API + "/proposals/" + encodeURIComponent(b.dataset.id));
-          return showComparisonRecord(proposal);
-        }
-        case "export-comparison-record": {
-          const proposal = await PR.api(RESEARCH_API + "/proposals/" + encodeURIComponent(b.dataset.id));
-          await exportComparison(proposal);
+        case "vault-settings": return openVaultSettings();
+        case "view-report": return showReport(await reportById(b.dataset.id));
+        case "download-report": return downloadReport(await reportById(b.dataset.id));
+        case "copy-report-md": {
+          const rec = await reportById(b.dataset.id);
+          if (!rec?.content) return;
+          const md = cleanExportMarkdown(rec.content, rec.title || PR.t("文獻綜述報告"));
+          if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(md);
+          PR.toast(PR.t("已複製 Markdown 報告"));
           return;
         }
+        case "export-report-obsidian": return exportReportToObsidian(b.dataset.id, b);
         case "export-summary-vault": {
           const record = S.summaries.find((x) => x.paper_key === b.dataset.key) || S.candidates.find((x) => x.paper_key === b.dataset.key);
           await exportSummaryToVault(record);
           return;
         }
-        case "edit-comparison-title": {
-          const proposal = await PR.api(RESEARCH_API + "/proposals/" + encodeURIComponent(b.dataset.id));
-          const current = proposal?.title || PR.t("跨論文比較");
-          return openModal(PR.t("編輯比較名稱"), '<label class="rw-field"><span>' + PR.t("比較名稱") + '</span><input id="rw-comparison-title" maxlength="80" value="' + escAttr(current) + '"></label>', async (modal) => {
-            const next = $("#rw-comparison-title", modal)?.value.trim();
+        case "edit-report-title": {
+          const id = b.dataset.id;
+          const record = await reportById(id);
+          const current = record?.title || PR.t("文獻綜述報告");
+          return openModal(PR.t("編輯報告名稱"), '<label class="rw-field"><span>' + PR.t("報告名稱") + '</span><input id="rw-report-title" maxlength="80" value="' + escAttr(current) + '"></label>', async (modal) => {
+            const next = $("#rw-report-title", modal)?.value.trim();
             if (!next || next === current) return;
-            const updated = await PR.api(RESEARCH_API + "/proposals/" + encodeURIComponent(b.dataset.id) + "/title", { method: "POST", body: { title: next } });
-            if (S.compareProposal?.id === updated.id) S.compareProposal = updated;
-            S.comparisons = S.comparisons.map((item) => item.id === updated.id ? { ...item, title: updated.title } : item);
-            renderComparisons();
+            const updated = await PR.api(RESEARCH_API + "/reports/" + encodeURIComponent(id) + "/title", { method: "POST", body: { title: next } });
+            if (S.reportRecord?.id === updated.id) S.reportRecord = updated;
+            S.reports = S.reports.map((item) => item.id === updated.id ? { ...item, ...updated } : item);
+            renderMatrixTabIfActive();
           }, PR.t("儲存"));
         }
-        case "compare-open-picker": S.comparePickerOpen = true; S.compareSetupOpen = false; S.comparePickerCategory = ""; S.comparePickerExpanded = false; return renderComparisons();
-        case "compare-picker-category": S.comparePickerCategory = b.dataset.category || ""; S.comparePickerExpanded = false; return renderComparisons();
-        case "compare-picker-back": S.comparePickerCategory = ""; S.comparePickerExpanded = false; return renderComparisons();
-        case "compare-picker-more": S.comparePickerExpanded = true; return renderComparisons();
-        case "compare-open-setup":
-          if (S.compareSelection.size < 2 || S.compareSelection.size > 5) return PR.toast(PR.t("請先選擇 2 至 5 篇論文。"));
-          S.comparePickerOpen = false; S.compareSetupOpen = true; return renderComparisons();
-        case "compare-cancel": S.compareSetupOpen = false; S.comparePickerOpen = true; S.comparePickerCategory = ""; S.comparePickerExpanded = false; history.replaceState({}, "", "/research?mode=comparisons"); return renderComparisons();
-        case "compare-add-dimension": {
-          const value = S.compareCustomDimension.trim().slice(0, 60);
-          if (value) S.compareDimensions.add(value);
-          S.compareCustomDimension = ""; return renderComparisons();
+        case "delete-report": {
+          const id = b.dataset.id;
+          const record = S.reports.find((item) => item.id === id) || (S.reportRecord?.id === id ? S.reportRecord : null);
+          const name = record?.title || PR.t("文獻綜述報告");
+          if (!(await PR.confirm({ title: PR.t("刪除「{name}」？", { name }), body: PR.t("刪了不能撤銷。"), ok: PR.t("刪除"), danger: true, at: b }))) return;
+          await PR.api(RESEARCH_API + "/reports/" + encodeURIComponent(id) + "/delete", { method: "POST", body: {} });
+          if (S.reportRecord?.id === id) {
+            S.reportRecord = null;
+            const modal = $("#rw-modal");
+            if (modal) modal.hidden = true;
+          }
+          S.reports = S.reports.filter((item) => item.id !== id);
+          renderMatrixTabIfActive();
+          PR.toast(PR.t("已刪除綜述報告。"));
+          return;
         }
-        case "compare-start": return startComparison(b);
         case "manage-status": return statusManager();
         case "add-column": return statusManager();
         case "toggle-column":
@@ -1763,8 +2060,83 @@
         }
         case "remove-candidate": {
           const record = S.candidates.find((c) => c.paper_key === b.dataset.key); if (!record) return;
+          const title = record.paper?.title || PR.t("未命名論文");
+          if (!(await PR.confirm({ title: PR.t("移出候選清單？"), body: PR.t("將從候選清單移除「{title}」，不會刪除已整理摘要。", { title }), ok: PR.t("移出候選"), danger: true, at: b }))) return;
           await PR.api(API + "/candidate", { method: "POST", body: { action: "remove", paper: record.paper } });
+          S.candidateSelected.delete(record.paper_key);
           S.candidates = (await PR.api(API)).candidates || []; return renderCandidates();
+        }
+        case "cand-filter": {
+          S.candidateFilter = b.dataset.filter || "all";
+          return renderCandidates();
+        }
+        case "cand-select-all": {
+          const visibleBoxes = Array.from($$("[data-view='candidates'] [data-cand-select]") || []);
+          visibleBoxes.forEach((box) => { if (box.value) S.candidateSelected.add(box.value); });
+          return renderCandidates();
+        }
+        case "cand-clear-selection": {
+          S.candidateSelected.clear();
+          return renderCandidates();
+        }
+        case "cand-batch-queue": {
+          const keys = Array.from(S.candidateSelected);
+          if (!keys.length) return;
+          const chosen = keys.map((k) => S.candidates.find((c) => c.paper_key === k)).filter(Boolean);
+          const toQueue = chosen.filter((c) => !alreadyInLibrary(c.paper) && !savedFor(c.paper));
+          if (!toQueue.length) {
+            PR.toast(PR.t("所選論文均已在閱讀看板或文獻庫中。"));
+            return;
+          }
+          b.disabled = true;
+          try {
+            const results = await Promise.allSettled(toQueue.map((c) =>
+              PR.api(API + "/save-paper", { method: "POST", body: { paper: c.paper, categories: [], interested: false } })
+            ));
+            const ok = results.filter((r) => r.status === "fulfilled").length, failed = results.length - ok;
+            if (!ok) throw results[0].reason;
+            const data = await PR.api(API);
+            S.saved = data.saved || S.saved;
+            S.items = normalizeItems(data.items || S.items);
+            // Keep what failed selected, so trying again needs one click.
+            S.candidateSelected = new Set(toQueue.filter((_, i) => results[i].status === "rejected").map((c) => c.paper_key));
+            PR.toast(failed
+              ? PR.t("已加入 {n} 篇到待閱讀看板，{failed} 篇未能加入，已保留選取可再試一次。", { n: ok, failed })
+              : PR.t("已將 {n} 篇論文加入待閱讀看板並開始尋找可用 PDF。", { n: ok }));
+            renderActive();
+          } finally { b.disabled = false; }
+          return;
+        }
+        case "cand-batch-path": {
+          const keys = Array.from(S.candidateSelected);
+          if (!keys.length) return;
+          S.pathCandidateKeys = keys;
+          S.pathConfigOpen = true;
+          switchTab("path");
+          PR.toast(PR.t("已選定 {n} 篇候選論文，請設定主題與目標後產生閱讀路徑。", { n: keys.length }));
+          return;
+        }
+        case "path-clear-candidate-scope": {
+          S.pathCandidateKeys = null;
+          return renderPath();
+        }
+        case "cand-batch-remove": {
+          const keys = Array.from(S.candidateSelected);
+          if (!keys.length) return;
+          if (!(await PR.confirm({ title: PR.t("移出所選 {n} 篇候選論文？", { n: keys.length }), body: PR.t("將從候選清單移除所選論文，已整理的摘要仍會保留。"), ok: PR.t("移出候選"), danger: true, at: b }))) return;
+          b.disabled = true;
+          try {
+            const targets = keys.map((k) => S.candidates.find((c) => c.paper_key === k)).filter(Boolean);
+            const results = await Promise.allSettled(targets.map((rec) =>
+              PR.api(API + "/candidate", { method: "POST", body: { action: "remove", paper: rec.paper } })
+            ));
+            const kept = targets.filter((_, i) => results[i].status === "rejected");
+            S.candidateSelected = new Set(kept.map((c) => c.paper_key));
+            S.candidates = (await PR.api(API)).candidates || [];
+            PR.toast(kept.length ? PR.t("有 {n} 篇未能移除，已保留選取可再試一次。", { n: kept.length }) : PR.t("已移除所選候選論文。"));
+            renderActive();
+          } finally { b.disabled = false; }
+          return;
         }
         case "candidate-summary": S.summaryKey = b.dataset.key; S.forceSummary = b.dataset.forceSummary === "1"; return aiSummary();
         case "retry-summary": {
@@ -1896,57 +2268,58 @@
   });
   document.addEventListener("submit", async (e) => {
     if (e.target.id === "rw-search") { e.preventDefault(); search(); }
-    if (e.target.id === "rw-kw-add-form") {
-      e.preventDefault();
-      const nameIn = $("#rw-kw-add-name");
-      const raw = (nameIn?.value || "").trim();
-      if (!raw) return;
-      let name = raw, match = raw;
-      if (raw.includes("/")) {
-        const parts = raw.split("/");
-        name = parts[0].trim();
-        match = parts.slice(1).join("/").trim() || name;
-      }
-      try {
-        const res = await PR.api(API + "/keywords", { method: "POST", body: { name, match_text: match } });
-        nameIn.value = "";
-        S.keywordSelected.add(res.keyword.id);
-        await loadKeywords(false);
-        if (res.scan_needed) startKeywordScan(res.keyword.id);
-      } catch (err) {
-        PR.toast(err.message || PR.t("新增關鍵字失敗"));
-      }
-    }
   });
-  document.addEventListener("input", (e) => {
+  // These boxes re-render their list on every keystroke. Doing that while an IME is composing would
+  // drop the half-typed characters, so wait for the composition to finish.
+  const LIVE_FILTERS = "[data-matrix-picker-q],[data-report-search],[data-cand-search],[data-radar-q],[data-radar-seed-query]";
+  document.addEventListener("compositionend", (e) => { if (e.target.matches?.(LIVE_FILTERS)) onInput(e); });
+  document.addEventListener("input", (e) => { if (!(e.isComposing && e.target.matches?.(LIVE_FILTERS))) onInput(e); });
+  function onInput(e) {
+    if (window.PRMatrix && window.PRMatrix.handleInput(e.target)) return;
+    if (window.PRRadar && window.PRRadar.handleInput(e.target)) return;
+    if (e.target.matches("[data-report-search]")) {
+      S.reportQuery = e.target.value;
+      renderMatrixTabIfActive(); // the matrix view keeps focus and caret across renders
+      return;
+    }
+    if (e.target.matches("[data-cand-search]")) {
+      S.candidateQuery = e.target.value;
+      renderCandidates();
+      const input = $("[data-cand-search]");
+      if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+      return;
+    }
     const fields = { "rw-query": "query", "rw-venue-query": "venueQuery", "rw-year-from": "yearFrom", "rw-year-to": "yearTo", "rw-sort": "exploreSort" };
     const key = fields[e.target.id];
     if (key) S[key] = e.target.value;
     if (e.target.id === "rw-oa") S.onlyOA = e.target.checked;
-    if (e.target.matches("[data-compare-focus]")) S.compareFocus = e.target.value;
-    if (e.target.matches("[data-compare-custom]")) S.compareCustomDimension = e.target.value;
-  });
-  document.addEventListener("focusout", (e) => { if (S.pendingRender && e.target.closest(".rw-view") && !$(".rw-modal:not([hidden])")) { S.pendingRender = false; renderActive(); } });
+  }
+  // Leaving a field runs the refresh that was held back while typing. When the field lost focus to a
+  // click, wait until that click has landed: rebuilding the page under the pointer would swallow it.
+  let pointerDown = false;
+  const flushPendingRender = () => setTimeout(() => {
+    if (!S.pendingRender || pointerDown || $(".rw-modal:not([hidden])")) return;
+    if (document.activeElement?.closest?.(".rw-view") && document.activeElement.matches("input,select,textarea")) return;
+    S.pendingRender = false;
+    renderActive();
+  }, 0);
+  document.addEventListener("pointerdown", () => { pointerDown = true; }, true);
+  ["pointerup", "pointercancel"].forEach((type) => document.addEventListener(type, () => { pointerDown = false; flushPendingRender(); }, true));
+  document.addEventListener("focusout", (e) => { if (S.pendingRender && e.target.closest?.(".rw-view")) flushPendingRender(); });
   document.addEventListener("change", async (e) => {
     const c = e.target;
+    if (window.PRMatrix && window.PRMatrix.handleChange(c)) return;
+    if (window.PRRadar && window.PRRadar.handleChange(c)) return;
+    if (c.matches("[data-report-sort]")) { S.reportSort = c.value || "latest"; renderMatrixTabIfActive(); return; }
+    if (c.matches("[data-cand-sort]")) { S.candidateSort = c.value || "added"; renderCandidates(); return; }
+    if (c.matches("[data-cand-select]")) {
+      if (c.value) c.checked ? S.candidateSelected.add(c.value) : S.candidateSelected.delete(c.value);
+      renderCandidates();
+      return;
+    }
     if (["rw-query", "rw-venue-query", "rw-year-from", "rw-year-to", "rw-sort"].includes(c.id)) rememberExploreInputs();
     if (c.id === "rw-oa") S.onlyOA = c.checked;
-    if (c.matches("[data-keyword-id]")) {
-      c.checked ? S.keywordSelected.add(c.dataset.keywordId) : S.keywordSelected.delete(c.dataset.keywordId);
-      await loadKeywordMatches(); return renderKeywords();
-    }
-    if (c.matches("[data-keyword-archived]")) { S.keywordArchived = c.checked; return loadKeywords(false); }
-    if (c.matches("[data-keyword-manual]")) { S.keywordManual = c.checked; await loadKeywordMatches(); return renderKeywords(); }
     if (c.matches("[data-select-work]")) { c.checked ? S.checked.add(c.dataset.selectWork) : S.checked.delete(c.dataset.selectWork); return; }
-    if (c.matches("[data-compare-dimension]")) {
-      c.checked ? S.compareDimensions.add(c.dataset.compareDimension) : S.compareDimensions.delete(c.dataset.compareDimension);
-      return renderComparisons();
-    }
-    if (c.matches("[data-compare-paper]")) {
-      if (c.checked && S.compareSelection.size >= 5) { c.checked = false; return PR.toast(PR.t("最多選擇 5 篇論文。")); }
-      c.checked ? S.compareSelection.add(c.dataset.comparePaper) : S.compareSelection.delete(c.dataset.comparePaper);
-      return renderComparisons();
-    }
     if (c.matches("[data-source-choice]")) {
       const id = c.dataset.sourceChoice, source = S.venueOptions.find((s) => s.id === id);
       rememberExploreInputs();
@@ -2015,12 +2388,58 @@
     }
     dragged = null;
   });
+  document.addEventListener("keydown", (e) => {
+    if (window.PRMatrix && window.PRMatrix.handleKeydown(e)) return;
+  });
+  if (window.PRMatrix) {
+    window.PRMatrix.init({
+      apiBase: API,
+      getItems: () => S.items || [],
+      getCategories: () => S.categories || [],
+      getReports: () => S.reports || [],
+      openModal,
+      openVaultSettings,
+      esc,
+      escAttr,
+      titleHtml,
+      renderMatrixView: renderMatrixTab,
+      refreshReports,
+    });
+  }
+  if (window.PRRadar) {
+    window.PRRadar.init({
+      apiBase: API,
+      esc,
+      escAttr,
+      titleHtml,
+      getItems: () => S.items || [],
+      getCategories: () => S.categories || [],
+      isCandidate: (work) => Boolean(candidateFor(work)),
+      addCandidate: async (work) => {
+        const res = await PR.api(API + "/candidate", { method: "POST", body: { paper: work } });
+        if (res.candidate) S.candidates = [res.candidate].concat(S.candidates.filter((c) => c.paper_key !== res.candidate.paper_key));
+        $("[data-count='candidates']").textContent = S.candidates.length || "";
+        return res.candidate;
+      },
+      refreshLibrary: async () => {
+        const data = await PR.api(API);
+        S.items = normalizeItems(data.items);
+        S.categories = data.categories || S.categories;
+      },
+    });
+  }
+  PR.canSleepTab = function () {
+    if (window.PRMatrix?.hasActiveEditor?.()) return false;
+    if ($(".rw-modal:not([hidden])")) return false;
+    return true;
+  };
   const searchParams = new URLSearchParams(location.search);
   if (searchParams.get("mode") === "conference") S.mode = "conference";
   if (searchParams.get("mode") === "path") S.tab = "path";
   if (searchParams.get("mode") === "candidates") S.tab = "candidates";
-  if (searchParams.get("mode") === "comparisons") S.tab = "comparisons";
-  if (searchParams.get("mode") === "keywords") { S.tab = "keywords"; S.keywordSelected = new Set((searchParams.get("ids") || "").split(",").map((id) => id.trim()).filter(Boolean).slice(0, 50)); }
+  if (["matrix", "comparisons"].includes(searchParams.get("mode"))) S.tab = "matrix";
+  if (searchParams.get("mode") === "summaries") S.tab = "summaries";
+  if (["radar", "graph"].includes(searchParams.get("mode"))) S.tab = "radar";
   if (searchParams.get("mode") === "relation") {
     S.tab = "explore";
     const work = searchParams.get("work") || searchParams.get("id") || "";
@@ -2030,13 +2449,13 @@
     if (work || startDoi || startTitle) {
       S.relationTarget = { id: work || (startDoi ? "doi:" + startDoi : startTitle), relation: rel, title: startTitle, doi: startDoi };
     }
-  } else if (searchParams.has("q") && !["path", "candidates", "comparisons"].includes(searchParams.get("mode"))) {
+  } else if (searchParams.has("q") && !["path", "candidates", "summaries", "matrix", "comparisons", "radar", "graph"].includes(searchParams.get("mode"))) {
     S.tab = "explore";
   }
   if (searchParams.get("q")) S.query = cleanTopicQuery(searchParams.get("q"));
-  if (S.tab === "comparisons" && searchParams.get("papers")) {
-    S.compareSelection = new Set(searchParams.get("papers").split(",").map((id) => id.trim()).filter(Boolean).slice(0, 5));
-    S.compareSetupOpen = S.compareSelection.size > 0;
+  if (S.tab === "matrix" && searchParams.get("papers")) {
+    const pids = searchParams.get("papers").split(",").map((id) => id.trim()).filter(Boolean);
+    if (window.PRMatrix && pids.length) window.PRMatrix.openCreateFromPapers(pids, "");
   }
   init();
 })(window.PR);

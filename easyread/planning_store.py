@@ -24,6 +24,9 @@ DEFAULT_STATUSES = [
     {"id": "paused", "label": "暫停", "color": "#9a819e", "position": 4, "builtin": True},  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
 ]
 
+_UNSET = object()
+NOT_REPORTED = "論文未報告"  # i18n-ok: stored matrix cell value; translated when displayed
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -32,10 +35,14 @@ def _now() -> str:
 def _connect(root: Path):
     path = Path(root) / ".paperread-planning.sqlite3"
     path.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path, timeout=15)
+    db = sqlite3.connect(path, timeout=20)
     db.row_factory = sqlite3.Row
-    db.execute("PRAGMA busy_timeout=15000")
-    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA busy_timeout=20000")
+    db.execute("PRAGMA synchronous=NORMAL")
+    try:
+        db.execute("PRAGMA journal_mode=WAL")
+    except sqlite3.OperationalError:
+        db.execute("PRAGMA journal_mode=DELETE")
     db.executescript("""
       CREATE TABLE IF NOT EXISTS statuses (
         id TEXT PRIMARY KEY, label TEXT NOT NULL, color TEXT NOT NULL,
@@ -84,29 +91,52 @@ def _connect(root: Path):
       CREATE TABLE IF NOT EXISTS reminder_claims (
         event_key TEXT PRIMARY KEY, claimed_at TEXT NOT NULL
       );
-      CREATE TABLE IF NOT EXISTS keywords (
-        id TEXT PRIMARY KEY, name TEXT NOT NULL, match_text TEXT NOT NULL,
-        archived INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, updated TEXT NOT NULL,
-        UNIQUE(name)
+      CREATE TABLE IF NOT EXISTS comparisons (
+        id TEXT PRIMARY KEY, title TEXT NOT NULL,
+        paper_ids_json TEXT NOT NULL DEFAULT '[]',
+        papers_json TEXT NOT NULL DEFAULT '[]',
+        dimensions_json TEXT NOT NULL DEFAULT '[]',
+        focus TEXT NOT NULL DEFAULT '',
+        body_markdown TEXT NOT NULL DEFAULT '',
+        model TEXT NOT NULL DEFAULT '',
+        usage_json TEXT NOT NULL DEFAULT '{}',
+        status TEXT NOT NULL DEFAULT 'saved',
+        obsidian_path TEXT NOT NULL DEFAULT '',
+        matrix_id TEXT NOT NULL DEFAULT '',
+        created TEXT NOT NULL, updated TEXT NOT NULL
       );
-      CREATE TABLE IF NOT EXISTS keyword_links (
-        id TEXT PRIMARY KEY, keyword_id TEXT NOT NULL, paper_id TEXT NOT NULL,
-        source TEXT NOT NULL, anchor TEXT NOT NULL DEFAULT '', page INTEGER,
-        quote TEXT NOT NULL DEFAULT '', occurrences INTEGER NOT NULL DEFAULT 0,
-        excluded INTEGER NOT NULL DEFAULT 0, source_hash TEXT NOT NULL DEFAULT '', created TEXT NOT NULL, updated TEXT NOT NULL,
-        UNIQUE(keyword_id, paper_id, source, anchor, quote)
+      CREATE TABLE IF NOT EXISTS library_chats (
+        id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '',
+        scope_json TEXT NOT NULL DEFAULT '{}',
+        messages_json TEXT NOT NULL DEFAULT '[]',
+        created TEXT NOT NULL, updated TEXT NOT NULL
       );
-      CREATE TABLE IF NOT EXISTS keyword_scans (
-        keyword_id TEXT NOT NULL, paper_id TEXT NOT NULL, source_hash TEXT NOT NULL, updated TEXT NOT NULL,
-        PRIMARY KEY(keyword_id, paper_id)
+      CREATE TABLE IF NOT EXISTS comparison_matrices (
+        id TEXT PRIMARY KEY, title TEXT NOT NULL,
+        paper_ids_json TEXT NOT NULL DEFAULT '[]',
+        focus TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'active',
+        created TEXT NOT NULL, updated TEXT NOT NULL
       );
-      CREATE TABLE IF NOT EXISTS keyword_exclusions (
-        keyword_id TEXT NOT NULL, paper_id TEXT NOT NULL, created TEXT NOT NULL,
-        PRIMARY KEY(keyword_id, paper_id)
+      CREATE TABLE IF NOT EXISTS matrix_columns (
+        id TEXT PRIMARY KEY, matrix_id TEXT NOT NULL,
+        name TEXT NOT NULL, prompt_hint TEXT NOT NULL DEFAULT '',
+        position INTEGER NOT NULL DEFAULT 0,
+        created TEXT NOT NULL, updated TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS matrix_cells (
+        id TEXT PRIMARY KEY, matrix_id TEXT NOT NULL,
+        paper_id TEXT NOT NULL, column_id TEXT NOT NULL,
+        value TEXT NOT NULL DEFAULT '',
+        evidence_json TEXT NOT NULL DEFAULT '[]',
+        structured_json TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'empty',
+        edited_by_user INTEGER NOT NULL DEFAULT 0,
+        error TEXT NOT NULL DEFAULT '',
+        updated TEXT NOT NULL,
+        UNIQUE(matrix_id, paper_id, column_id)
       );
     """)
-    if "locator" not in {r[1] for r in db.execute("PRAGMA table_info(keyword_links)")}:
-        db.execute("ALTER TABLE keyword_links ADD COLUMN locator TEXT NOT NULL DEFAULT ''")
     columns = {r[1] for r in db.execute("PRAGMA table_info(saved_papers)")}
     if "manual_order" not in columns:
         db.execute("ALTER TABLE saved_papers ADD COLUMN manual_order INTEGER NOT NULL DEFAULT 0")
@@ -116,6 +146,9 @@ def _connect(root: Path):
     for name, declaration in (("summary_markdown", "TEXT NOT NULL DEFAULT ''"), ("summary_model", "TEXT NOT NULL DEFAULT ''"), ("summary_updated", "TEXT NOT NULL DEFAULT ''"), ("summary_status", "TEXT NOT NULL DEFAULT ''"), ("summary_error", "TEXT NOT NULL DEFAULT ''")):
         if name not in candidate_columns:
             db.execute(f"ALTER TABLE candidates ADD COLUMN {name} {declaration}")
+    cell_columns = {r[1] for r in db.execute("PRAGMA table_info(matrix_cells)")}
+    if "structured_json" not in cell_columns:
+        db.execute("ALTER TABLE matrix_cells ADD COLUMN structured_json TEXT NOT NULL DEFAULT ''")
     existing = db.execute("SELECT count(*) FROM statuses").fetchone()[0]
     if not existing:
         db.executemany("INSERT INTO statuses(id,label,color,position,builtin) VALUES(?,?,?,?,?)",
@@ -133,12 +166,28 @@ def _db(root: Path):
         db.rollback()
         raise
     finally:
+        try:
+            mode_row = db.execute("PRAGMA journal_mode").fetchone()
+            if mode_row and str(mode_row[0]).lower() == "wal":
+                db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except sqlite3.Error:
+            pass
         db.close()
 
 
 def recover_interrupted(root: Path):
     with _db(root) as db:
         db.execute("UPDATE saved_papers SET pdf_state='failed', pdf_error='上次下載中斷，可重新嘗試', updated=? WHERE pdf_state='running'", (_now(),))  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+        # 補格任務只活在記憶體裡；程式中斷後還標著 running 的格子要退回原本的狀態，否則永遠轉圈。
+        db.execute(
+            """UPDATE matrix_cells
+               SET error='', status=CASE
+                 WHEN TRIM(value)='' THEN 'empty'
+                 WHEN value=? THEN 'not_reported'
+                 ELSE 'filled' END
+               WHERE status='running'""",
+            (NOT_REPORTED,),
+        )
         db.commit()
 
 
@@ -148,189 +197,6 @@ def init(root: Path) -> dict:
                 "saved": [_saved(r) for r in db.execute("SELECT * FROM saved_papers ORDER BY updated DESC")],
                 "milestones": [_milestone(r) for r in db.execute("SELECT * FROM milestones ORDER BY start_date")],
                 "follows": [_follow(r) for r in db.execute("SELECT * FROM follows ORDER BY created DESC")]}
-
-
-def _keyword_key(value: str) -> str:
-    import unicodedata
-    return " ".join(unicodedata.normalize("NFKC", str(value or "")).casefold().split())
-
-
-# Auto matches hidden by an explicit per-paper exclusion survive any rescan.
-_VISIBLE_LINK = ("l.excluded=0 AND NOT (l.source='auto' AND EXISTS("
-                 "SELECT 1 FROM keyword_exclusions e WHERE e.keyword_id=l.keyword_id AND e.paper_id=l.paper_id))")
-
-
-def keyword_upsert(root: Path, name: str, match_text: str, *, replace_match: bool = False) -> dict:
-    """Create a keyword or return the existing one with the same normalized name.
-
-    A different match text for an existing name is a conflict unless replace_match is set.
-    """
-    name, match_text = str(name).strip()[:120], str(match_text).strip()[:180]
-    if not name or not match_text:
-        raise ValueError(tr("請填寫關鍵字名稱與原文比對詞"))
-    now = _now()
-    with _db(root) as db:
-        row = next((r for r in db.execute("SELECT * FROM keywords") if _keyword_key(r["name"]) == _keyword_key(name)), None)
-        if row:
-            if _keyword_key(row["match_text"]) != _keyword_key(match_text):
-                if not replace_match:
-                    raise ValueError(tr("已有同名關鍵字，但原文比對詞不同"))
-                db.execute("UPDATE keywords SET match_text=?, updated=? WHERE id=?", (match_text, now, row["id"]))
-            if row["archived"]:
-                db.execute("UPDATE keywords SET archived=0, updated=? WHERE id=?", (now, row["id"]))
-            kid = row["id"]
-        else:
-            kid = uuid4().hex
-            db.execute("INSERT INTO keywords(id,name,match_text,created,updated) VALUES(?,?,?,?,?)", (kid, name, match_text, now, now))
-        db.commit()
-        return dict(db.execute("SELECT * FROM keywords WHERE id=?", (kid,)).fetchone())
-
-
-def keyword_update(root: Path, keyword_id: str, name: str, match_text: str) -> tuple[dict, bool]:
-    """Rename a keyword and/or change its match text. Returns (keyword, match_text_changed)."""
-    name, match_text = str(name).strip()[:120], str(match_text).strip()[:180]
-    if not name or not match_text:
-        raise ValueError(tr("請填寫關鍵字名稱與原文比對詞"))
-    with _db(root) as db:
-        row = db.execute("SELECT * FROM keywords WHERE id=?", (keyword_id,)).fetchone()
-        if not row:
-            raise ValueError(tr("找不到關鍵字"))
-        if any(r["id"] != keyword_id and _keyword_key(r["name"]) == _keyword_key(name) for r in db.execute("SELECT id,name FROM keywords")):
-            raise ValueError(tr("已有同名關鍵字"))
-        changed = _keyword_key(row["match_text"]) != _keyword_key(match_text)
-        db.execute("UPDATE keywords SET name=?, match_text=?, updated=? WHERE id=?", (name, match_text, _now(), keyword_id))
-        db.commit()
-        return dict(db.execute("SELECT * FROM keywords WHERE id=?", (keyword_id,)).fetchone()), changed
-
-
-def keyword_list(root: Path, include_archived: bool = False) -> list[dict]:
-    with _db(root) as db:
-        rows = db.execute(f"SELECT k.*, COUNT(DISTINCT CASE WHEN {_VISIBLE_LINK} THEN l.paper_id END) papers FROM keywords k LEFT JOIN keyword_links l ON l.keyword_id=k.id WHERE (? OR k.archived=0) GROUP BY k.id ORDER BY k.updated DESC", (int(include_archived),)).fetchall()
-        return [dict(r) for r in rows]
-
-
-def keyword_link(root: Path, keyword_id: str, paper_id: str, *, source: str, anchor: str = "", page=None, quote: str = "", occurrences: int = 0, source_hash: str = "", locator: dict | None = None) -> None:
-    now = _now()
-    locator = locator if isinstance(locator, dict) else {}
-    # Reader locating hints only (side + surrounding context); never a second copy of the paper text.
-    clean = {"side": locator.get("side") if locator.get("side") in ("en", "zh") else "",
-             "prefix": str(locator.get("prefix") or "")[:120], "suffix": str(locator.get("suffix") or "")[:120]}
-    locator_json = json.dumps(clean, ensure_ascii=False) if any(clean.values()) else ""
-    with _db(root) as db:
-        db.execute("INSERT INTO keyword_links(id,keyword_id,paper_id,source,anchor,page,quote,occurrences,source_hash,locator,created,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(keyword_id,paper_id,source,anchor,quote) DO UPDATE SET occurrences=excluded.occurrences, source_hash=excluded.source_hash, updated=excluded.updated", (uuid4().hex, keyword_id, paper_id, source, anchor[:200], page, quote[:600], max(0, int(occurrences)), source_hash[:80], locator_json, now, now))
-        db.commit()
-
-
-def keyword_scan_state(root: Path, keyword_id: str, paper_id: str) -> tuple[str, int]:
-    """(source hash of the last scan, number of stored auto matches) for one keyword/paper pair."""
-    with _db(root) as db:
-        row = db.execute("SELECT source_hash FROM keyword_scans WHERE keyword_id=? AND paper_id=?", (keyword_id, paper_id)).fetchone()
-        count = db.execute("SELECT COUNT(*) FROM keyword_links WHERE keyword_id=? AND paper_id=? AND source='auto'", (keyword_id, paper_id)).fetchone()[0]
-        return (row["source_hash"] if row else ""), int(count)
-
-
-def keyword_replace_auto(root: Path, keyword_id: str, paper_id: str, hits: list[dict], source_hash: str = "") -> None:
-    """Atomically replace one paper's auto matches for a keyword; other papers and manual links are untouched."""
-    now = _now()
-    with _db(root) as db:
-        db.execute("DELETE FROM keyword_links WHERE keyword_id=? AND paper_id=? AND source='auto'", (keyword_id, paper_id))
-        for hit in hits:
-            db.execute("INSERT OR REPLACE INTO keyword_links(id,keyword_id,paper_id,source,anchor,page,quote,occurrences,source_hash,created,updated) VALUES(?,?,?,'auto',?,?,?,?,?,?,?)",
-                       (uuid4().hex, keyword_id, paper_id, str(hit.get("anchor") or "")[:200], hit.get("page"), str(hit.get("quote") or "")[:600], max(0, int(hit.get("occurrences") or 0)), source_hash[:80], now, now))
-        db.execute("INSERT OR REPLACE INTO keyword_scans(keyword_id,paper_id,source_hash,updated) VALUES(?,?,?,?)", (keyword_id, paper_id, source_hash[:80], now))
-        db.commit()
-
-
-def keyword_unlink(root: Path, keyword_id: str, paper_id: str) -> dict:
-    """Remove only the user-collected links between one keyword and one paper.
-
-    The keyword, other papers' links and any automatic match stay; auto_remaining tells the UI
-    whether the paper still appears through an automatic match (use the exclusion for that).
-    """
-    with _db(root) as db:
-        removed = db.execute("DELETE FROM keyword_links WHERE keyword_id=? AND paper_id=? AND source='manual'", (keyword_id, paper_id)).rowcount
-        remaining = db.execute(f"SELECT COUNT(*) FROM keyword_links l WHERE l.keyword_id=? AND l.paper_id=? AND l.source='auto' AND {_VISIBLE_LINK}", (keyword_id, paper_id)).fetchone()[0]
-        db.commit()
-        return {"removed": int(removed), "auto_remaining": int(remaining)}
-
-
-def keyword_visible_counts(root: Path, keyword_ids: list[str], paper_ids: list[str]) -> dict[str, int]:
-    """Count keyword links only for papers currently visible in the library."""
-    keywords = list(dict.fromkeys(str(value) for value in keyword_ids if str(value)))
-    papers = list(dict.fromkeys(str(value) for value in paper_ids if str(value)))
-    if not keywords or not papers:
-        return {}
-    keyword_marks = ",".join("?" for _ in keywords)
-    paper_marks = ",".join("?" for _ in papers)
-    with _db(root) as db:
-        rows = db.execute(
-            f"SELECT l.keyword_id, COUNT(DISTINCT l.paper_id) papers FROM keyword_links l "
-            f"WHERE l.keyword_id IN ({keyword_marks}) AND l.paper_id IN ({paper_marks}) AND {_VISIBLE_LINK} "
-            "GROUP BY l.keyword_id",
-            (*keywords, *papers),
-        ).fetchall()
-    return {str(row["keyword_id"]): int(row["papers"]) for row in rows}
-
-
-def keyword_matches(root: Path, keyword_ids: list[str], mode: str = "all", manual_only: bool = False) -> list[dict]:
-    ids = [str(x) for x in keyword_ids if str(x)]
-    if not ids:
-        return []
-    marks = ",".join("?" for _ in ids)
-    with _db(root) as db:
-        source = "AND l.source='manual'" if manual_only else ""
-        required = 1 if mode in ("any", "or") else len(ids)
-        sql = f"SELECT l.paper_id, GROUP_CONCAT(DISTINCT l.keyword_id) keyword_ids, SUM(l.occurrences) occurrences FROM keyword_links l JOIN keywords k ON k.id=l.keyword_id AND k.archived=0 WHERE l.keyword_id IN ({marks}) AND {_VISIBLE_LINK} {source} GROUP BY l.paper_id HAVING COUNT(DISTINCT l.keyword_id)>=?"
-        return [dict(r) for r in db.execute(sql, (*ids, required)).fetchall()]
-
-
-def keyword_links_for_paper(root: Path, paper_id: str, keyword_ids: list[str] | None = None) -> list[dict]:
-    ids = [str(value) for value in (keyword_ids or []) if str(value)]
-    with _db(root) as db:
-        sql = f"SELECT l.*, k.name, k.match_text FROM keyword_links l JOIN keywords k ON k.id=l.keyword_id AND k.archived=0 WHERE l.paper_id=? AND {_VISIBLE_LINK}"
-        args = [paper_id]
-        if ids:
-            sql += " AND l.keyword_id IN (" + ",".join("?" for _ in ids) + ")"
-            args.extend(ids)
-        return [dict(r) for r in db.execute(sql + " ORDER BY k.name", args).fetchall()]
-
-
-def keyword_exclude(root: Path, keyword_id: str, paper_id: str, excluded: bool) -> None:
-    with _db(root) as db:
-        if excluded:
-            db.execute("INSERT OR IGNORE INTO keyword_exclusions(keyword_id,paper_id,created) VALUES(?,?,?)", (keyword_id, paper_id, _now()))
-        else:
-            db.execute("DELETE FROM keyword_exclusions WHERE keyword_id=? AND paper_id=?", (keyword_id, paper_id))
-        db.commit()
-
-
-def keyword_archive(root: Path, keyword_ids: str | list[str], archived: bool) -> int:
-    ids = [keyword_ids] if isinstance(keyword_ids, str) else list(keyword_ids or [])
-    ids = [str(x) for x in ids if str(x).strip()]
-    if not ids:
-        return 0
-    marks = ",".join("?" for _ in ids)
-    with _db(root) as db:
-        if len(ids) == 1 and not db.execute(f"SELECT 1 FROM keywords WHERE id IN ({marks})", ids).fetchone():
-            raise ValueError(tr("找不到關鍵字"))
-        cur = db.execute(f"UPDATE keywords SET archived=?, updated=? WHERE id IN ({marks})", (int(archived), _now(), *ids))
-        db.commit()
-        return cur.rowcount
-
-
-def keyword_delete(root: Path, keyword_ids: str | list[str]) -> int:
-    ids = [keyword_ids] if isinstance(keyword_ids, str) else list(keyword_ids or [])
-    ids = [str(x) for x in ids if str(x).strip()]
-    if not ids:
-        return 0
-    marks = ",".join("?" for _ in ids)
-    with _db(root) as db:
-        db.execute(f"DELETE FROM keyword_links WHERE keyword_id IN ({marks})", ids)
-        db.execute(f"DELETE FROM keyword_scans WHERE keyword_id IN ({marks})", ids)
-        db.execute(f"DELETE FROM keyword_exclusions WHERE keyword_id IN ({marks})", ids)
-        cur = db.execute(f"DELETE FROM keywords WHERE id IN ({marks})", ids)
-        db.commit()
-        return cur.rowcount
 
 
 def statuses(root: Path) -> list[dict]:
@@ -766,9 +632,37 @@ def cache_put(root: Path, key: str, payload: dict):
 READING_PATH_CACHE_KEY = "reading-path:latest"
 
 
+# Reading-path roles are stored as fixed ids; the frontend localizes them.
+# Each id lists the hints (zh and en) used to map free text from the model or
+# from older saved paths.  Order matters: the first matching id wins.
+PATH_ROLES = {
+    "start": ("起點", "start", "core paper", "seed"),  # i18n-ok: matching hint
+    "prerequisite": ("先備", "背景", "prerequisite", "background"),  # i18n-ok: matching hint
+    "foundation": ("基礎", "入門", "foundation", "intro", "basic"),  # i18n-ok: matching hint
+    "mainstream": ("主流", "mainstream"),  # i18n-ok: matching hint
+    "representative": ("代表", "representative", "baseline", "benchmark"),  # i18n-ok: matching hint
+    "frontier": ("前沿", "突破", "frontier", "breakthrough", "cutting", "state of the art"),  # i18n-ok: matching hint
+    "extension": ("延伸", "extension", "further", "follow"),  # i18n-ok: matching hint
+}
+
+
+def path_role(value) -> str:
+    text = str(value or "").strip().lower().replace("-", " ").replace("_", " ")
+    if text in PATH_ROLES:
+        return text
+    return next((rid for rid, hints in PATH_ROLES.items() if any(h in text for h in hints)), "extension")
+
+
+def _with_role_ids(record):
+    if isinstance(record, dict) and isinstance(record.get("results"), list):
+        record["results"] = [{**step, "role": path_role(step.get("role"))} if isinstance(step, dict) else step
+                             for step in record["results"]]
+    return record
+
+
 def latest_reading_path(root: Path) -> dict | None:
     value, _ = cache_get(root, READING_PATH_CACHE_KEY)
-    return value if isinstance(value, dict) else None
+    return _with_role_ids(value) if isinstance(value, dict) else None
 
 
 def _validate_reading_path_steps(steps: list[dict]) -> list[str]:
@@ -791,7 +685,7 @@ def replace_reading_path(root: Path, snapshot: dict) -> dict:
                    "ON CONFLICT(cache_key) DO UPDATE SET payload_json=excluded.payload_json,updated=excluded.updated",
                    (READING_PATH_CACHE_KEY, json.dumps(record, ensure_ascii=False), now))
         db.commit()
-    return record
+    return _with_role_ids(record)
 
 
 def reorder_reading_path(root: Path, path_id: str, revision: int, paper_keys: list[str]) -> dict:
@@ -815,7 +709,7 @@ def reorder_reading_path(root: Path, path_id: str, revision: int, paper_keys: li
         db.execute("UPDATE cache SET payload_json=?,updated=? WHERE cache_key=?",
                    (json.dumps(record, ensure_ascii=False), record["updated_at"], READING_PATH_CACHE_KEY))
         db.commit()
-    return record
+    return _with_role_ids(record)
 
 
 def save_reading_path_relations(root: Path, path_id: str, revision: int, relations: list[dict], *, checked_at: str = "", error: str = "") -> dict:
@@ -847,7 +741,7 @@ def save_reading_path_relations(root: Path, path_id: str, revision: int, relatio
         db.execute("UPDATE cache SET payload_json=?,updated=? WHERE cache_key=?",
                    (json.dumps(record, ensure_ascii=False), record["updated_at"], READING_PATH_CACHE_KEY))
         db.commit()
-    return record
+    return _with_role_ids(record)
 
 
 def skip(root: Path, key: str):
@@ -871,3 +765,709 @@ def claim_reminders(root: Path, candidates: list[dict]) -> list[dict]:
                 claimed.append(event)
         db.commit()
     return claimed
+
+
+_TITLE_ACRONYMS = {
+    "VLM", "VLMS", "LLM", "LLMS", "AI", "RL", "SFT", "DPO", "GRPO", "PPO",
+    "3D", "2D", "QA", "PDF", "OCR", "RAG", "MLP", "IOU", "OD", "VQA", "GPT",
+    "R1", "NLP", "CVPR", "ICCV", "ECCV", "ICLR", "ICML", "NEURIPS", "ACL",
+}
+_TITLE_SMALL_WORDS = {"a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "of", "on", "or", "the", "to", "via", "with"}
+
+
+def _smart_title_case_en(text: str) -> str:
+    s = str(text or "").strip()
+
+    def titleize_run(run_text: str) -> str:
+        letters = [ch for ch in run_text if ch.isascii() and ch.isalpha()]
+        if len(letters) < 14:
+            return run_text
+        if sum(1 for ch in letters if ch.isupper()) / len(letters) < 0.85:
+            return run_text
+
+        def fix_word(match):
+            word = match.group(0)
+            idx = match.start()
+            upper = word.upper()
+            if upper in _TITLE_ACRONYMS:
+                return "VLMs" if upper == "VLMS" else ("LLMs" if upper == "LLMS" else upper)
+            low = word.lower()
+            prev = run_text[:idx]
+            after_punct = bool(re.search(r"[?:!—]\s*$", prev))
+            if idx > 0 and not after_punct and low in _TITLE_SMALL_WORDS:
+                return low
+            return low.capitalize()
+
+        return re.sub(r"[A-Za-z0-9]+", fix_word, run_text)
+
+    # Match contiguous English title/phrase runs (3+ words) so CJK acronyms like REC/OVD/CUT3R stay intact.
+    return re.sub(r"[A-Z][A-Za-z0-9'?-]*(?:\s+[A-Za-z0-9'?-]+){2,}", lambda m: titleize_run(m.group(0)), s)
+
+
+def _strip_balanced_citations(text: str) -> str:
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        if text[i] == "[" and re.match(r"\[P\d+\s*[|·]", text[i:]):
+            depth = 0
+            j = i
+            while j < n:
+                if text[j] == "[":
+                    depth += 1
+                elif text[j] == "]":
+                    depth -= 1
+                    if depth == 0:
+                        j += 1
+                        break
+                elif text[j] == "\n":
+                    break
+                j += 1
+            if depth == 0:
+                i = j
+                continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def _clean_preview_line(line: str) -> str:
+    cleaned = _strip_balanced_citations(line)
+    cleaned = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", cleaned)
+    cleaned = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", cleaned)
+    cleaned = re.sub(r"[`*_~]+", "", cleaned)
+    cleaned = re.sub(r"^\s*(?:[-*•]+|\d+[.)])\s*", "", cleaned)
+    cleaned = re.sub(r"^\s*(?:P\d+|\[P\d+\])\s*[:：]\s*", "", cleaned)  # i18n-ok: regex pattern
+    cleaned = re.sub(r"\s*\]\s*$", "", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return _smart_title_case_en(cleaned)
+
+
+def _strip_markdown_preview(md: str, dimensions: list[str] | None = None, limit: int = 160) -> str:
+    text = re.sub(r"\A---\s*\n.*?\n---\s*\n", "", str(md or ""), flags=re.S).strip()
+    if text:
+        sections: list[tuple[str, list[str]]] = []
+        cur_heading = ""
+        cur_lines: list[str] = []
+        for raw_line in text.splitlines():
+            stripped = raw_line.strip()
+            if not stripped:
+                continue
+            hm = re.match(r"^##\s+(.+?)\s*$", stripped)
+            if hm:
+                if cur_lines:
+                    sections.append((cur_heading, cur_lines))
+                cur_heading = hm.group(1)
+                cur_lines = []
+                continue
+            if re.match(r"^#\s+", stripped):
+                continue
+            cur_lines.append(stripped)
+        if cur_lines:
+            sections.append((cur_heading, cur_lines))
+
+        def pick_lines(cand_sections):
+            picked: list[str] = []
+            for _h, lines in cand_sections:
+                for raw in lines:
+                    if re.match(r"^#{3,6}\s+", raw):
+                        continue
+                    if re.match(r"^\|?(?:\s*:?-{3,}:?\s*\|)+\s*$", raw):
+                        continue
+                    if raw.startswith("|") and raw.endswith("|"):
+                        continue
+                    clean = _clean_preview_line(raw)
+                    if not clean or len(clean) < 6:
+                        continue
+                    if re.match(r"^(?:本報告只比較|比較對象|只比較資料卡|以下問題)", clean):  # i18n-ok: regex pattern
+                        continue
+                    picked.append(clean)
+                    if len(" ".join(picked)) >= limit:
+                        return picked
+            return picked
+
+        non_refs = [
+            (h, ls) for (h, ls) in sections
+            if not re.search(r"參考論文", h)  # i18n-ok: regex pattern
+        ]
+        preferred = [
+            (h, ls) for (h, ls) in non_refs
+            if not re.search(r"比較範圍|比較對象|論文對照表", h)  # i18n-ok: regex pattern
+        ]
+        chosen = pick_lines(preferred) or pick_lines(non_refs)
+        joined = re.sub(r"\s+", " ", " ".join(chosen)).strip()
+        if joined:
+            return (joined[:limit].rstrip() + "…") if len(joined) > limit else joined
+
+    dims = [str(d or "").strip() for d in (dimensions or []) if str(d or "").strip()]
+    if dims:
+        return " · ".join(dims[:5])
+    return ""
+
+
+def _comparison_row(row, *, include_body: bool = False) -> dict:
+    papers = json.loads(row["papers_json"] or "[]")
+    paper_ids = json.loads(row["paper_ids_json"] or "[]")
+    dimensions = json.loads(row["dimensions_json"] or "[]")
+    usage_data = json.loads(row["usage_json"] or "{}")
+    body = row["body_markdown"] or ""
+    result = {
+        "id": row["id"],
+        "kind": "comparison",
+        "source": "local",
+        "status": row["status"] or "saved",
+        "title": row["title"] or "",
+        "paper_ids": paper_ids,
+        "papers": papers,
+        "paper_count": len(papers) or len(paper_ids),
+        "dimensions": dimensions,
+        "focus": row["focus"] or "",
+        "model": row["model"] or "",
+        "usage": usage_data,
+        "obsidian_path": row["obsidian_path"] or "",
+        "matrix_id": row["matrix_id"] or "",
+        "preview": _strip_markdown_preview(body, dimensions),
+        "created": row["created"],
+        "updated": row["updated"],
+    }
+    if include_body:
+        result["content"] = body
+    return result
+
+
+def list_comparisons(root: Path) -> list[dict]:
+    with _db(root) as db:
+        rows = db.execute(
+            "SELECT * FROM comparisons WHERE status != 'deleted' ORDER BY updated DESC, created DESC"
+        ).fetchall()
+        return [_comparison_row(row, include_body=False) for row in rows]
+
+
+def get_comparison(root: Path, comp_id: str) -> dict | None:
+    with _db(root) as db:
+        row = db.execute(
+            "SELECT * FROM comparisons WHERE id=? AND status != 'deleted'", (str(comp_id),)
+        ).fetchone()
+        return _comparison_row(row, include_body=True) if row else None
+
+
+def save_comparison(root: Path, record: dict) -> dict:
+    comp_id = str(record.get("id") or f"cmp-{uuid4().hex[:12]}")
+    now = _now()
+    papers = list(record.get("papers") or [])
+    paper_ids = list(record.get("paper_ids") or [p.get("id") for p in papers if isinstance(p, dict) and p.get("id")])
+    dimensions = list(record.get("dimensions") or [])
+    usage_data = dict(record.get("usage") or {})
+    with _db(root) as db:
+        db.execute(
+            """INSERT INTO comparisons(id,title,paper_ids_json,papers_json,dimensions_json,focus,body_markdown,model,usage_json,status,obsidian_path,matrix_id,created,updated)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(id) DO UPDATE SET
+                 title=excluded.title, paper_ids_json=excluded.paper_ids_json, papers_json=excluded.papers_json,
+                 dimensions_json=excluded.dimensions_json, focus=excluded.focus, body_markdown=excluded.body_markdown,
+                 model=excluded.model, usage_json=excluded.usage_json, status=excluded.status,
+                 obsidian_path=excluded.obsidian_path, matrix_id=excluded.matrix_id, updated=excluded.updated""",
+            (
+                comp_id,
+                str(record.get("title") or "跨論文比較"),  # i18n-ok: fallback comparison title
+                json.dumps(paper_ids, ensure_ascii=False),
+                json.dumps(papers, ensure_ascii=False),
+                json.dumps(dimensions, ensure_ascii=False),
+                str(record.get("focus") or ""),
+                str(record.get("content") or record.get("body_markdown") or ""),
+                str(record.get("model") or ""),
+                json.dumps(usage_data, ensure_ascii=False),
+                str(record.get("status") or "saved"),
+                str(record.get("obsidian_path") or ""),
+                str(record.get("matrix_id") or ""),
+                str(record.get("created") or now),
+                now,
+            ),
+        )
+        db.commit()
+    return get_comparison(root, comp_id) or {}
+
+
+def rename_comparison(root: Path, comp_id: str, title: str) -> dict | None:
+    clean = re.sub(r"[\r\n\t]+", " ", str(title or ""))
+    clean = re.sub(r"\s+", " ", clean).strip().strip("`*_#\"'『』「」")[:80]  # i18n-ok: punctuation strip set
+    if not clean:
+        raise ValueError(tr("比較名稱不能為空白。"))
+    now = _now()
+    with _db(root) as db:
+        cur = db.execute(
+            "UPDATE comparisons SET title=?, updated=? WHERE id=? AND status != 'deleted'",
+            (clean, now, str(comp_id)),
+        )
+        db.commit()
+        if not cur.rowcount:
+            return None
+    return get_comparison(root, comp_id)
+
+
+def mark_comparison_exported(root: Path, comp_id: str, obsidian_path: str) -> dict | None:
+    now = _now()
+    with _db(root) as db:
+        cur = db.execute(
+            "UPDATE comparisons SET obsidian_path=?, updated=? WHERE id=? AND status != 'deleted'",
+            (str(obsidian_path or ""), now, str(comp_id)),
+        )
+        db.commit()
+        if not cur.rowcount:
+            return None
+    return get_comparison(root, comp_id)
+
+
+def delete_comparison(root: Path, comp_id: str) -> bool:
+    now = _now()
+    with _db(root) as db:
+        cur = db.execute(
+            "UPDATE comparisons SET status='deleted', updated=? WHERE id=? AND status != 'deleted'",
+            (now, str(comp_id)),
+        )
+        db.commit()
+        return bool(cur.rowcount)
+
+
+def _library_chat_row(row, *, include_messages: bool = False) -> dict:
+    messages = json.loads(row["messages_json"] or "[]")
+    result = {
+        "id": row["id"],
+        "title": row["title"] or "",
+        "scope": json.loads(row["scope_json"] or "{}"),
+        "message_count": len(messages),
+        "created": row["created"],
+        "updated": row["updated"],
+    }
+    if include_messages:
+        result["messages"] = messages
+    return result
+
+
+def list_library_chats(root: Path) -> list[dict]:
+    with _db(root) as db:
+        rows = db.execute("SELECT * FROM library_chats ORDER BY updated DESC, created DESC").fetchall()
+        return [_library_chat_row(row, include_messages=False) for row in rows]
+
+
+def get_library_chat(root: Path, chat_id: str) -> dict | None:
+    with _db(root) as db:
+        row = db.execute("SELECT * FROM library_chats WHERE id=?", (str(chat_id),)).fetchone()
+        return _library_chat_row(row, include_messages=True) if row else None
+
+
+def save_library_chat(root: Path, chat_id: str | None, *, title: str | None = None,
+                      scope: dict | None = None, messages: list[dict] | None = None) -> dict:
+    cid = str(chat_id or f"lchat-{uuid4().hex[:12]}")
+    now = _now()
+    with _db(root) as db:
+        existing = db.execute("SELECT * FROM library_chats WHERE id=?", (cid,)).fetchone()
+        next_title = str(title if title is not None else (existing["title"] if existing else "")).strip()[:120]
+        next_scope = scope if scope is not None else (json.loads(existing["scope_json"] or "{}") if existing else {})
+        next_messages = messages if messages is not None else (json.loads(existing["messages_json"] or "[]") if existing else [])
+        created = existing["created"] if existing else now
+        db.execute(
+            """INSERT INTO library_chats(id,title,scope_json,messages_json,created,updated)
+               VALUES(?,?,?,?,?,?)
+               ON CONFLICT(id) DO UPDATE SET
+                 title=excluded.title, scope_json=excluded.scope_json,
+                 messages_json=excluded.messages_json, updated=excluded.updated""",
+            (
+                cid,
+                next_title,
+                json.dumps(next_scope, ensure_ascii=False),
+                json.dumps(next_messages, ensure_ascii=False),
+                created,
+                now,
+            ),
+        )
+        db.commit()
+    return get_library_chat(root, cid) or {}
+
+
+def delete_library_chat(root: Path, chat_id: str) -> bool:
+    with _db(root) as db:
+        cur = db.execute("DELETE FROM library_chats WHERE id=?", (str(chat_id),))
+        db.commit()
+        return bool(cur.rowcount)
+
+
+def _matrix_col_row(row) -> dict:
+    return {
+        "id": row["id"],
+        "matrix_id": row["matrix_id"],
+        "name": row["name"],
+        "prompt_hint": row["prompt_hint"] or "",
+        "position": int(row["position"] or 0),
+        "created": row["created"],
+        "updated": row["updated"],
+    }
+
+
+def _matrix_cell_row(row) -> dict:
+    try:
+        evidence = json.loads(row["evidence_json"] or "[]")
+    except (TypeError, ValueError):
+        evidence = []
+    structured = None
+    try:
+        raw_struct = row["structured_json"]
+        if raw_struct:
+            parsed_struct = json.loads(raw_struct)
+            if isinstance(parsed_struct, dict) and ("summary" in parsed_struct or "points" in parsed_struct):
+                structured = parsed_struct
+    except (KeyError, IndexError, TypeError, ValueError):
+        structured = None
+    return {
+        "id": row["id"],
+        "matrix_id": row["matrix_id"],
+        "paper_id": row["paper_id"],
+        "column_id": row["column_id"],
+        "value": row["value"] or "",
+        "evidence": evidence if isinstance(evidence, list) else [],
+        "structured": structured,
+        "status": row["status"] or "empty",
+        "edited_by_user": bool(row["edited_by_user"]),
+        "error": row["error"] or "",
+        "updated": row["updated"],
+    }
+
+
+def _column_name_taken(db, matrix_id: str, name: str, skip_id: str = "") -> bool:
+    rows = db.execute("SELECT id, name FROM matrix_columns WHERE matrix_id=?", (str(matrix_id),)).fetchall()
+    return any(r["id"] != skip_id and r["name"].casefold() == name.casefold() for r in rows)
+
+
+def _clean_matrix_name(value: str, fallback: str = "") -> str:
+    clean = re.sub(r"[\r\n\t]+", " ", str(value or ""))
+    clean = re.sub(r"\s+", " ", clean).strip()[:80]
+    return clean or fallback
+
+
+def list_matrices(root: Path) -> list[dict]:
+    with _db(root) as db:
+        rows = db.execute(
+            "SELECT * FROM comparison_matrices WHERE status != 'deleted' ORDER BY updated DESC, created DESC"
+        ).fetchall()
+        out = []
+        for row in rows:
+            mid = row["id"]
+            paper_ids = json.loads(row["paper_ids_json"] or "[]")
+            cols = db.execute(
+                "SELECT id, name, position FROM matrix_columns WHERE matrix_id=? ORDER BY position, created",
+                (mid,),
+            ).fetchall()
+            paper_id_set = set(paper_ids)
+            cells = db.execute(
+                "SELECT paper_id, status, edited_by_user FROM matrix_cells WHERE matrix_id=?",
+                (mid,),
+            ).fetchall()
+            filled = sum(
+                1 for c in cells
+                if c["paper_id"] in paper_id_set and (c["status"] in ("filled", "done", "not_reported") or c["edited_by_user"])
+            )
+            out.append({
+                "id": mid,
+                "title": row["title"] or "",
+                "paper_ids": paper_ids,
+                "paper_count": len(paper_ids),
+                "column_count": len(cols),
+                "columns_preview": [c["name"] for c in cols[:6]],
+                "filled_count": filled,
+                "total_cells": len(paper_ids) * len(cols),
+                "focus": row["focus"] or "",
+                "status": row["status"] or "active",
+                "created": row["created"],
+                "updated": row["updated"],
+            })
+        return out
+
+
+def get_matrix(root: Path, matrix_id: str) -> dict | None:
+    with _db(root) as db:
+        row = db.execute(
+            "SELECT * FROM comparison_matrices WHERE id=? AND status != 'deleted'",
+            (str(matrix_id),),
+        ).fetchone()
+        if not row:
+            return None
+        paper_ids = json.loads(row["paper_ids_json"] or "[]")
+        cols = [
+            _matrix_col_row(c)
+            for c in db.execute(
+                "SELECT * FROM matrix_columns WHERE matrix_id=? ORDER BY position, created",
+                (str(matrix_id),),
+            ).fetchall()
+        ]
+        cells_map: dict[str, dict[str, dict]] = {}
+        for row_cell in db.execute(
+            "SELECT * FROM matrix_cells WHERE matrix_id=?",
+            (str(matrix_id),),
+        ).fetchall():
+            cell = _matrix_cell_row(row_cell)
+            cells_map.setdefault(cell["paper_id"], {})[cell["column_id"]] = cell
+        return {
+            "id": row["id"],
+            "title": row["title"] or "",
+            "paper_ids": paper_ids,
+            "paper_count": len(paper_ids),
+            "focus": row["focus"] or "",
+            "status": row["status"] or "active",
+            "columns": cols,
+            "cells": cells_map,
+            "created": row["created"],
+            "updated": row["updated"],
+        }
+
+
+def create_matrix(root: Path, title: str, paper_ids: list[str], columns: list[dict | str], focus: str = "") -> dict:
+    clean_pids = list(dict.fromkeys(str(p).strip() for p in (paper_ids or []) if str(p).strip()))
+    if not clean_pids:
+        raise ValueError(tr("請至少選擇 1 篇論文。"))
+    clean_cols: list[tuple[str, str]] = []
+    seen_col_names = set()
+    for c in (columns or []):
+        if isinstance(c, dict):
+            cname = _clean_matrix_name(c.get("name") or "")
+            hint = str(c.get("prompt_hint") or "").strip()[:300]
+        else:
+            cname = _clean_matrix_name(str(c or ""))
+            hint = ""
+        if cname and cname.casefold() not in seen_col_names:
+            seen_col_names.add(cname.casefold())
+            clean_cols.append((cname, hint))
+    if not clean_cols:
+        raise ValueError(tr("請至少設定 1 個比較維度欄位。"))
+    clean_title = _clean_matrix_name(title, "文獻矩陣")  # i18n-ok: fallback matrix title
+    mid = f"mat-{uuid4().hex[:12]}"
+    now = _now()
+    with _db(root) as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "INSERT INTO comparison_matrices(id,title,paper_ids_json,focus,status,created,updated) VALUES(?,?,?,?,?,?,?)",
+            (mid, clean_title, json.dumps(clean_pids, ensure_ascii=False), str(focus or "").strip()[:300], "active", now, now),
+        )
+        col_ids = []
+        for pos, (cname, hint) in enumerate(clean_cols):
+            cid = f"col-{uuid4().hex[:10]}"
+            col_ids.append(cid)
+            db.execute(
+                "INSERT INTO matrix_columns(id,matrix_id,name,prompt_hint,position,created,updated) VALUES(?,?,?,?,?,?,?)",
+                (cid, mid, cname, hint, pos, now, now),
+            )
+        for pid in clean_pids:
+            for cid in col_ids:
+                db.execute(
+                    "INSERT INTO matrix_cells(id,matrix_id,paper_id,column_id,value,evidence_json,status,edited_by_user,error,updated) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    (f"cell-{uuid4().hex[:12]}", mid, pid, cid, "", "[]", "empty", 0, "", now),
+                )
+        db.commit()
+    return get_matrix(root, mid) or {}
+
+
+def update_matrix(root: Path, matrix_id: str, *, title: str | None = None, focus: str | None = None,
+                  paper_ids: list[str] | None = None) -> dict | None:
+    now = _now()
+    with _db(root) as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "SELECT * FROM comparison_matrices WHERE id=? AND status != 'deleted'",
+            (str(matrix_id),),
+        ).fetchone()
+        if not row:
+            db.rollback()
+            return None
+        next_title = _clean_matrix_name(title, row["title"]) if title is not None else row["title"]
+        next_focus = str(focus).strip()[:300] if focus is not None else (row["focus"] or "")
+        next_pids = json.loads(row["paper_ids_json"] or "[]")
+        if paper_ids is not None:
+            next_pids = list(dict.fromkeys(str(p).strip() for p in paper_ids if str(p).strip()))
+            if not next_pids:
+                raise ValueError(tr("矩陣至少需保留 1 篇論文。"))
+            col_ids = [r["id"] for r in db.execute("SELECT id FROM matrix_columns WHERE matrix_id=?", (str(matrix_id),)).fetchall()]
+            for pid in next_pids:
+                for cid in col_ids:
+                    db.execute(
+                        "INSERT OR IGNORE INTO matrix_cells(id,matrix_id,paper_id,column_id,value,evidence_json,status,edited_by_user,error,updated) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                        (f"cell-{uuid4().hex[:12]}", str(matrix_id), pid, cid, "", "[]", "empty", 0, "", now),
+                    )
+        db.execute(
+            "UPDATE comparison_matrices SET title=?, focus=?, paper_ids_json=?, updated=? WHERE id=?",
+            (next_title, next_focus, json.dumps(next_pids, ensure_ascii=False), now, str(matrix_id)),
+        )
+        db.commit()
+    return get_matrix(root, matrix_id)
+
+
+def add_matrix_column(root: Path, matrix_id: str, name: str, prompt_hint: str = "") -> dict:
+    clean_name = _clean_matrix_name(name)
+    if not clean_name:
+        raise ValueError(tr("欄位名稱不能為空白。"))
+    now = _now()
+    with _db(root) as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "SELECT paper_ids_json FROM comparison_matrices WHERE id=? AND status != 'deleted'",
+            (str(matrix_id),),
+        ).fetchone()
+        if not row:
+            raise ValueError(tr("找不到指定的文獻矩陣。"))
+        if _column_name_taken(db, matrix_id, clean_name):
+            raise ValueError(tr("已有名為「{name}」的維度。", name=clean_name))
+        max_pos_row = db.execute(
+            "SELECT COALESCE(MAX(position), -1) FROM matrix_columns WHERE matrix_id=?",
+            (str(matrix_id),),
+        ).fetchone()
+        pos = int(max_pos_row[0]) + 1
+        cid = f"col-{uuid4().hex[:10]}"
+        db.execute(
+            "INSERT INTO matrix_columns(id,matrix_id,name,prompt_hint,position,created,updated) VALUES(?,?,?,?,?,?,?)",
+            (cid, str(matrix_id), clean_name, str(prompt_hint or "").strip()[:300], pos, now, now),
+        )
+        paper_ids = json.loads(row["paper_ids_json"] or "[]")
+        for pid in paper_ids:
+            db.execute(
+                "INSERT OR IGNORE INTO matrix_cells(id,matrix_id,paper_id,column_id,value,evidence_json,status,edited_by_user,error,updated) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (f"cell-{uuid4().hex[:12]}", str(matrix_id), pid, cid, "", "[]", "empty", 0, "", now),
+            )
+        db.execute("UPDATE comparison_matrices SET updated=? WHERE id=?", (now, str(matrix_id)))
+        db.commit()
+        col_row = db.execute("SELECT * FROM matrix_columns WHERE id=?", (cid,)).fetchone()
+    return _matrix_col_row(col_row)
+
+
+def update_matrix_column(root: Path, matrix_id: str, column_id: str, name: str | None = None,
+                         prompt_hint: str | None = None) -> dict | None:
+    now = _now()
+    with _db(root) as db:
+        row = db.execute(
+            "SELECT * FROM matrix_columns WHERE id=? AND matrix_id=?",
+            (str(column_id), str(matrix_id)),
+        ).fetchone()
+        if not row:
+            return None
+        next_name = _clean_matrix_name(name) if name is not None else row["name"]
+        if not next_name:
+            raise ValueError(tr("欄位名稱不能為空白。"))
+        if _column_name_taken(db, matrix_id, next_name, str(column_id)):
+            raise ValueError(tr("已有名為「{name}」的維度。", name=next_name))
+        next_hint = str(prompt_hint).strip()[:300] if prompt_hint is not None else (row["prompt_hint"] or "")
+        db.execute(
+            "UPDATE matrix_columns SET name=?, prompt_hint=?, updated=? WHERE id=? AND matrix_id=?",
+            (next_name, next_hint, now, str(column_id), str(matrix_id)),
+        )
+        db.execute("UPDATE comparison_matrices SET updated=? WHERE id=?", (now, str(matrix_id)))
+        db.commit()
+        updated = db.execute("SELECT * FROM matrix_columns WHERE id=?", (str(column_id),)).fetchone()
+    return _matrix_col_row(updated)
+
+
+def delete_matrix_column(root: Path, matrix_id: str, column_id: str) -> bool:
+    now = _now()
+    with _db(root) as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DELETE FROM matrix_cells WHERE matrix_id=? AND column_id=?", (str(matrix_id), str(column_id)))
+        cur = db.execute("DELETE FROM matrix_columns WHERE matrix_id=? AND id=?", (str(matrix_id), str(column_id)))
+        if cur.rowcount:
+            db.execute("UPDATE comparison_matrices SET updated=? WHERE id=?", (now, str(matrix_id)))
+        db.commit()
+        return bool(cur.rowcount)
+
+
+def reorder_matrix_columns(root: Path, matrix_id: str, column_ids: list[str]) -> list[dict]:
+    now = _now()
+    with _db(root) as db:
+        db.execute("BEGIN IMMEDIATE")
+        if not db.execute("SELECT 1 FROM comparison_matrices WHERE id=? AND status != 'deleted'", (str(matrix_id),)).fetchone():
+            db.rollback()
+            raise ValueError(tr("找不到指定的文獻矩陣。"))
+        rows = db.execute(
+            "SELECT * FROM matrix_columns WHERE matrix_id=? ORDER BY position, created",
+            (str(matrix_id),),
+        ).fetchall()
+        by_id = {r["id"]: r for r in rows}
+        ordered_ids: list[str] = []
+        for raw_id in (column_ids or []):
+            cid = str(raw_id or "").strip()
+            if cid in by_id and cid not in ordered_ids:
+                ordered_ids.append(cid)
+        for r in rows:
+            if r["id"] not in ordered_ids:
+                ordered_ids.append(r["id"])
+        for pos, cid in enumerate(ordered_ids):
+            db.execute(
+                "UPDATE matrix_columns SET position=?, updated=? WHERE id=? AND matrix_id=?",
+                (pos, now, cid, str(matrix_id)),
+            )
+        db.execute("UPDATE comparison_matrices SET updated=? WHERE id=?", (now, str(matrix_id)))
+        db.commit()
+        updated_rows = db.execute(
+            "SELECT * FROM matrix_columns WHERE matrix_id=? ORDER BY position, created",
+            (str(matrix_id),),
+        ).fetchall()
+    return [_matrix_col_row(r) for r in updated_rows]
+
+
+def update_matrix_cell(root: Path, matrix_id: str, paper_id: str, column_id: str, *,
+                       value: str | None = None, evidence: list[dict] | None = None,
+                       structured: dict | None | object = _UNSET,
+                       status: str | None = None, edited_by_user: bool | None = None,
+                       error: str | None = None, respect_user_lock: bool = True) -> dict | None:
+    now = _now()
+    with _db(root) as db:
+        db.execute("BEGIN IMMEDIATE")
+        if not db.execute("SELECT 1 FROM comparison_matrices WHERE id=? AND status != 'deleted'", (str(matrix_id),)).fetchone():
+            db.rollback()
+            return None
+        existing = db.execute(
+            "SELECT * FROM matrix_cells WHERE matrix_id=? AND paper_id=? AND column_id=?",
+            (str(matrix_id), str(paper_id), str(column_id)),
+        ).fetchone()
+        if existing and existing["edited_by_user"] and respect_user_lock and edited_by_user is not False:
+            db.rollback()
+            return _matrix_cell_row(existing)
+        next_val = str(value) if value is not None else (existing["value"] if existing else "")
+        next_ev = json.dumps(list(evidence), ensure_ascii=False) if evidence is not None else (existing["evidence_json"] if existing else "[]")
+        if structured is _UNSET:
+            next_structured = existing["structured_json"] if (existing and "structured_json" in existing.keys()) else ""
+        elif structured is None:
+            next_structured = ""
+        elif isinstance(structured, dict):
+            next_structured = json.dumps(structured, ensure_ascii=False)
+        else:
+            next_structured = ""
+        next_status = str(status) if status is not None else (existing["status"] if existing else "done")
+        next_edited = int(edited_by_user) if edited_by_user is not None else (int(existing["edited_by_user"]) if existing else 0)
+        next_err = str(error)[:500] if error is not None else (existing["error"] if existing else "")
+        if existing:
+            db.execute(
+                """UPDATE matrix_cells
+                   SET value=?, evidence_json=?, structured_json=?, status=?, edited_by_user=?, error=?, updated=?
+                   WHERE matrix_id=? AND paper_id=? AND column_id=?""",
+                (next_val, next_ev, next_structured, next_status, next_edited, next_err, now, str(matrix_id), str(paper_id), str(column_id)),
+            )
+        else:
+            db.execute(
+                "INSERT INTO matrix_cells(id,matrix_id,paper_id,column_id,value,evidence_json,structured_json,status,edited_by_user,error,updated) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (f"cell-{uuid4().hex[:12]}", str(matrix_id), str(paper_id), str(column_id),
+                 next_val, next_ev, next_structured, next_status, next_edited, next_err, now),
+            )
+        db.execute("UPDATE comparison_matrices SET updated=? WHERE id=?", (now, str(matrix_id)))
+        db.commit()
+        row = db.execute(
+            "SELECT * FROM matrix_cells WHERE matrix_id=? AND paper_id=? AND column_id=?",
+            (str(matrix_id), str(paper_id), str(column_id)),
+        ).fetchone()
+    return _matrix_cell_row(row) if row else None
+
+
+def delete_matrix(root: Path, matrix_id: str) -> bool:
+    now = _now()
+    with _db(root) as db:
+        db.execute("BEGIN IMMEDIATE")
+        cur = db.execute(
+            "UPDATE comparison_matrices SET status='deleted', updated=? WHERE id=? AND status != 'deleted'",
+            (now, str(matrix_id)),
+        )
+        db.commit()
+        return bool(cur.rowcount)

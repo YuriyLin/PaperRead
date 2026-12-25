@@ -187,12 +187,35 @@
       '<div class="side-info">' + statusPill(i) + prog + L.jobLine(i) + notes + "</div></div>";
   }
 
+  // 必讀雷達 badge for the selected category. Counted lazily, cached for a minute.
+  const radarCounts = new Map();
+  function renderRadarBadge() {
+    const slot = PR.$("#radarBadge");
+    if (!slot) return;
+    const tag = L.tag;
+    const cached = tag ? radarCounts.get(tag) : null;
+    if (tag && (!cached || Date.now() - cached.at > 60000) && !(cached && cached.pending)) {
+      radarCounts.set(tag, { count: cached ? cached.count : 0, at: Date.now(), pending: true });
+      PR.api("/api/research/v2/radar/summary?category=" + encodeURIComponent(tag))
+        .then((r) => radarCounts.set(tag, { count: Number(r.count) || 0, at: Date.now() }))
+        .catch(() => radarCounts.set(tag, { count: 0, at: Date.now() }))
+        .finally(() => { if (L.tag === tag) renderRadarBadge(); });
+    }
+    const n = tag && radarCounts.get(tag) ? radarCounts.get(tag).count : 0;
+    slot.hidden = !n;
+    if (!n) return;
+    slot.href = "/research?mode=radar&category=" + encodeURIComponent(tag);
+    slot.textContent = PR.t("發現 {n} 篇共引缺口 →", { n });
+    slot.title = PR.t("在必讀雷達查看這個分類常被引用、但還沒收藏的論文");
+  }
+
   L.render = function () {
     PR.renderSide();
     const list = filtered();
     const view = L.VIEWS.find((v) => v[0] === L.view) || L.VIEWS[0];
     PR.$("#viewTitle").textContent = L.tag ? (PR.catTree ? PR.catTree.label(L.tag) : L.tag) : L.view === "all" ? PR.t("全部論文") : view[1];
     PR.$("#count").textContent = PR.t("{n} 篇", { n: list.length });
+    renderRadarBadge();
     PR.renderBatch && PR.renderBatch(list);
     PR.renderStopAll && PR.renderStopAll();
     const status = L.loadStatus !== "ready" && L.items.length ? '<div class="up-status" role="status">' + loadHtml() + "</div>" : "";
@@ -299,7 +322,8 @@
     if (PR.$(".dialog-backdrop.open")) return;
     const rows = PR.$$(".row");
     const idx = rows.findIndex((r) => r.dataset.id === L.selected);
-    if (e.key === "/" || (e.key === "k" && (e.ctrlKey || e.metaKey))) { e.preventDefault(); PR.$("#q").focus(); }
+    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); PR.$("#q").focus(); }
+    else if (e.ctrlKey || e.metaKey || e.altKey) return;
     else if (e.key === "ArrowDown" || e.key === "j") { e.preventDefault(); const r = rows[Math.min(rows.length - 1, idx + 1)]; if (r) { L.select(r.dataset.id); r.scrollIntoView({ block: "nearest" }); } }
     else if (e.key === "ArrowUp" || e.key === "k") { e.preventDefault(); const r = rows[Math.max(0, idx - 1)]; if (r) { L.select(r.dataset.id); r.scrollIntoView({ block: "nearest" }); } }
     else if (e.key === "Enter" && L.selected) L.openReader(L.selected);
