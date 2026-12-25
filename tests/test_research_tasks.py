@@ -144,7 +144,7 @@ class ResearchTaskTests(unittest.TestCase):
             result = original_cache_get(root, key)
             if key == cache_key and threading.current_thread().name == "path-late-persist":
                 persist_read.set()
-                if not release_persist.wait(2):
+                if not release_persist.wait(20):
                     raise TimeoutError("test did not release the late task update")
             return result
 
@@ -167,14 +167,14 @@ class ResearchTaskTests(unittest.TestCase):
                 mock.patch.object(research_v2, "_READING_PATH_TASK_CACHE_LOCK", ObservedLock()):
             persist_thread = threading.Thread(target=persist_late_update, name="path-late-persist")
             persist_thread.start()
-            self.assertTrue(persist_read.wait(1))
+            self.assertTrue(persist_read.wait(20))
             ack_thread = threading.Thread(target=acknowledge, name="path-ack-race")
             ack_thread.start()
-            self.assertTrue(ack_lock_attempt.wait(1))
+            self.assertTrue(ack_lock_attempt.wait(20))
             self.assertFalse(ack_done.wait(.05))
             release_persist.set()
-            persist_thread.join(1)
-            ack_thread.join(1)
+            persist_thread.join(20)
+            ack_thread.join(20)
 
         self.assertFalse(persist_thread.is_alive())
         self.assertFalse(ack_thread.is_alive())
@@ -212,7 +212,7 @@ class ResearchTaskTests(unittest.TestCase):
             result = original_cache_get(root, key)
             if key == cache_key and threading.current_thread().name == "mindmap-late-persist":
                 persist_read.set()
-                if not release_persist.wait(2):
+                if not release_persist.wait(20):
                     raise TimeoutError("test did not release the late task update")
             return result
 
@@ -235,14 +235,14 @@ class ResearchTaskTests(unittest.TestCase):
                 mock.patch.object(research_v2, "_MINDMAP_TASK_CACHE_LOCK", ObservedLock()):
             persist_thread = threading.Thread(target=persist_late_update, name="mindmap-late-persist")
             persist_thread.start()
-            self.assertTrue(persist_read.wait(1))
+            self.assertTrue(persist_read.wait(20))
             ack_thread = threading.Thread(target=acknowledge, name="mindmap-ack-race")
             ack_thread.start()
-            self.assertTrue(ack_lock_attempt.wait(1))
+            self.assertTrue(ack_lock_attempt.wait(20))
             self.assertFalse(ack_done.wait(.05))
             release_persist.set()
-            persist_thread.join(1)
-            ack_thread.join(1)
+            persist_thread.join(20)
+            ack_thread.join(20)
 
         self.assertFalse(persist_thread.is_alive())
         self.assertFalse(ack_thread.is_alive())

@@ -98,6 +98,7 @@ PaperRead 啟動時會將服務位址與 PID 寫入資料目錄下的 `.server.j
 - `ink` / `ink_del`：向量手寫筆跡繪製與移除。
 - `sticker` / `sticker_del`：圖章貼紙放置、調整與刪除。
 - `paper_note`：整篇論文心得儲存。
+- `symbol_note`：公式符號的自訂說明（`key`、`text`，空字串為清除）。
 - `progress`：閱讀進度百分比與錨點更新。
 
 ---

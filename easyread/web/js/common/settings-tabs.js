@@ -36,9 +36,41 @@
           PR.opt([["zh-TW", PR.t("繁體中文（臺灣）")], ["zh", PR.t("簡體中文")], ["en", PR.t("英文")], ["auto", PR.t("跟隨系統")]], s.lang || PR.langChoice) + "</select></label>") +
         (location.protocol === "file:" ? "" : '<label class="field"><span>' + PR.t("論文譯成") + '</span><select class="input" id="targetSel">' +
           PR.opt(PR.TARGETS, s.target || PR.target) + "</select></label>") + "</div>" +
-        (location.protocol === "file:" ? "" : '<p class="set-lead">' + PR.t("新翻譯的論文用這個語言；已經譯過的論文保持原來的語言。不需要譯文的話，匯入時選“讀英文原文”。") + "</p>");
+        (location.protocol === "file:" ? "" : '<p class="set-lead">' + PR.t("新翻譯的論文用這個語言；已經譯過的論文保持原來的語言。不需要譯文的話，匯入時選“讀英文原文”。") + "</p>") +
+        (location.protocol !== "file:" && s.vault?.configured && s.vault?.vault
+          ? '<h4 class="set-h">Obsidian Vault</h4><div class="keys-foot" style="margin-top:4px"><span class="hint" title="' + PR.esc(s.vault.vault) + '" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + PR.esc(s.vault.vault) + '</span><button type="button" class="btn sm" data-vault-change>' + PR.t("更換路徑") + '</button><button type="button" class="btn sm line danger" data-vault-clear>' + PR.t("中斷連結") + '</button></div>'
+          : "");
     },
-    click(e, s) {
+    async click(e, s) {
+      if (e.target.closest("[data-vault-change]")) {
+        try {
+          const path = typeof PR.pickFolder === "function"
+            ? await PR.pickFolder({ title: PR.t("選擇 Obsidian Vault 資料夾") })
+            : (window.easyreadDesktop && typeof window.easyreadDesktop.pickFolder === "function"
+                ? await window.easyreadDesktop.pickFolder()
+                : (await PR.api("/api/library/pick-folder", { method: "POST", body: {} })).path || "");
+          if (!path) return false;
+          const saved = await PR.api("/api/research/v1/setup", { method: "POST", body: { vault: path } });
+          s.vault = saved;
+          PR.toast(PR.t("已更新 Obsidian Vault 路徑。"));
+          return true;
+        } catch (err) {
+          PR.toast(PR.esc(err.message || String(err)));
+          return false;
+        }
+      }
+      if (e.target.closest("[data-vault-clear]")) {
+        if (PR.confirm && !(await PR.confirm({ title: PR.t("中斷連結 Obsidian Vault？"), body: PR.t("Vault 裡的檔案不會被刪除；之後匯出時需要重新選擇資料夾。"), ok: PR.t("中斷連結"), danger: true, at: e.target }))) return false;
+        try {
+          const cleared = await PR.api("/api/research/v1/vault/clear", { method: "POST", body: {} });
+          s.vault = cleared;
+          PR.toast(PR.t("已中斷連結 Obsidian Vault。"));
+          return true;
+        } catch (err) {
+          PR.toast(PR.esc(err.message || String(err)));
+          return false;
+        }
+      }
       if (!e.target.closest("[data-type-reset]")) return false;
       s.type = Object.assign({}, s.type, PR.TYPE_DEFAULTS);  // 只重置排版，顯示方式保留
       return true;
@@ -59,14 +91,20 @@
   T.keys = {
     render(s) {
       let h = '<label class="switch-row big"><span><b>' + PR.t("啟用快捷鍵") + "</b><small>" + PR.t("關掉後只剩 Esc。單個字母的快捷鍵打字時不會觸發，但點著頁面時按到會觸發。") + '</small></span><input type="checkbox" class="switch" id="keysOn"' + (s.ui.keys_on ? " checked" : "") + "></label>";
-      h += '<div class="keys-list' + (s.ui.keys_on ? "" : " dim") + '">';
-      let grp = "";
-      for (const [id, label, , group, need] of PR.KEY_ACTIONS) {
-        if (group !== grp) { h += '<div class="grp">' + group + "</div>"; grp = group; }
+      const row = (id, label, need) => {
         const off = need && s.ui.features[need] === false;
         const k = s.ui.keys[id];
-        h += "<span>" + label + (off ? ' <small class="hint">' + PR.t("（功能已關）") + "</small>" : "") + '</span><button class="kcap' + (s.recording === id ? " rec" : k ? "" : " off") + '" data-krec="' + id + '">' +
-          (s.recording === id ? PR.t("按一個鍵…") : k ? PR.esc(PR.keyName(k)) : PR.t("未設定")) + '</button><button class="kx" data-koff="' + id + '" title="' + PR.t("不用這個快捷鍵") + '">' + PR.t("清除") + "</button>";
+        return "<span>" + label + (off ? ' <small class="hint">' + PR.t("（功能已關）") + "</small>" : "") + '</span><button class="kcap' + (s.recording === id ? " rec" : k ? "" : " off") + '" data-krec="' + id + '">' +
+          (s.recording === id ? (id === "palette" ? PR.t("按 Ctrl/⌘ 加一個鍵…") : PR.t("按一個鍵…")) : k ? PR.esc(PR.keyName(k)) : PR.t("未設定")) + '</button><button class="kx" data-koff="' + id + '" title="' + PR.t("不用這個快捷鍵") + '">' + PR.t("清除") + "</button>";
+      };
+      // 全域搜尋不受總開關影響，自成一組；其餘單鍵快捷鍵跟著總開關變暗
+      const always = PR.KEY_ACTIONS.filter((a) => a[0] === "palette"), single = PR.KEY_ACTIONS.filter((a) => a[0] !== "palette");
+      h += '<div class="keys-list">' + always.map(([id, label, , group, need], i) => (i ? "" : '<div class="grp">' + group + "</div>") + row(id, label, need)).join("") + "</div>";
+      h += '<div class="keys-list' + (s.ui.keys_on ? "" : " dim") + '">';
+      let grp = "";
+      for (const [id, label, , group, need] of single) {
+        if (group !== grp) { h += '<div class="grp">' + group + "</div>"; grp = group; }
+        h += row(id, label, need);
       }
       return h + '</div><div class="keys-foot"><span class="hint">' + PR.t("選中文字後 1–4 四色劃線、N 筆記、Q 提問，跟著總開關。") + '</span><button class="btn sm" data-kreset>' + PR.t("恢復預設鍵位") + "</button></div>";
     },
@@ -81,8 +119,15 @@
     key(e, s) {
       if (e.key === "Escape") { s.recording = null; return true; }
       if (["Shift", "Control", "Alt", "Meta"].includes(e.key)) return false;
-      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      if (/^[1-4]$/.test(k)) { PR.toast(PR.t("1–4 留給選中文字後的劃線")); return false; }
+      let k;
+      if (s.recording === "palette") {
+        k = PR.keyCombo(e);
+        if (!k) { PR.toast(PR.t("全域搜尋要搭配 Ctrl 或 ⌘，例如 Ctrl+K")); return false; }
+      } else {
+        if (e.ctrlKey || e.metaKey) { PR.toast(PR.t("這個操作只能設定單一按鍵")); return false; }
+        k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+        if (/^[1-4]$/.test(k)) { PR.toast(PR.t("1–4 留給選中文字後的劃線")); return false; }
+      }
       const taken = Object.keys(s.ui.keys).find((id) => s.ui.keys[id] === k && id !== s.recording);
       if (taken) { s.ui.keys[taken] = ""; PR.toast(PR.t("「{name}」原來的鍵讓給了這個操作", { name: PR.KEY_ACTIONS.find((a) => a[0] === taken)[1] })); }
       s.ui.keys[s.recording] = k;

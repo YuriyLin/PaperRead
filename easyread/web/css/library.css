@@ -309,3 +309,5 @@ body.resizing { cursor: col-resize; user-select: none; }
 
 /* 換介面語言時整頁重新載入：新舊兩頁淡入淡出，不白閃（只在文獻庫頁之間生效） */
 @view-transition { navigation: auto; }
+.lib-radar-badge { font-size: 12.5px; color: var(--ink-3); text-decoration: none; padding: 4px 8px; border-radius: 7px; white-space: nowrap; }
+.lib-radar-badge:hover, .lib-radar-badge:focus-visible { color: var(--accent); background: var(--accent-soft); }

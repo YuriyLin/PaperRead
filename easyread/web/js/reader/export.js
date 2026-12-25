@@ -90,9 +90,41 @@
       (c[key] != null ? '<span class="n">' + PR.t("{n} 條", { n: c[key] }) + "</span>" : "") + "</label></div>").join("");
     const quote = KINDS.find(([key]) => key === "quote");
     dlg.querySelector(".dialog").innerHTML = "<h2>" + PR.t("匯出筆記") + "</h2><div class=\"exp-opts\">" + rows +
-      '<div class="exp-row exp-quote"><label><input type="checkbox" data-exp="quote"' + (saved.quote ? " checked" : "") + ">" + quote[1] + '</label></div></div><div class="actions"><button class="btn" data-exp-close>' + PR.t("關閉") + '</button><button class="btn" data-exp-download>' + PR.t("下載") + '</button><button class="btn primary" data-exp-vault>' + PR.t("匯出至 Obsidian Vault") + '</button></div>'; /* i18n-dom: shared DOM translator localizes rendered UI text. */
+      '<div class="exp-row exp-quote"><label><input type="checkbox" data-exp="quote"' + (saved.quote ? " checked" : "") + ">" + quote[1] + '</label></div></div>' +
+      '<div class="exp-vault-bar" data-exp-vault-bar hidden></div>' +
+      '<div class="actions"><button class="btn" data-exp-close>' + PR.t("關閉") + '</button><button class="btn" data-exp-download>' + PR.t("下載") + '</button><button class="btn primary" data-exp-vault>' + PR.t("匯出至 Obsidian Vault") + '</button></div>'; /* i18n-dom: shared DOM translator localizes rendered UI text. */
     dlg.classList.add("open");
+    syncVaultBar(dlg);
   };
+
+  async function pickVaultPath() {
+    return window.easyreadDesktop && typeof window.easyreadDesktop.pickFolder === "function"
+      ? await window.easyreadDesktop.pickFolder()
+      : (await PR.api("/api/library/pick-folder", { method: "POST", body: {} })).path || "";
+  }
+
+  function renderVaultBar(dlg, status) {
+    const bar = dlg?.querySelector?.("[data-exp-vault-bar]");
+    if (!bar) return;
+    if (!status?.configured || !status?.vault) {
+      bar.hidden = true;
+      bar.innerHTML = "";
+      return;
+    }
+    const esc = PR.esc || ((s) => String(s || ""));
+    bar.hidden = false;
+    bar.innerHTML = '<span class="exp-vault-path" title="' + esc(status.vault) + '">Obsidian Vault：' + esc(status.vault) + '</span>' + // i18n-ok: Obsidian Vault proper noun
+      '<button type="button" class="linkish" data-exp-change-vault>' + PR.t("更換路徑") + '</button>' +
+      '<button type="button" class="linkish" data-exp-clear-vault>' + PR.t("中斷連結") + '</button>'; /* i18n-dom: shared DOM translator localizes rendered UI text. */
+  }
+
+  async function syncVaultBar(dlg) {
+    if (PR.store?.mode !== "server" || typeof PR.api !== "function") return;
+    try {
+      const status = await PR.api("/api/research/v1/status");
+      renderVaultBar(dlg, status);
+    } catch (_) { /* ignore when offline */ }
+  }
 
   async function prepare() {
     const dlg = PR.$("#readerDlg"), pick = {};
@@ -277,11 +309,10 @@
       if (mode === "vault") {
         const status = await PR.api("/api/research/v1/status");
         if (!status.configured) {
-          const path = window.easyreadDesktop && typeof window.easyreadDesktop.pickFolder === "function"
-            ? await window.easyreadDesktop.pickFolder()
-            : (await PR.api("/api/library/pick-folder", { method: "POST", body: {} })).path || "";
+          const path = await pickVaultPath();
           if (!path) { button.disabled = false; button.innerHTML = label; return; }
-          await PR.api("/api/research/v1/setup", { method: "POST", body: { vault: path } });
+          const savedVault = await PR.api("/api/research/v1/setup", { method: "POST", body: { vault: path } });
+          renderVaultBar(PR.$("#readerDlg"), savedVault);
           PR.toast(PR.t("已連結 Obsidian Vault。"));
         }
       }
@@ -321,6 +352,31 @@
   PR.$("#readerDlg").addEventListener("click", async (event) => {
     const dlg = PR.$("#readerDlg");
     if (event.target.closest("[data-exp-close]")) return dlg.classList.remove("open");
+    if (event.target.closest("[data-exp-change-vault]")) {
+      try {
+        const path = await pickVaultPath();
+        if (!path) return;
+        const savedVault = await PR.api("/api/research/v1/setup", { method: "POST", body: { vault: path } });
+        renderVaultBar(dlg, savedVault);
+        PR.toast?.(PR.t("已更新 Obsidian Vault 路徑。"));
+      } catch (err) {
+        const msg = PR.errorText ? PR.errorText(err) : String(err?.message || err);
+        PR.toast?.(PR.t("Vault 設定未能更新：{message}", { message: PR.esc ? PR.esc(msg) : msg }));
+      }
+      return;
+    }
+    if (event.target.closest("[data-exp-clear-vault]")) {
+      if (PR.confirm && !(await PR.confirm({ title: PR.t("中斷連結 Obsidian Vault？"), body: PR.t("Vault 裡的檔案不會被刪除；之後匯出時需要重新選擇資料夾。"), ok: PR.t("中斷連結"), danger: true, at: event.target }))) return;
+      try {
+        const cleared = await PR.api("/api/research/v1/vault/clear", { method: "POST", body: {} });
+        renderVaultBar(dlg, cleared);
+        PR.toast?.(PR.t("已中斷連結 Obsidian Vault。"));
+      } catch (err) {
+        const msg = PR.errorText ? PR.errorText(err) : String(err?.message || err);
+        PR.toast?.(PR.t("Vault 設定未能更新：{message}", { message: PR.esc ? PR.esc(msg) : msg }));
+      }
+      return;
+    }
     const button = event.target.closest("[data-exp-download]") || event.target.closest("[data-exp-vault]");
     if (!button) return;
     const mode = button.hasAttribute?.("data-exp-vault") ? "vault" : "download";

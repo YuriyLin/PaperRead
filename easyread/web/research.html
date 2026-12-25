@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="/web/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="/web/css/research-workspace.css">
 <link rel="stylesheet" href="/web/css/research-task-monitor.css">
+<link rel="stylesheet" href="/web/css/research-radar.css">
+<link rel="stylesheet" href="/web/css/command-palette.css">
 <script>try{var p=JSON.parse((localStorage.getItem("easyread-prefs")||localStorage.getItem("coread-prefs"))||"{}");var d=p.theme==="dark"||(p.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"}catch(e){}</script>
 </head>
 <body class="research-workspace">
@@ -20,16 +22,16 @@
 </header>
 <main class="rw-shell">
   <section class="rw-heading"><div><p class="eyebrow">PERSONAL RESEARCH WORKSPACE</p><h1>研究探索</h1><p>探索研究方向、儲存候選論文，逐步建立閱讀脈絡。</p></div></section>
-  <nav class="rw-tabs" role="tablist">
-    <button class="on" data-tab="board">閱讀看板 <span data-count="active"></span></button><button data-tab="explore">研究探索</button><button data-tab="candidates">候選清單 <span data-count="candidates"></span></button><button data-tab="summaries">已整理摘要 <span data-count="summaries"></span></button><button data-tab="comparisons">論文比較</button><button data-tab="keywords">關鍵字</button><button data-tab="path">閱讀路徑</button>
-  </nav>
+  <div class="rw-tabs" role="tablist" aria-label="研究探索">
+    <button class="on" role="tab" aria-selected="true" data-tab="board">閱讀看板 <span data-count="active"></span></button><button role="tab" aria-selected="false" data-tab="explore">研究探索</button><button role="tab" aria-selected="false" data-tab="candidates">候選清單 <span data-count="candidates"></span></button><button role="tab" aria-selected="false" data-tab="matrix">文獻矩陣</button><button role="tab" aria-selected="false" data-tab="radar">必讀雷達</button><button role="tab" aria-selected="false" data-tab="path">閱讀路徑</button>
+  </div>
   <section id="rw-alerts" aria-live="polite"></section>
   <section class="rw-view" data-view="explore" hidden></section>
   <section class="rw-view" data-view="board"><div class="rw-empty" role="status"><i class="spin"></i> 載入研究工作區中…</div></section>
   <section class="rw-view" data-view="candidates" hidden></section>
   <section class="rw-view" data-view="summaries" hidden></section>
-  <section class="rw-view" data-view="comparisons" hidden></section>
-  <section class="rw-view" data-view="keywords" hidden></section>
+  <section class="rw-view" data-view="matrix" hidden></section>
+  <section class="rw-view" data-view="radar" hidden></section>
   <section class="rw-view" data-view="path" hidden></section>
 </main>
 <div id="rw-modal" class="rw-modal" hidden></div>
@@ -38,6 +40,7 @@
 <div id="toast" role="status"></div>
 <script src="/web/js/common/i18n.js"></script>
 <script src="/web/js/common/util.js"></script>
+<script src="/web/js/common/confirm.js"></script>
 <script src="/web/js/common/dropdown.js"></script>
 <script src="/web/js/common/theme.js"></script>
 <script src="/web/js/common/lang-toggle.js"></script>
@@ -46,6 +49,10 @@
 <script src="/web/js/common/markup.js"></script>
 <script src="/web/js/research/path-map.js"></script>
 <script src="/web/js/common/research-task-monitor.js"></script>
+<script src="/web/js/research/menus.js"></script>
+<script src="/web/js/research/matrix.js"></script>
+<script src="/web/js/research/radar.js"></script>
 <script src="/web/js/research/workspace.js"></script>
+<script src="/web/js/common/command-palette.js"></script>
 </body>
 </html>

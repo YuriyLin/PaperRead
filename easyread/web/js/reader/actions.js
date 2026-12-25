@@ -29,6 +29,7 @@
     if (keys.length && PR.feature("edit")) list.push({ k: "edit", label: PR.t("改譯文"), icon: "edit", fn: () => { if (PR.originalFirst()) PR.toggleEn(id, true); const zh = PR.$("#b-" + CSS.escape(id) + " .zh[data-key]"); zh && PR.editZh(zh); } });
     if (b.page && PR.feature("pages")) list.push({ k: "page", label: PR.t("PDF p.{page}", { page: b.page }), icon: "page", fn: () => PR.openPage(b.page, id) });
     if (b.type === "figure" && PR.store && PR.store.mode === "server" && PR.cropFigure) list.push({ k: "crop", label: PR.t("重新擷取圖片"), icon: "edit", fn: () => PR.cropFigure(id) });
+    if (PR.formulaLens && PR.formulaLens.available(b)) list.push({ k: "lens", label: PR.formulaLens.isOpen(id) ? PR.t("收起拆解") : PR.t("拆解公式"), icon: "lens", fn: () => PR.formulaLens.toggle(id) });
     if (b.type === "table" && PR.canAsk && PR.canAsk()) list.push({ k: "retab", label: PR.t("重新解析表格"), icon: "table", fn: () => retranslateTable(id) });
     if (b.type === "figure" && PR.pinDockFigure) list.push({ k: "pinfig", label: PR.t("在側欄開啟"), icon: "page", menuOnly: true, fn: () => PR.pinDockFigure(id) });
     // 重譯花 token、容易誤點：預設關，開了也只放在“⋯”選單裡
@@ -219,9 +220,9 @@
     if (!a) return;
     clearTimeout(hoverT);
     hoverT = setTimeout(() => {
-      if (a.classList.contains("xref") && a.dataset.kind === "fig" && PR.media) {
-        const b = PR.blockById[PR.xindex[a.dataset.kind][a.dataset.key]];
-        if (b && b.type === "figure") { PR.media.hover(a, b); return; }
+      if (a.classList.contains("xref") && PR.media) {
+        const b = PR.blockById[(PR.xindex[a.dataset.kind] || {})[a.dataset.key]];
+        if (PR.media.isMedia(b)) { PR.media.hover(a, b); return; }
       }
       PR.popover(a, refCard(a));
     }, 180);
@@ -234,7 +235,7 @@
     if (!a) return;
     e.preventDefault();
     PR.hidePopover();
-    PR.jumpTo(a.classList.contains("cite") ? "ref-" + a.dataset.ref : "b-" + PR.xindex[a.dataset.kind][a.dataset.key]);
+    PR.jumpTo(a.classList.contains("cite") ? "ref-" + a.dataset.ref : "b-" + PR.xindex[a.dataset.kind][a.dataset.key], { origin: a });
   });
   function refCard(a) {
     if (a.classList.contains("cite")) {
@@ -245,26 +246,58 @@
     if (!b) return "";
     if (b.type === "math") return '<div class="hd">' + PR.t("公式 ({tag}) · 第 {page} 頁", { tag: PR.esc(b.tag), page: b.page }) + '</div><div class="eq">' + PR.tex(b.tex, true) + "</div>";
     if (b.type === "table" || b.type === "figure") return '<div class="hd">' + PR.t("第 {page} 頁", { page: b.page }) + '</div><div class="cap">' + PR.md(PR.textFor(b.id + "#caption"), { xref: false }) + "</div>";
-    return '<div class="hd">' + PR.t("跳到") + '</div><div class="cap">' + (b.num ? '<span class="n">' + PR.esc(b.num) + "　</span>" : "") + PR.titleHtml(PR.textFor(b.id)) + "</div>";
+    return '<div class="hd">' + PR.t("跳到") + '</div><div class="cap">' + (b.num ? '<span class="n">' + PR.esc(b.num) + "　</span>" : "") + PR.titleHtml(PR.headingText(b.num, PR.textFor(b.id))) + "</div>";
   }
 
   /* 所有跳轉都用這個：目標放在螢幕正中（比一屏還高的才頂到上面），不被頂欄擋住 */
-  PR.centerOn = function (el, instant) {
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  PR.jumpBehavior = (instant) => (instant || reducedMotion?.matches ? "instant" : "smooth");
+  /* Blocks outside the view have only an estimated height, so the page can shift under a scroll and leave
+     the target thousands of pixels away. Once the scroll rests, check and correct it, unless the reader took over. */
+  let trip = 0;
+  for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) window.addEventListener(type, () => { trip++; }, { capture: true, passive: true });
+  function land(el, goal) {
+    if (typeof requestAnimationFrame !== "function") return;
+    const id = ++trip;
+    let last = null, rest = 0, fixes = 0;
+    const check = () => {
+      if (id !== trip || el.isConnected === false) return;
+      const y = scrollY;
+      rest = y === last ? rest + 1 : 0;
+      last = y;
+      if (rest < 8) return requestAnimationFrame(check);
+      const top = goal();
+      if (Math.abs(top - y) < innerHeight * 0.2 || ++fixes > 3) return;
+      window.scrollTo({ top, behavior: "instant" });
+      rest = 0;
+      requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
+  }
+  function restingTop(el, savedTop) {
     const r = el.getBoundingClientRect(), bar = (PR.$("#bar") || {}).offsetHeight || 0;
     const room = innerHeight - bar;
-    const top = r.height > room * 0.85 ? r.top - bar - 16 : r.top - bar - (room - r.height) / 2;
-    window.scrollTo({ top: scrollY + top, behavior: instant ? "auto" : "smooth" });
+    const delta = savedTop != null ? r.top - savedTop
+      : r.height > room * 0.85 ? r.top - bar - 16 : r.top - bar - (room - r.height) / 2;
+    const maxY = Math.max(0, (document.documentElement?.scrollHeight || 0) - innerHeight);
+    return Math.max(0, maxY ? Math.min(maxY, scrollY + delta) : scrollY + delta);
+  }
+  PR.centerOn = function (el, instant, savedTop) {
+    const goal = () => restingTop(el, savedTop);
+    window.scrollTo({ top: goal(), behavior: PR.jumpBehavior(instant) });
+    land(el, goal);
   };
 
-  /* opts：noBack 不記返回點；instant 不要動畫；noFlash 不閃 */
+  /* opts：noBack 不記返回點；instant 不要動畫；noFlash 不閃；origin 觸發跳轉的原元件 */
   PR.jumpTo = function (domId, opts) {
     const el = document.getElementById(domId);
     if (!el) return;
     opts = opts || {};
-    if (!opts.noBack && PR.rememberSpot) PR.rememberSpot(el);  // 跳得遠就記下原處，好回去
+    const saved = !opts.noBack && PR.rememberSpot ? PR.rememberSpot(el, opts.origin) : false;  // 跳得遠就記下原處，好回去
     PR.centerOn(el, opts.instant);
     if (!opts.noFlash) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
     history.replaceState(history.state, "", "#" + domId);
+    return saved;
   };
 
   /* 當前段的鍵盤操作 */

@@ -32,7 +32,7 @@
     if (id !== lastBlock) {
       lastBlock = id;
       const h = PR.blockById[PR.currentHeading()];
-      PR.$(".bar-section").innerHTML = h ? PR.esc(h.num ? h.num + " " : "") + PR.titleHtml(PR.textFor(h.id) || h.zh) : "";
+      PR.$(".bar-section").innerHTML = h ? PR.esc(h.num ? h.num + " " : "") + PR.titleHtml(PR.headingText(h.num, PR.textFor(h.id) || h.zh)) : "";
     }
     PR.syncPage(false);
     PR.saveProgress && PR.saveProgress();
@@ -154,6 +154,7 @@
     PR.ls.get("pr-seen-" + PR.paperKey, (S.discussion.entries || []).map((e) => e.id)).forEach((id) => seen.add(id));
     PR.ls.set("pr-seen-" + PR.paperKey, Array.from(seen));
     PR.renderPaper();
+    PR.resumeFormulaJobs && PR.resumeFormulaJobs();
     if (PR.citationNav) PR.citationNav.setup();
     PR.renderInk && PR.renderInk();
     PR.setupDemo();  // 署名要放在論文標題下面，得等正文渲染出來

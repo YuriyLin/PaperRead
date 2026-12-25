@@ -42,6 +42,14 @@ def figure_box(value) -> list[float] | None:
     return box
 
 
+def _pdf_digest(path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while chunk := f.read(1 << 16):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def _crop_path(root, page: int, box: list[float]) -> str:
     source = Workspace(root).source_pdf.stat()
     identity = json.dumps([page, box, source.st_size, source.st_mtime_ns])
@@ -92,8 +100,11 @@ def prepare_figures(root, blocks: list[dict], total_pages: int) -> None:
 def _pending(ws):
     """沒有截圖、自動裁剪範圍已變化或缺 abox 的圖塊；保留自訂 src。"""
     layout = ws.load("layout") or {}
+    paper = ws.load("paper") or {}
+    original_digest = (paper.get("meta") or {}).get("source_sha256") or ""
+    same_pdf: bool | None = None
     out = []
-    for b in (ws.load("paper") or {}).get("blocks", []):
+    for b in paper.get("blocks", []):
         src = b.get("src", "")
         if b.get("type") != "figure" or "manual_crop" in b or src and not src.startswith("figures/crop-"):
             continue
@@ -112,6 +123,14 @@ def _pending(ws):
                         continue  # 截圖和框都已是最新
                     out.append((b, page, box))  # 只缺 abox：crop 命中快取，零成本回填
                     continue
+                # 雲端同步可能改變 PDF 修改時間。僅在舊截圖頁碼、範圍都吻合時，
+                # 每篇核對一次實際內容，保留既有裁圖與相關引用路徑。
+                if (original_digest and b.get("abox") == list(box) and src.startswith(f"figures/crop-{page}-")
+                        and _CROP_NAME.fullmatch(src.removeprefix("figures/")) and (ws.root / src).is_file()):
+                    if same_pdf is None:
+                        same_pdf = _pdf_digest(ws.source_pdf) == original_digest
+                    if same_pdf:
+                        continue
             except OSError:
                 continue  # PDF 不在時保留已經存在的截圖。
         out.append((b, page, box))

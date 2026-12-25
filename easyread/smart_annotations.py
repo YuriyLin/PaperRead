@@ -7,6 +7,7 @@ import re
 import threading
 from collections import defaultdict
 
+from . import headings
 from .i18n import tr
 from .prompts import _block_text
 from .store import Workspace, now_iso, text_hash
@@ -59,7 +60,7 @@ CHUNK_CHARS = 4500
 
 def _section_label(block: dict, current: dict | None) -> str:
     if current:
-        return " ".join(filter(None, [str(current.get("num") or "").strip(), current.get("zh") or current.get("en") or ""]))
+        return headings.label(current, "zh" if current.get("zh") else "en")
     return tr("論文開頭")
 
 

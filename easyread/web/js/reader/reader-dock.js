@@ -6,7 +6,8 @@
   const isResource = key => key === "map" || key === "gallery" || key.startsWith("fig:");
   const views = new Map([["pages", PR.$("#pageview")], ["notes", PR.$("#notespanel")], ["chat", PR.$("#chatpanel")], ["research", PR.$("#researchpanel")]]);
   const MIME = "application/x-easyread-panel", MEDIA = "application/x-easyread-media";
-  let current = 0, shown = new Set(), ratio = 50;
+  const LAYOUT_KEY = "paperread-dock-layout";
+  let current = 0, shown = new Set(), ratio = 50, restored = false;
   const divider = document.createElement("div");
   divider.className = "dock-divider"; divider.tabIndex = 0;
   divider.setAttribute("role", "separator"); divider.setAttribute("aria-orientation", "horizontal");
@@ -31,6 +32,44 @@
     (key !== "chat" || (PR.feature("chat") && PR.chatView?.())) &&
     (key !== "research" || PR.store.mode === "server") &&
     (key !== "map" || PR.store.mode === "server");
+  function storage() {
+    try {
+      if (typeof localStorage !== "undefined" && localStorage) return localStorage;
+      if (typeof window !== "undefined" && window.localStorage) return window.localStorage;
+    } catch (_) {}
+    return null;
+  }
+  function loadSavedLayout() {
+    const ls = storage();
+    if (!ls || typeof ls.getItem !== "function") return null;
+    try {
+      const raw = ls.getItem(LAYOUT_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      return data && typeof data === "object" && !Array.isArray(data) ? data : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function parseRatio(saved) {
+    if (!saved) return NaN;
+    if (typeof saved.ratio === "number") return saved.ratio;
+    if (typeof saved.ratio === "string" && saved.ratio.trim() !== "") return Number(saved.ratio);
+    return NaN;
+  }
+  function saveLayout() {
+    const ls = storage();
+    if (!ls || typeof ls.setItem !== "function") return;
+    try {
+      const payload = {
+        open: !dock.hidden,
+        current,
+        ratio: Math.round(ratio * 100) / 100,
+        groups: groups.map(g => ({ tabs: [...g.tabs], active: g.active })),
+      };
+      ls.setItem(LAYOUT_KEY, JSON.stringify(payload));
+    } catch (_) {}
+  }
   function title(key) {
     const block = PR.blockById?.[key.slice(4)];
     return key.startsWith("fig:") ? (block ? PR.media.label(block) : PR.t("圖表")) : names[key];
@@ -101,8 +140,10 @@
     if (next.has("research") && !previous.has("research") && !PR.$("#researchpanel")?.children.length) PR.renderResearchPanel?.();
     if (next.has("pages") && !previous.has("pages") && !(PR.$(".pv-scroll .pv-page img")?.getAttribute("src"))) PR.syncPage?.(true);
     for (const key of next) if (isResource(key)) PR.renderDockResource?.(key, view(key));
+    saveLayout();
   }
   function place(key, index, before) {
+    restored = true;
     if (!allowed(key)) return;
     const old = owner(key), dest = groups[index];
     if (old !== index || (before !== undefined && before !== key)) {
@@ -113,6 +154,7 @@
     current = index; dest.active = key; dock.hidden = false; draw();
   }
   PR.openSide = key => {
+    restored = true;
     if (!key) { dock.hidden = true; draw(); return; }
     const index = owner(key);
     place(key, index < 0 ? current : index);
@@ -129,7 +171,50 @@
     if (!dock.hidden) return PR.openSide(null);
     PR.openSide(groups[current].active || (allowed("pages") ? "pages" : "notes"));
   };
+  function ensureChatLoaded() {
+    if (!shown.has("chat") || PR.$("#chatpanel")?.children.length || !PR.toggleChat) return;
+    const keepCurrent = current;
+    PR.toggleChat(true);
+    if (current !== keepCurrent && groups[keepCurrent]?.active) {
+      current = keepCurrent;
+      draw();
+    }
+  }
+  function restoreLayout() {
+    const saved = loadSavedLayout();
+    if (!saved) return;
+    const savedRatio = parseRatio(saved);
+    if (Number.isFinite(savedRatio)) resize(savedRatio);
+    const seen = new Set();
+    const validKey = key => typeof key === "string" && !key.startsWith("fig:") && Object.prototype.hasOwnProperty.call(names, key) && allowed(key);
+    [0, 1].forEach(i => {
+      const src = Array.isArray(saved.groups?.[i]?.tabs) ? saved.groups[i].tabs : [];
+      const tabs = [];
+      for (const k of src) {
+        if (validKey(k) && !seen.has(k)) { seen.add(k); tabs.push(k); }
+      }
+      const rawActive = saved.groups?.[i]?.active;
+      groups[i].tabs = tabs;
+      groups[i].active = tabs.includes(rawActive) ? rawActive : (tabs[0] || null);
+    });
+    if (!groups[0].tabs.length && groups[1].tabs.length) {
+      groups[0].tabs = groups[1].tabs;
+      groups[0].active = groups[1].active;
+      groups[1].tabs = [];
+      groups[1].active = null;
+    }
+    current = saved.current === 1 && groups[1].active ? 1 : (groups[0].active ? 0 : (groups[1].active ? 1 : 0));
+    dock.hidden = !(saved.open && groups[current].active);
+    draw();
+    ensureChatLoaded();
+  }
   PR.syncDockFeatures = () => {
+    if (!restored) {
+      if (typeof PR.renderPaper === "function" && typeof PR.on === "function" && !PR.order) return;
+      restored = true;
+      restoreLayout();
+      return;
+    }
     for (const key of ["pages", "chat", "research", "map"]) if (!allowed(key) && owner(key) >= 0) PR.closeDockTab(key);
     if (!dock.hidden) draw();
   };
@@ -140,12 +225,14 @@
   });
   function togglePicker(g) {
     if (g.menu.matches(":popover-open")) { g.menu.hidePopover(); return; }
-    g.menu.firstElementChild.replaceChildren(...Object.keys(names).filter(allowed).map(key => {
+    const items = [];
+    for (const key of Object.keys(names).filter(allowed)) {
       const b = document.createElement("button"); b.type = "button"; b.dataset.open = key;
       const label = document.createElement("span"); label.textContent = title(key); b.append(label);
       if (owner(key) >= 0) b.insertAdjacentHTML("beforeend", PR.icon("check", "sm"));
-      return b;
-    }));
+      items.push(b);
+    }
+    g.menu.firstElementChild.replaceChildren(...items);
     g.menu.showPopover({ source: g.add });
     const r = g.add.getBoundingClientRect(), m = g.menu.getBoundingClientRect();
     g.menu.style.left = Math.max(6, Math.min(r.left, innerWidth - m.width - 6)) + "px";
@@ -248,7 +335,9 @@
     } else place(key, target.index, target.before);
   }, true);
   function resize(value) {
-    ratio = Math.max(20, Math.min(80, value)); dock.style.setProperty("--dock-first", ratio + "%");
+    const num = Number(value);
+    if (!Number.isFinite(num)) return;
+    ratio = Math.max(20, Math.min(80, num)); dock.style.setProperty("--dock-first", ratio + "%");
     divider.setAttribute("aria-valuenow", String(Math.round(ratio)));
   }
   function setDirection() {
@@ -262,15 +351,36 @@
   divider.addEventListener("pointermove", e => {
     if (!divider.hasPointerCapture(e.pointerId)) return;
     const rect = dock.getBoundingClientRect();
+    if (!rect.height) return;
     resize(100 * ((e.clientY - rect.top) / rect.height));
   });
+  divider.addEventListener("pointerup", () => saveLayout());
+  divider.addEventListener("pointercancel", () => saveLayout());
+  divider.addEventListener("lostpointercapture", () => saveLayout());
   divider.addEventListener("keydown", e => {
     const keys = ["ArrowUp", "ArrowDown"];
     if (!keys.includes(e.key)) return;
     e.preventDefault(); resize(ratio + (e.key === keys[1] ? 5 : -5));
+    saveLayout();
   });
   PR.refreshDockResource = () => {
     for (const key of shown) if (isResource(key)) PR.renderDockResource(key, view(key));
   };
   for (const node of views.values()) if (node) node.hidden = true;
+  const deferRestore = !PR.state?.paper && typeof PR.load === "function";
+  if (deferRestore) {
+    const savedRatio = parseRatio(loadSavedLayout());
+    if (Number.isFinite(savedRatio)) resize(savedRatio);
+    if (typeof PR.on === "function") {
+      PR.on("rendered", () => {
+        if (!restored && PR.state?.paper) {
+          restored = true;
+          restoreLayout();
+        }
+      });
+    }
+  } else {
+    restored = true;
+    restoreLayout();
+  }
 })(window.PR);

@@ -6,3 +6,6 @@
 .pick-pages .pp-page.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 :root[data-theme="dark"] .pick-pages .pp-page.on { color: #10201f; }
 .pick-pages .pp-gap { flex: 1; }
+.pick-pages .pp-input-row { margin-top: 8px; }
+.pick-pages .pp-range { width: 100%; box-sizing: border-box; font-size: 13px; }
+.pick-pages .pp-err { margin-top: 6px; font-size: 12px; color: var(--err, #c94a4a); }

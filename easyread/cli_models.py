@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import subprocess
 import tempfile
 import threading
 from pathlib import Path
@@ -114,7 +116,15 @@ def antigravity() -> dict:
     exe = engines.antigravity_path({"command": "agy"})
     if exe:
         try:
-            res = subprocess.run([exe, "models"], capture_output=True, text=True, timeout=10, creationflags=engines._NO_WINDOW)
+            res = subprocess.run(
+                [exe, "models"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=10,
+                creationflags=engines._NO_WINDOW,
+            )
             for line in res.stdout.splitlines():
                 line = line.strip()
                 if not line or line.startswith("Fetching"):
@@ -131,14 +141,18 @@ def antigravity() -> dict:
             pass
     if not models:
         models = [
-            {"id": "gemini-4-argon", "name": "Gemini 4 Argon"},
-            {"id": "gemini-3.8-flash", "name": "Gemini 3.8 Flash"},
+            {"id": "gemini-4-neon", "name": "Gemini 4 Neon"},
+            {"id": "gemini-4-carbon", "name": "Gemini 4 Carbon"},
+            {"id": "gemini-helium", "name": "Gemini Helium"},
+            {"id": "gemini-4-hydrogen", "name": "Gemini 4 Hydrogen"},
+            {"id": "gemini-pro-orchestrator-neon", "name": "Orchestrator (Neon)"},
+            {"id": "gemini-pro-orchestrator", "name": "Orchestrator (Carbon)"},
             {"id": "claude-opus-5-5", "name": "Claude Opus 5.5"},
             {"id": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5"},
-            {"id": "gpt-oss-120b", "name": "GPT-OSS 120B"},
         ]
+    default_id = "gemini-4-neon" if any(m["id"] == "gemini-4-neon" for m in models) else models[0]["id"]
     return {
-        "default": "gemini-4-argon",
+        "default": default_id,
         "models": models,
         "configured_reasoning": "",
     }

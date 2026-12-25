@@ -366,7 +366,7 @@
       direction: 1, // 側邊欄空間較窄，預設向右單向展開（單側收合狀態）
       compact: true,
       onOpenModal,
-      showModalBtn: true,
+      showModalBtn: options.showModalBtn !== false,
       showDirBtn: false,
       zoomControls: true,
       expandControls: true,

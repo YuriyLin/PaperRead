@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import tempfile
 import threading
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-from easyread.research import comparison, index, markdown, proposals, tasks
+from easyread import planning_store, prefs
+from easyread.research import api, index, matrix, markdown, obsidian_export, proposals, tasks
 from easyread.research.store import normalize_folders
 
 
@@ -46,7 +49,7 @@ class ResearchIndexTest(unittest.TestCase):
                 normalize_folders([invalid])
 
 
-class ComparisonTest(unittest.TestCase):
+class MatrixPaperTextTest(unittest.TestCase):
     class Workspace:
         def __init__(self, identity: str, title: str):
             self.id = identity
@@ -62,66 +65,173 @@ class ComparisonTest(unittest.TestCase):
 
     class Library:
         def __init__(self):
-            self.items = {"paper-1": ComparisonTest.Workspace("paper-1", "Paper One"),
-                          "paper-2": ComparisonTest.Workspace("paper-2", "Paper Two")}
+            self.items = {"paper-1": MatrixPaperTextTest.Workspace("paper-1", "Paper One"),
+                          "paper-2": MatrixPaperTextTest.Workspace("paper-2", "Paper Two")}
 
         def ws(self, identity):
             return self.items.get(identity)
 
     def test_full_paper_context_includes_blocks_and_my_notes(self):
-        paper, chunks = comparison._paper_text(self.Library().ws("paper-1"))
+        paper, chunks = matrix._paper_text(self.Library().ws("paper-1"))
         joined = "\n".join(chunks)
         self.assertEqual(paper["title"], "Paper One")
         for expected in ("b1 p.1", "b2 p.2", "b3 p.3", "個人批註", "My method summary"):
             self.assertIn(expected, joined)
 
-    def test_comparison_rejects_pdf_changed_since_parsing(self):
+    def test_paper_text_rejects_pdf_changed_since_parsing(self):
         with tempfile.TemporaryDirectory() as temp:
             ws = self.Library().ws("paper-1")
             ws.root = Path(temp)
             (ws.root / "source.pdf").write_bytes(b"changed PDF")
             with self.assertRaisesRegex(ValueError, "SHA-256"):
-                comparison._paper_text(ws)
+                matrix._paper_text(ws)
 
-    def test_comparison_stages_a_note_until_user_accepts(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            state = root / ".research-os"
-            def fake_model(_cfg, prompt, *_args):
-                return "## 比較範圍\n\n兩篇論文。\n\n## 候選研究問題\n\n待驗證：資料集差異。" if "請輸出：" in prompt else "方法與實驗摘要。"
-            def run_now(kind, runner, retry_failed=False, *, scope="", on_update=None):
-                self.assertEqual(kind, "comparison")
-                return {"state": "completed", "result": runner(threading.Event(), lambda *_args: None)}
-            with mock.patch.object(comparison, "vault_path", lambda: root), \
-                 mock.patch.object(proposals, "vault_path", lambda: root), \
-                 mock.patch("easyread.research.store.vault_path", lambda: root), \
-                 mock.patch.object(proposals, "state_dir", lambda: state), \
-                 mock.patch.object(comparison.tasks, "submit", run_now), \
-                 mock.patch("easyread.chat_models.engine_cfg", lambda *_args: ({"engine": "test"}, {"id": "test", "name": "Test"})), \
-                 mock.patch("easyread.engines.for_translation", lambda cfg: cfg), \
-                 mock.patch("easyread.engines.run", fake_model):
-                library = self.Library()
-                library.root = root
-                result = comparison.start(library, ["paper-1", "paper-2"], ["核心方法", "限制"])
-                proposal = result["result"]["proposal"]
-                destination = root / proposal["target"]
-                self.assertEqual(proposal["status"], "pending")
-                self.assertFalse(destination.exists())
-                self.assertEqual(proposals.latest_pending_comparison()["id"], proposal["id"])
-                self.assertIn("## 參考論文", proposal["content"])
-                self.assertIn("Paper One", proposal["content"])
-                accepted = proposals.decide(proposal["id"], accept=True)
-                self.assertEqual(accepted["status"], "accepted")
-                self.assertTrue(destination.exists())
-                index = json.loads((root / "Research" / ".paperread-index.json").read_text(encoding="utf-8"))
-                self.assertIn(proposal["target"], {entry.get("path", "") for entry in index["documents"].values()})
-                self.assertIsNone(proposals.latest_pending_comparison())
 
-    def test_selected_papers_must_be_unique_and_within_limit(self):
-        with mock.patch.object(comparison, "vault_path", lambda: Path("C:/vault")):
-            for ids in (["paper-1"], ["paper-1", "paper-1"], ["a", "b", "c", "d", "e", "f"]):
-                with self.subTest(ids=ids), self.assertRaises(ValueError):
-                    comparison.start(self.Library(), ids, ["核心方法"])
+class ReportApiTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.lib_root = self.root / "library"
+        self.state_dir = self.root / ".research-os"
+        self.lib_root.mkdir()
+        planning_store.init(self.lib_root)
+        self.app = SimpleNamespace(lib=SimpleNamespace(root=self.lib_root, all=lambda: [], ws=lambda _id: None))
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def _save_sample(self, title="測試跨論文比較", content="## 比較範圍\n\n摘要內容"):
+        return planning_store.save_comparison(self.lib_root, {
+            "title": title,
+            "paper_ids": ["p1", "p2"],
+            "papers": [{"id": "p1", "title": "Paper One"}, {"id": "p2", "title": "Paper Two"}],
+            "dimensions": ["核心方法"],
+            "focus": "資料效率",
+            "content": content,
+            "model": "test-model",
+            "usage": {},
+            "status": "saved",
+        })
+
+    def test_status_and_reports_crud_without_vault(self):
+        with mock.patch("easyread.research.api.vault_path", lambda: None), \
+             mock.patch("easyread.research.store.vault_path", lambda: None), \
+             mock.patch.object(proposals, "state_dir", lambda: self.state_dir), \
+             mock.patch("easyread.research.api.config.load", lambda: {"chat": {"default": ""}}), \
+             mock.patch("easyread.research.api.chat_models.models", lambda _cfg: []):
+            empty_status = api.get(self.app, "/api/research/v1/status")
+            self.assertFalse(empty_status["configured"])
+            self.assertEqual(empty_status["vault"], "")
+            self.assertNotIn("latest_comparison", empty_status)
+
+            saved = self._save_sample()
+
+            listed = api.get(self.app, "/api/research/v1/reports")
+            self.assertEqual([item["id"] for item in listed["reports"]], [saved["id"]])
+
+            detail = api.get(self.app, f"/api/research/v1/reports/{saved['id']}")
+            self.assertEqual(detail["id"], saved["id"])
+            self.assertIn("摘要內容", detail["content"])
+
+            renamed = api.post(self.app, f"/reports/{saved['id']}/title", {"title": "更新後比較名稱"})
+            self.assertEqual(renamed["title"], "更新後比較名稱")
+            self.assertEqual(api.get(self.app, f"/api/research/v1/reports/{saved['id']}")["title"], "更新後比較名稱")
+
+            deleted = api.post(self.app, f"/reports/{saved['id']}/delete", {})
+            self.assertTrue(deleted["deleted"])
+            self.assertEqual(api.get(self.app, "/api/research/v1/reports")["reports"], [])
+            with self.assertRaises(ValueError):
+                api.get(self.app, f"/api/research/v1/reports/{saved['id']}")
+
+    def test_api_export_obsidian_and_vault_clear(self):
+        vault_root = self.root / "obsidian-vault"
+        vault_root.mkdir()
+        saved = self._save_sample(title="Vault Export Test")
+        prefs_file = self.root / "prefs.json"
+
+        def load_prefs():
+            if not prefs_file.is_file():
+                return {}
+            return json.loads(prefs_file.read_text(encoding="utf-8"))
+
+        def save_prefs(patch):
+            cur = load_prefs()
+            for key, val in patch.items():
+                if isinstance(val, dict) and isinstance(cur.get(key), dict):
+                    cur[key] = {**cur[key], **val}
+                else:
+                    cur[key] = val
+            prefs_file.write_text(json.dumps(cur, ensure_ascii=False), encoding="utf-8")
+
+        with mock.patch.object(prefs, "load", load_prefs), \
+             mock.patch.object(prefs, "save", save_prefs), \
+             mock.patch("easyread.config.HOME", self.root), \
+             mock.patch("easyread.config.library_dir", lambda: self.lib_root), \
+             mock.patch.object(proposals, "state_dir", lambda: self.state_dir), \
+             mock.patch("easyread.research.api.config.load", lambda: {"chat": {"default": ""}}), \
+             mock.patch("easyread.research.api.chat_models.models", lambda _cfg: []):
+            with self.assertRaises(ValueError):
+                api.post(self.app, f"/reports/{saved['id']}/export-obsidian", {})
+
+            setup_res = api.post(self.app, "/setup", {"vault": str(vault_root)})
+            self.assertTrue(setup_res["configured"])
+            self.assertEqual(api.get(self.app, "/api/research/v1/status")["configured"], True)
+
+            export_res = api.post(self.app, f"/reports/{saved['id']}/export-obsidian", {})
+            self.assertEqual(len(export_res["written"]), 1)
+            rel_path = export_res["written"][0]
+            self.assertTrue((vault_root / rel_path).is_file())
+            self.assertEqual(export_res["report"]["obsidian_path"], rel_path)
+            index_data = json.loads((vault_root / "Research" / ".paperread-index.json").read_text(encoding="utf-8"))
+            self.assertEqual(index_data["documents"][f"comparison:{saved['id']}"]["path"], rel_path)
+
+            cleared = api.post(self.app, "/vault/clear", {})
+            self.assertEqual(cleared, {"vault": "", "configured": False})
+            status_after = api.get(self.app, "/api/research/v1/status")
+            self.assertFalse(status_after["configured"])
+            self.assertEqual(status_after["vault"], "")
+
+    def test_api_vault_clear_and_edge_cases(self):
+        vault_root = self.root / "obsidian-vault"
+        vault_root.mkdir()
+        prefs_file = self.root / "prefs.json"
+
+        def load_prefs():
+            return json.loads(prefs_file.read_text(encoding="utf-8")) if prefs_file.is_file() else {}
+
+        def save_prefs(patch):
+            cur = load_prefs()
+            for key, val in patch.items():
+                cur[key] = {**cur[key], **val} if isinstance(val, dict) and isinstance(cur.get(key), dict) else val
+            prefs_file.write_text(json.dumps(cur, ensure_ascii=False), encoding="utf-8")
+
+        with mock.patch.object(prefs, "load", load_prefs), \
+             mock.patch.object(prefs, "save", save_prefs), \
+             mock.patch("easyread.config.HOME", self.root), \
+             mock.patch("easyread.config.library_dir", lambda: self.lib_root), \
+             mock.patch.object(proposals, "state_dir", lambda: self.state_dir), \
+             mock.patch("easyread.research.api.config.load", lambda: {"chat": {"default": ""}}), \
+             mock.patch("easyread.research.api.chat_models.models", lambda _cfg: []):
+            setup_res = api.post(self.app, "/setup", {"vault": str(vault_root)})
+            self.assertTrue(setup_res["configured"])
+            self.assertTrue(api.get(self.app, "/api/research/v1/status")["configured"])
+
+            cleared = api.post(self.app, "/vault/clear", {})
+            self.assertEqual(cleared, {"vault": "", "configured": False})
+            status_after = api.get(self.app, "/api/research/v1/status")
+            self.assertFalse(status_after["configured"])
+            self.assertEqual(status_after["vault"], "")
+
+            saved = self._save_sample()
+            with self.assertRaises(ValueError):
+                api.post(self.app, f"/reports/{saved['id']}/title", {"title": "   "})
+            with self.assertRaises(ValueError):
+                api.get(self.app, "/api/research/v1/reports/")
+            for bad_post in ("/reports//title", "/reports//delete", "/reports//export-obsidian"):
+                with self.subTest(bad_post=bad_post), self.assertRaisesRegex(ValueError, "Research API"):
+                    api.post(self.app, bad_post, {"title": "Valid"})
+            with self.assertRaises(ValueError):
+                api.post(self.app, "/reports/nonexistent-id/delete", {})
 
 
 class ProposalConflictTest(unittest.TestCase):

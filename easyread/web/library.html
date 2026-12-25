@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="/web/css/page-cap.css">
 <link rel="stylesheet" href="/web/css/pick-pages.css">
 <link rel="stylesheet" href="/web/css/usage.css">
+<link rel="stylesheet" href="/web/css/command-palette.css">
 <script>try{var p=JSON.parse((localStorage.getItem("easyread-prefs")||localStorage.getItem("coread-prefs"))||"{}");var d=p.theme==="dark"||(p.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"}catch(e){}</script>
 </head>
 <body>
@@ -44,6 +45,7 @@
       <h1 id="viewTitle">全部論文</h1>
       <span class="count" id="count"></span>
       <span class="grow"></span>
+      <a class="lib-radar-badge" id="radarBadge" hidden></a>
       <button class="btn sm line danger" id="stopAllBtn" hidden></button>
       <button class="btn sm line" id="pickBtn" disabled></button>
       <div class="batch-bar" id="batchBar"></div>
@@ -112,5 +114,6 @@
 <script src="/web/js/library/update.js"></script>
 <script src="/web/js/library/trash.js"></script>
 <script src="/web/js/common/research-task-monitor.js"></script>
+<script src="/web/js/common/command-palette.js"></script>
 </body>
 </html>

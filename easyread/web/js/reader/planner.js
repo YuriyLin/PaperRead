@@ -80,13 +80,14 @@
     if (PR.mindmap && PR.mindmap.renderPanel) {
       activeMindmapCtrl = PR.mindmap.renderPanel(view, data, {
         title,
+        showModalBtn: false,
         onRegenerate: () => renderMindmap(box, true),
       });
     } else {
       view.replaceChildren(parseMindmap(data.mermaid));
     }
     const note = document.createElement("small"); note.className = "rp-map-meta"; note.textContent = PR.t("依目前論文文字產生 · {model}", { model: data.model || PR.t("快取結果") }); view.append(note);
-    if (expandBtn) expandBtn.style.display = "";
+    syncPopout(box);
   }
 
   async function renderMindmap(box, force = false) {
@@ -97,7 +98,7 @@
     const id = encodeURIComponent(PR.pid);
 
     if (force) {
-      mindmapLoading = true;
+      mindmapLoading = true; syncPopout(box);
       if (button) {
         button.disabled = true;
         button.setAttribute("aria-busy", "true");
@@ -123,12 +124,12 @@
         if (button) { button.disabled = false; button.removeAttribute("aria-busy"); button.textContent = defaultLabel; }
         view.innerHTML = '<div class="rp-map-error"><span>' + PR.esc(error.message) + '</span><button class="btn sm line" data-rp-map-retry>' + PR.t("重試") + '</button></div>';
       } finally {
-        mindmapLoading = false;
+        mindmapLoading = false; syncPopout(box);
       }
       return;
     }
 
-    mindmapLoading = true;
+    mindmapLoading = true; syncPopout(box);
     if (activeMindmapCtrl) {
       activeMindmapCtrl.destroy();
       activeMindmapCtrl = null;
@@ -166,7 +167,7 @@
       }
       view.innerHTML = '<div class="rp-map-error"><span>' + PR.esc(error.message) + '</span><button class="btn sm line" data-rp-map-retry>' + PR.t("重試") + '</button></div>';
     } finally {
-      mindmapLoading = false;
+      mindmapLoading = false; syncPopout(box);
     }
   }
   let lastGeneratedReport = null;
@@ -182,21 +183,17 @@
     const view = box.querySelector("#rp-deep-report"); if (!view) return;
     const expandBtn = box.querySelector("#rp-deep-expand");
     const md = data.markdown || "";
-    const snippet = md.length > 360 ? md.slice(0, 360) + "…" : md;
     view.replaceChildren();
     const content = document.createElement("div");
     content.className = "rp-deep-preview markdown";
-    content.innerHTML = PR.mdBlocks ? PR.mdBlocks(snippet) : PR.esc(snippet);
+    content.innerHTML = PR.mdBlocks ? PR.mdBlocks(md) : PR.esc(md);
     view.append(content);
     const note = document.createElement("small");
     note.className = "rp-map-meta";
     note.textContent = PR.t("依目前論文文字產生 · {model}", { model: data.model || PR.t("快取結果") });
     view.append(note);
     lastGeneratedReport = data;
-    if (expandBtn) {
-      expandBtn.style.display = "";
-      expandBtn.onclick = () => openDeepReportModal(data);
-    }
+    syncPopout(box);
   }
 
   async function renderDeepAnalysis(box, force = false) {
@@ -207,7 +204,7 @@
     const id = encodeURIComponent(PR.pid);
 
     if (force) {
-      deepLoading = true;
+      deepLoading = true; syncPopout(box);
       hasRenderedDeep = false;
       if (button) {
         button.disabled = true;
@@ -231,12 +228,12 @@
         if (button) { button.disabled = false; button.removeAttribute("aria-busy"); button.textContent = defaultLabel; }
         view.innerHTML = '<div class="rp-map-error"><span>' + PR.esc(error.message) + '</span><button class="btn sm line" data-rp-deep-retry>' + PR.t("重試") + '</button></div>';
       } finally {
-        deepLoading = false;
+        deepLoading = false; syncPopout(box);
       }
       return;
     }
 
-    deepLoading = true;
+    deepLoading = true; syncPopout(box);
     hasRenderedDeep = false;
     view.replaceChildren(); view.setAttribute("aria-live", "polite");
     view.innerHTML = '<div class="rp-map-loading"><i class="spinner"></i><span>' + PR.t("正在讀取深度剖析報告…") + '</span></div>';
@@ -272,7 +269,7 @@
       }
       view.innerHTML = '<div class="rp-map-error"><span>' + PR.esc(error.message) + '</span><button class="btn sm line" data-rp-deep-retry>' + PR.t("重試") + '</button></div>';
     } finally {
-      deepLoading = false;
+      deepLoading = false; syncPopout(box);
     }
   }
 
@@ -293,6 +290,34 @@
       await navigator.clipboard.writeText(report.markdown);
       PR.toast(PR.t("已複製 Markdown 內容至剪貼簿！"));
     };
+  }
+
+  const RP_VIEW_KEY = "easyread-rp-view";
+  const rpView = () => (PR.ls && PR.ls.get(RP_VIEW_KEY, "map") === "deep" ? "deep" : "map");
+  function syncPopout(box) {
+    const btn = box && box.querySelector("[data-rp-popout]");
+    if (!btn) return;
+    const view = box.querySelector("[data-rp-view-current]")?.dataset.rpViewCurrent || rpView();
+    const ready = view === "deep" ? Boolean(lastGeneratedReport?.markdown) && !deepLoading : Boolean(lastGeneratedMindmap?.mermaid) && !mindmapLoading;
+    btn.disabled = !ready;
+  }
+  function setRpView(box, view) {
+    if (PR.ls) PR.ls.set(RP_VIEW_KEY, view);
+    const body = box.querySelector("[data-rp-view-current]");
+    if (body) body.dataset.rpViewCurrent = view;
+    box.querySelectorAll("[data-rp-pane]").forEach((pane) => { pane.hidden = pane.dataset.rpPane !== view; });
+    box.querySelectorAll("[data-rp-view]").forEach((b) => {
+      const on = b.dataset.rpView === view;
+      b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1;
+    });
+    if (view === "map" && activeMindmapCtrl && typeof activeMindmapCtrl.fitAndCenter === "function") requestAnimationFrame(() => activeMindmapCtrl.fitAndCenter());
+    syncPopout(box);
+  }
+  function openPopout(box) {
+    const view = box.querySelector("[data-rp-view-current]")?.dataset.rpViewCurrent || rpView();
+    if (view === "deep") { openDeepReportModal(lastGeneratedReport); return; }
+    if (!lastGeneratedMindmap || !PR.mindmap) return;
+    PR.mindmap.openModal(PR.mindmap.parseToData(lastGeneratedMindmap.mermaid, paperTitle()), { title: paperTitle(), onRegenerate: () => renderMindmap(box, true) });
   }
 
   async function render() {
@@ -328,7 +353,20 @@
     };
     const interested = Boolean(item.starred ?? item.interested);
     const interestedLabel = interested ? PR.t("取消感興趣") : PR.t("標記感興趣");
-    box.innerHTML = '<div class="research-v2-head"><b>' + PR.t("研究脈絡") + '</b><button data-rp-close aria-label="' + PR.t("關閉") + '">×</button></div><div class="research-v2-body"><div class="rp-current">' + titleHtml(title) + '</div><section class="rp-section"><div class="rp-section-titleline"><h3>' + PR.t("論文心智圖") + '</h3><button type="button" class="btn sm line rp-btn-expand" id="rp-map-expand" style="display:none">' + PR.t("詳細檢視") + '</button></div><p class="hint">' + PR.t("根據目前論文整理研究問題、方法、發現、貢獻與限制。") + '</p><div id="rp-mindmap" class="rp-mindmap"></div><button class="btn accent" id="rp-map-generate">' + PR.t("產生／更新心智圖") + '</button></section><section class="rp-section"><div class="rp-section-titleline"><h3>' + PR.t("論文深度剖析") + '</h3><button type="button" class="btn sm line rp-btn-expand" id="rp-deep-expand" style="display:none">' + PR.t("詳細檢視") + '</button></div><p class="hint">' + PR.t("客觀審查核心假說與實證、消融對照、關鍵公式微型推導與研究限制。") + '</p><div id="rp-deep-report" class="rp-deep-report"></div><div class="rp-deep-actions"><button class="btn accent" id="rp-deep-generate">' + PR.t("產生／更新深度剖析報告") + '</button></div></section><section class="rp-section"><h3>' + PR.t("延伸探索") + '</h3><a class="btn line" href="' + PR.esc(researchLink) + '">' + PR.t("以此論文探索相關研究") + '</a><a class="btn line" href="' + PR.esc(openUrl("/research", params)) + '">' + PR.t("探索研究方向與閱讀路徑") + '</a><a class="btn line" href="' + PR.esc(openUrl("/research", { mode: "candidates", q: cleanTopic, start_title: title })) + '">' + PR.t("前往候選清單") + '</a></section><section class="rp-section"><h3>' + PR.t("閱讀狀態") + '</h3><div class="rp-status-controls"><div id="rp-status-options" class="seg rp-status-segment" role="group" aria-label="' + PR.t("閱讀狀態") + '"></div><button type="button" class="btn icon line rp-interest-star' + (interested ? ' is-interested' : '') + '" id="rp-interested" aria-label="' + PR.esc(interestedLabel) + '" title="' + PR.esc(interestedLabel) + '" aria-pressed="' + interested + '">' + PR.icon("star", "sm") + '</button></div><p class="hint">' + PR.t("閱讀進度依閱讀器紀錄，和是否理解或整理論文分開。") + '</p><div id="rp-status-feedback" class="hint" role="status" aria-live="polite"></div></section></div>';
+    const view = rpView();
+    const seg = '<div class="seg rp-viewseg" role="radiogroup" aria-label="' + PR.t("研究檢視") + '">' +
+      [["map", PR.t("心智圖")], ["deep", PR.t("深度剖析")]].map(([v, label]) => '<button type="button" role="radio" data-rp-view="' + v + '" aria-checked="' + (view === v) + '" tabindex="' + (view === v ? "0" : "-1") + '"' + (view === v ? ' class="on"' : "") + ">" + label + "</button>").join("") + "</div>";
+    const popout = '<button type="button" class="btn icon rp-popout" data-rp-popout aria-label="' + PR.t("展開大視窗") + '" title="' + PR.t("展開大視窗") + '" disabled>' + PR.icon("expand", "sm") + "</button>";
+    box.innerHTML = '<div class="research-v2-head"><b>' + PR.t("研究脈絡") + '</b><button data-rp-close aria-label="' + PR.t("關閉") + '">×</button></div>' +
+      '<div class="rp-viewbar">' + seg + popout + "</div>" +
+      '<div class="research-v2-body" data-rp-view-current="' + view + '">' +
+      '<div class="rp-pane rp-pane-map" data-rp-pane="map"' + (view === "map" ? "" : " hidden") + '><div class="rp-current">' + titleHtml(title) + '</div>' +
+      '<section class="rp-section"><p class="hint">' + PR.t("根據目前論文整理研究問題、方法、發現、貢獻與限制。") + '</p><div id="rp-mindmap" class="rp-mindmap"></div><button class="btn accent" id="rp-map-generate">' + PR.t("產生／更新心智圖") + '</button></section>' +
+      '<section class="rp-section"><h3>' + PR.t("延伸探索") + '</h3><a class="btn line" href="' + PR.esc(researchLink) + '">' + PR.t("以此論文探索相關研究") + '</a><a class="btn line" href="' + PR.esc(openUrl("/research", params)) + '">' + PR.t("探索研究方向與閱讀路徑") + '</a><a class="btn line" href="' + PR.esc(openUrl("/research", { mode: "candidates", q: cleanTopic, start_title: title })) + '">' + PR.t("前往候選清單") + '</a></section>' +
+      '<section class="rp-section"><h3>' + PR.t("閱讀狀態") + '</h3><div class="rp-status-controls"><div id="rp-status-options" class="seg rp-status-segment" role="group" aria-label="' + PR.t("閱讀狀態") + '"></div><button type="button" class="btn icon line rp-interest-star' + (interested ? ' is-interested' : '') + '" id="rp-interested" aria-label="' + PR.esc(interestedLabel) + '" title="' + PR.esc(interestedLabel) + '" aria-pressed="' + interested + '">' + PR.icon("star", "sm") + '</button></div><p class="hint">' + PR.t("閱讀進度依閱讀器紀錄，和是否理解或整理論文分開。") + '</p><div id="rp-status-feedback" class="hint" role="status" aria-live="polite"></div></section></div>' +
+      '<div class="rp-pane rp-pane-deep" data-rp-pane="deep"' + (view === "deep" ? "" : " hidden") + '><div id="rp-deep-report" class="rp-deep-report"></div><div class="rp-deep-actions"><button class="btn accent" id="rp-deep-generate">' + PR.t("產生／更新深度剖析報告") + '</button></div></div>' +
+      "</div>";
+    syncPopout(box);
     renderMindmap(box);
     renderDeepAnalysis(box);
     try {
@@ -346,22 +384,18 @@
     }
     box.querySelector("#rp-map-generate").onclick = () => renderMindmap(box, true);
     box.querySelector("#rp-deep-generate").onclick = () => renderDeepAnalysis(box, true);
-    const deepExpandBtn = box.querySelector("#rp-deep-expand");
-    if (deepExpandBtn) deepExpandBtn.onclick = () => openDeepReportModal(lastGeneratedReport);
-
-    const expandBtn = box.querySelector("#rp-map-expand");
-    if (expandBtn) {
-      expandBtn.onclick = () => {
-        if (!lastGeneratedMindmap || !PR.mindmap) return;
-        const mindData = PR.mindmap.parseToData(lastGeneratedMindmap.mermaid, paperTitle());
-        PR.mindmap.openModal(mindData, {
-          title: paperTitle(),
-          onRegenerate: () => renderMindmap(box, true),
-        });
-      };
-    }
+    box.onkeydown = (event) => {
+      const radio = event.target.closest("[data-rp-view]");
+      if (!radio || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? "map" : event.key === "End" ? "deep" : (radio.dataset.rpView === "map" ? "deep" : "map");
+      setRpView(box, next);
+      box.querySelector('[data-rp-view="' + next + '"]')?.focus();
+    };
     box.onclick = async (event) => {
-      if (event.target.closest("#rp-deep-expand")) { openDeepReportModal(lastGeneratedReport); return; }
+      const viewBtn = event.target.closest("[data-rp-view]");
+      if (viewBtn) { setRpView(box, viewBtn.dataset.rpView); return; }
+      if (event.target.closest("[data-rp-popout]")) { openPopout(box); return; }
       if (event.target.closest("[data-rp-map-retry]")) renderMindmap(box, true);
       if (event.target.closest("[data-rp-deep-retry]")) renderDeepAnalysis(box, true);
       const statusButton = event.target.closest("[data-rp-status]");

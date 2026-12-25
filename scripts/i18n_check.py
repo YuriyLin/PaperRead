@@ -125,8 +125,11 @@ def collect():
         parser = _Html()
         parser.feed(path.read_text(encoding="utf-8"))
         keys.update(parser.found)
-    for path in sorted((ROOT / "easyread").glob("*.py")):
-        if path.name not in PY_SKIP:
+    package = ROOT / "easyread"
+    for path in sorted(package.rglob("*.py")):
+        if path.parent != package:
+            scan_py(path, keys, [])  # 子套件多是提示詞與匯出格式，只檢查 tr() 詞條有沒有英文
+        elif path.name not in PY_SKIP:
             scan_py(path, keys, raw)
     return keys, raw
 

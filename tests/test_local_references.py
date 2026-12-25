@@ -155,6 +155,82 @@ class LocalReferencesUnitTest(unittest.TestCase):
         self.assertIsNotNone(local_references._APPENDIX_HEADING_RE.search("附录 A：补充实验"))
         self.assertIsNotNone(local_references._APPENDIX_HEADING_RE.search("附錄 A：補充實驗"))
 
+    def test_book_toc_with_references_entry_does_not_swallow_body_pages(self):
+        (self.ws.root / "extract" / "page-001.txt").write_text("Book Title\n\nAuthor Name", encoding="utf-8")
+        (self.ws.root / "extract" / "page-002.txt").write_text(
+            "Contents\n\n"
+            "Preface ........................................ v\n"
+            "Chapter 1 Introduction ......................... 1\n"
+            "References",
+            encoding="utf-8",
+        )
+        (self.ws.root / "extract" / "page-003.txt").write_text(
+            "Acknowledgments\n\nWe thank all colleagues who reviewed earlier drafts of this book.",
+            encoding="utf-8",
+        )
+        (self.ws.root / "extract" / "page-004.txt").write_text(
+            "Chapter 1: Foundations\n\nThis chapter introduces the main principles.",
+            encoding="utf-8",
+        )
+        (self.ws.root / "extract" / "page-005.txt").write_text(
+            "Section 1.2 continues the discussion of core methods.",
+            encoding="utf-8",
+        )
+        plan = local_references.analyze_paper(self.ws, [1, 2, 3, 4, 5])
+        self.assertEqual(plan.pure_ref_pages, [])
+        self.assertEqual(plan.split_pages, {})
+
+        called_pages = []
+
+        def fake_run(cfg_, prompt, root, images=None, cancel=None, meter=None, json_mode=False):
+            import re
+            pg = int(re.search(r"這次只處理第 ([\d, ]+) 頁", prompt)[1].split(",")[0])
+            called_pages.append(pg)
+            return json.dumps({"blocks": [{"id": f"p{pg}-1", "type": "para", "page": pg, "en": f"Page {pg}", "zh": f"第 {pg} 頁"}]})
+
+        with mock.patch.object(engines, "run", fake_run):
+            failed = translate.translate_pages(self.ws, self.cfg, [1, 2, 3, 4, 5], threading.Event(), lambda *a: None)
+        self.assertEqual(failed, {})
+        self.assertEqual(called_pages, [1, 2, 3, 4, 5])
+
+    def test_chapter_references_exit_to_next_chapter_or_prose(self):
+        (self.ws.root / "extract" / "page-001.txt").write_text("Chapter 1\n\nMain body text.", encoding="utf-8")
+        (self.ws.root / "extract" / "page-002.txt").write_text(
+            "References\n\n"
+            "[1] Vaswani, A. Attention is all you need. NeurIPS 2017.\n"
+            "[2] Devlin, J. BERT. NAACL 2019.\n",
+            encoding="utf-8",
+        )
+        (self.ws.root / "extract" / "page-003.txt").write_text(
+            "Chapter 2: Advanced Topics\n\nWe now turn to the second part of the book.",
+            encoding="utf-8",
+        )
+        (self.ws.root / "extract" / "page-004.txt").write_text(
+            "In this section we examine empirical behavior across datasets without citations.",
+            encoding="utf-8",
+        )
+        plan = local_references.analyze_paper(self.ws, [1, 2, 3, 4])
+        self.assertEqual(plan.pure_ref_pages, [2])
+
+    def test_prose_without_heading_exits_references_state(self):
+        (self.ws.root / "extract" / "page-001.txt").write_text("Chapter 1", encoding="utf-8")
+        (self.ws.root / "extract" / "page-002.txt").write_text(
+            "References\n\n"
+            "[1] Alpha, A. First paper. NeurIPS 2020.\n"
+            "[2] Beta, B. Second paper. ICML 2021.\n",
+            encoding="utf-8",
+        )
+        (self.ws.root / "extract" / "page-003.txt").write_text(
+            "These ideas shaped subsequent decades of research.\n"
+            "Readers familiar with linear algebra can skip ahead.\n"
+            "We illustrate the intuition through several examples.\n"
+            "Notice how each constraint narrows the feasible region.\n"
+            "Finally, the resulting formulation stays convex throughout.\n",
+            encoding="utf-8",
+        )
+        plan = local_references.analyze_paper(self.ws, [1, 2, 3])
+        self.assertEqual(plan.pure_ref_pages, [2])
+
 
 if __name__ == "__main__":
     unittest.main()

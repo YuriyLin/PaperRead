@@ -4,12 +4,15 @@
   "use strict";
   const FALLBACK = { claude: { models: [{ id: "opus", name: "Opus", desc: PR.t("最強") }, { id: "sonnet", name: "Sonnet", desc: PR.t("快、省") }, { id: "haiku", name: "Haiku", desc: PR.t("最快最省") }] },
     codex: { default: "", models: [] },
-    antigravity: { default: "gemini-4-argon", models: [
-      { id: "gemini-4-argon", name: "Gemini 4 Argon" },
-      { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
+    antigravity: { default: "gemini-4-neon", models: [
+      { id: "gemini-4-neon", name: "Gemini 4 Neon" },
+      { id: "gemini-4-carbon", name: "Gemini 4 Carbon" },
+      { id: "gemini-helium", name: "Gemini Helium" },
+      { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
+      { id: "gemini-pro-orchestrator-neon", name: "Orchestrator (Neon)" },
+      { id: "gemini-pro-orchestrator", name: "Orchestrator (Carbon)" },
       { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
-      { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
-      { id: "gpt-oss-120b", name: "GPT-OSS 120B" }
+      { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" }
     ] } };
   const lists = (s) => (s.models || FALLBACK);
 

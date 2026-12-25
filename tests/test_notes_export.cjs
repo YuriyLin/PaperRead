@@ -497,3 +497,50 @@ test('multi-paragraph quotations form one map node with the full source range', 
   assert.equal(map.children[0].content, '<p>First paragraph</p><p>Second paragraph</p>');
   assert.equal(map.children[0].payload.type, 'blockquote');
 });
+
+test('export dialog shows current vault path and lets user change or clear vault', async () => {
+  const requests = [];
+  const vaultBar = { hidden: true, innerHTML: "" };
+  const dialogContent = {
+    innerHTML: "",
+    querySelector: (sel) => (sel === "[data-exp-vault-bar]" ? vaultBar : null),
+  };
+  const dialog = {
+    classList: { add() {}, remove() {} },
+    addEventListener(_event, handler) { dialog.click = handler; },
+    querySelector: (sel) => (sel === ".dialog" ? dialogContent : sel === "[data-exp-vault-bar]" ? vaultBar : null),
+  };
+  let statusResp = { configured: true, vault: "C:\\OldVault" };
+  const PR = {
+    state: { paper: { meta: { title_en: "Paper" }, blocks: [] }, reader: { paper_note: { body: "" }, notes: {}, ink: {} }, discussion: { entries: [] } },
+    store: { mode: "server" },
+    myNotes: () => [],
+    ls: { get: (_key, fallback) => fallback, set() {} },
+    $: (sel) => (sel === "#readerDlg" ? dialog : null),
+    $$: () => [],
+    t: (text, values) => values ? text.replace(/\{(\w+)\}/g, (_m, k) => values[k]) : text,
+    esc: (text) => String(text || ""),
+    api: async (url, options = {}) => {
+      requests.push({ url, options });
+      if (url === "/api/research/v1/status") return statusResp;
+      if (url === "/api/research/v1/setup") { statusResp = { configured: true, vault: options.body.vault }; return statusResp; }
+      if (url === "/api/research/v1/vault/clear") { statusResp = { configured: false, vault: "" }; return statusResp; }
+      return {};
+    },
+    notesMarkdown: () => "# Notes",
+    pid: "paper-id",
+    toast() {},
+  };
+  vm.runInNewContext(exportSource, { window: { PR, easyreadDesktop: { pickFolder: async () => "C:\\NewVault" } } });
+  PR.openExport();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(vaultBar.hidden, false);
+  assert.ok(vaultBar.innerHTML.includes("C:\\OldVault"));
+  assert.ok(vaultBar.innerHTML.includes("更換路徑"));
+  await dialog.click({ target: { closest: (sel) => (sel === "[data-exp-change-vault]" ? {} : null) } });
+  assert.equal(requests.find((r) => r.url === "/api/research/v1/setup")?.options?.body?.vault, "C:\\NewVault");
+  assert.ok(vaultBar.innerHTML.includes("C:\\NewVault"));
+  await dialog.click({ target: { closest: (sel) => (sel === "[data-exp-clear-vault]" ? {} : null) } });
+  assert.equal(vaultBar.hidden, true);
+  assert.equal(vaultBar.innerHTML, "");
+});

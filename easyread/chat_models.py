@@ -19,7 +19,7 @@ DEFAULT_MODELS = [
     {"id": "opus", "name": "Claude Opus", "engine": "claude", "model": "opus"},
     {"id": "sonnet", "name": "Claude Sonnet", "engine": "claude", "model": "sonnet"},
     {"id": "gpt", "name": "GPT", "engine": "codex", "model": ""},
-    {"id": "antigravity", "name": "Gemini 4 Argon", "engine": "antigravity", "model": "gemini-4-argon"},
+    {"id": "antigravity", "name": "Gemini 4 Neon", "engine": "antigravity", "model": "gemini-4-neon"},
 ]
 DEFAULT_CHAT = {"models": DEFAULT_MODELS, "default": "opus"}
 _SEEN_PATH = None  # config.HOME / ".models-seen.json"，懶載入避免迴圈匯入
@@ -136,11 +136,12 @@ def label(m: dict) -> str:
         from . import cli_models  # 用 Codex 裡 /model 顯示的名字，比如 GPT-6-Astra
         slug = m.get("model") or codex_default_model()
         return next((x["name"] for x in cli_models.codex()["models"] if x["id"] == slug), slug or "GPT")
-    if m.get("engine") == "antigravity" and (not m.get("name") or m.get("name") in ("Gemini", "Gemini (Antigravity)", "Gemini 4 Argon", m.get("model"))):
+    if m.get("engine") == "antigravity" and (not m.get("name") or m.get("name") in ("Gemini", "Gemini (Antigravity)", "Gemini 4 Argon", "Gemini 4 Neon", m.get("model"))):
         from . import cli_models
-        slug = m.get("model") or "gemini-4-argon"
+        agy = cli_models.antigravity()
+        slug = m.get("model") or agy.get("default") or "gemini-4-neon"
         clean_slug = re.sub(r"-(low|medium|high|xhigh|max)$", "", slug)
-        return next((x["name"] for x in cli_models.antigravity()["models"] if x["id"] in (slug, clean_slug)), clean_slug or "Gemini")
+        return next((x["name"] for x in agy["models"] if x["id"] in (slug, clean_slug)), clean_slug or "Gemini")
     return m.get("name") or m.get("model") or tr("模型")
 
 

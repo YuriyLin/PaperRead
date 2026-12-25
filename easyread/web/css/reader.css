@@ -64,7 +64,7 @@ body { font-size: 15px; }
 #inkTools .ink-swatch { position: relative; display: grid; place-items: center; width: 28px; min-width: 28px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: transparent; cursor: pointer; }
 #inkTools .ink-swatch i { width: 16px; height: 16px; border: 1px solid #0003; border-radius: 50%; background: var(--ink-color, #1d1d1d); }
 #inkTools [data-ink-color="#1d1d1d"] { --ink-color: #1d1d1d; }
-#inkTools button:focus-visible, #inkToggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#inkTools button:focus-visible, #inkToggle:focus-visible, #stickerToggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #inkTools .ink-custom:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 #inkTools [data-ink-color="#d94b4b"] { --ink-color: #d94b4b; }
 #inkTools [data-ink-color="#2878c8"] { --ink-color: #2878c8; }
@@ -386,6 +386,18 @@ body.dual-margin.no-margin #margin-left, body.dual-margin.no-margin #margin { di
   body.side-open .note-pin, body.no-margin .note-pin { display: inline-block; }
   body.side-open .blk.notes-open > .inline-notes, body.no-margin .blk.notes-open > .inline-notes { display: block; }
 }
+@media (min-width: 761px) and (max-width: 1180px) {
+  #bar { gap: 8px; padding: 0 10px; }
+  .bar-section { display: none; }
+  #bar [data-act="pages"] > span,
+  #bar [data-act="notes"] > span,
+  #bar [data-act="chat"] > span,
+  #bar [data-act="research"] > span,
+  #bar .ink-toggle > span,
+  .save-state > span { display: none; }
+  #bar .btn:not(.icon) { padding: 0 8px; }
+  .save-state { padding: 0 6px; }
+}
 @media (max-width: 760px) {
   :root { --gutter: 18px; }
   #stage, body.dual-margin #stage, body.dual-margin.side-open #stage { padding-top: calc(var(--bar-h) + 28px); width: 100%; grid-template-columns: var(--gutter) minmax(0, 1fr) var(--gutter); font-size: calc(var(--fs) - 1px); }
@@ -393,9 +405,9 @@ body.dual-margin.no-margin #margin-left, body.dual-margin.no-margin #margin { di
   .bar-titles, .job-state, [data-act="pages"] span, [data-act="notes"] span { display: none; }
   .note-pin { left: auto; right: 0; top: -.4em; }
   #bar .btn > span, #bar .save-state > span, #jobState { display: none; }
-  #bar .btn { padding: 0 8px; }
+  #bar .btn:not(.icon) { padding: 0 8px; }
   #bar .bar-titles { min-width: 0; flex: 1; overflow: hidden; }
-  #bar > .seg { display: none; }  /* 譯文/對照 移到 Aa 裡 */
+  #bar > .view-seg { display: none; }  /* 譯文/對照 移到 Aa 裡 */
   .pgmark { left: auto; right: 0; top: -1.2em; }
   .blk::before { left: -10px; }
   .edited-dot { left: -12px; }

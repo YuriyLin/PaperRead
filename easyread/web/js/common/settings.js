@@ -8,14 +8,18 @@
   const ALL_TABS = [["chat", PR.t("模型")], ["reading", PR.t("閱讀")], ["library", PR.t("側邊欄")], ["keys", PR.t("快捷鍵")]];
   const tabs = () => ALL_TABS.filter(([k]) => PR.settingsTabs[k]);  // “側邊欄”頁只在文獻庫頁面有
   PR.settingsTabs = PR.settingsTabs || {};
-  const st = (PR.settingsState = { tab: "chat", cfg: null, presets: [], groups: [], found: null, chat: null, ui: null });
+  const st = (PR.settingsState = { tab: "chat", cfg: null, presets: [], groups: [], found: null, chat: null, ui: null, vault: null });
 
   PR.opt = (list, val) => list.map(([v, l]) => '<option value="' + PR.esc(v) + '"' + (String(v) === String(val) ? " selected" : "") + ">" + PR.esc(l) + "</option>").join("");
 
   PR.openSettings = async function (tab) {
     await modelSaveQueue;
-    const [d, chat] = await Promise.all([PR.api("/api/config"), PR.api("/api/chat/models").catch(() => null)]);
-    Object.assign(st, { tab: typeof tab === "string" && tab !== "engine" ? tab : "chat", cfg: d.config, presets: d.presets, groups: d.groups || [], chat,
+    const [d, chat, vaultStatus] = await Promise.all([
+      PR.api("/api/config"),
+      PR.api("/api/chat/models").catch(() => null),
+      location.protocol === "file:" ? null : PR.api("/api/research/v1/status").catch(() => null),
+    ]);
+    Object.assign(st, { tab: typeof tab === "string" && tab !== "engine" ? tab : "chat", cfg: d.config, presets: d.presets, groups: d.groups || [], chat, vault: vaultStatus,
       fetchMsg: null, apiTyping: false, advOpen: false, ui: { features: Object.assign({}, PR.features), keys_on: PR.keysOn, keys: Object.assign({}, PR.keymap) },
       theme: PR.ls.get("easyread-prefs", {}).theme || "auto", recording: null, editing: null, form: null, chatKeys: null, type: null, transChecked: false, pinned: false });
     render();

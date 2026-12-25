@@ -31,6 +31,16 @@ def state_dir() -> Path:
     return path
 
 
+def library_index_path(library_root: Path | None = None) -> Path:
+    """Return the per-library derived index DB path under local state_dir()."""
+    root = Path(library_root or config.library_dir()).expanduser().resolve()
+    norm = os.path.normcase(os.fspath(root))
+    digest = sha256_text(norm)[:12]
+    folder = state_dir() / "indexes"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / f"{digest}.sqlite3"
+
+
 def settings() -> dict:
     return (prefs.load().get("research") or {}).copy()
 
@@ -89,6 +99,10 @@ def set_vault(raw: str, folders=None) -> Path:
     for name in {*KINDS.values(), *EXPORT_FOLDERS}:
         (path / "Research" / name).mkdir(parents=True, exist_ok=True)
     return path
+
+
+def clear_vault() -> None:
+    prefs.save({"research": {"vault": ""}})
 
 
 def validate_vault_path(path: Path) -> Path:

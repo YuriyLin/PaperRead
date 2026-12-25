@@ -46,7 +46,7 @@
       const display = ticks ? ticks.length >= 3 && code.includes("\n") : dollarBlock != null || bracketBlock != null;
       let body = ticks ? (display ? code.replace(/^[\w+-]*\r?\n/, "") : code) : dollarBlock ?? dollarInline ?? bracketBlock ?? parenInline;
       if (ticks && display) body = dedentFence(body, whole, offset);
-      values.push({ raw, text: body, code: !!ticks, display });
+      values.push({ raw, text: body, code: !!ticks, display, at: offset });
       return prefix + (values.length - 1) + (blocks && display ? "B" : "I") + "\uE001";
     });
     return { prefix, text: masked, values, inline: new RegExp(prefix + "(\\d+)I\\uE001", "g"), blocks: new RegExp(prefix + "(\\d+)B\\uE001", "g") };
@@ -85,7 +85,24 @@
     return s;
   }
 
+  /* A heading keeps its number apart from its text, yet some models repeat it there (num "6", text "6. Conclusion").
+     Same rule as easyread/headings.py. */
+  PR.headingText = function (num, text) {
+    text = String(text || "");
+    num = String(num || "").trim().replace(/\.$/, "");
+    if (!num) return text;
+    // "A" and "I" can also start a title ("A Study of …"), so a lone letter needs punctuation after it
+    const gap = /^[A-Za-z]$/.test(num) ? "[.．、:：)]\\s*" : "(?:[.．、:：)]\\s*|\\s+)";  // i18n-ok
+    return text.replace(new RegExp("^\\s*(\\**)" + num.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + gap + "(?=[^\\s\\d*.])"), "$1");
+  };
+  /* "6 Conclusion" for places that show one line of plain text */
+  PR.headingLabel = (h) => (h.num ? h.num + " " : "") + PR.plain(PR.headingText(h.num, PR.textFor(h.id) || h.zh || h.en));
+
   PR.unlink = (text) => String(text || "").replace(/(?<!\\)\[((?:\\.|[^\]\\\n])+)\]\(#[^)\s]*\)/g, (m, words) => words.replace(/\\([\[\]\\])/g, "$1"));
+
+  /* The formulas in a text: [{ tex, raw, at }], at being where raw starts */
+  PR.mathOf = (text) => tokens(String(text || ""), false).values.filter((v) => v.link == null && !v.code)
+    .map((v) => ({ tex: v.display ? v.text.trim() : v.text, raw: v.raw, at: v.at }));
 
   PR.tex = function (tex, display) {
     const key = (display ? "D" : "I") + tex;

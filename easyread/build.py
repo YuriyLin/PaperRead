@@ -13,7 +13,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import i18n
+from . import headings, i18n
 from .config import WEB
 from .store import Workspace
 
@@ -377,9 +377,9 @@ def _prerender_paper(paper: dict, reader: dict, images: dict, mobile: bool = Fal
         if btype == "heading":
             level = b.get("level", 1)
             tag = "h2" if level == 1 else "h3"
-            zh = edits.get(bid, {}).get("zh") or b.get("zh") or b.get("en") or ""
+            zh = headings.title(b.get("num"), edits.get(bid, {}).get("zh") or b.get("zh") or b.get("en") or "")
             num = f'<span class="num">{htmllib.escape(b["num"])} </span>' if b.get("num") else ""
-            en_title = f'<span class="en-title" lang="en">{_inline_md(b["en"], math_map, ref_ids)}</span>' if (b.get("en") and b.get("zh")) else ""
+            en_title = f'<span class="en-title" lang="en">{_inline_md(headings.title(b.get("num"), b["en"]), math_map, ref_ids)}</span>' if (b.get("en") and b.get("zh")) else ""
             parts.append(f'<section class="blk blk-heading h{level}" id="b-{bid}" data-id="{bid}"><{tag} class="zh" data-key="{bid}">{num}<span>{_inline_md(zh, math_map, ref_ids)}</span>{en_title}</{tag}></section>')
 
         elif btype == "para":
@@ -510,7 +510,7 @@ def build(ws: Workspace, out: Path | None = None, assets: Path | None = None, ex
             images[rel] = f"{assets.name}/{dst.name}"
         else:
             images[rel] = _data_uri(src, "image/webp")
-    data = {n: ws.load(n) for n in ("discussion", "reader", "layout", "item")}
+    data = {n: ws.load(n) for n in ("discussion", "reader", "layout", "item", "symbols")}
     # Keep stickers already placed in the standalone reader available offline.
     catalog = json.loads((WEB / "stickers" / "sticker-manifest.json").read_text(encoding="utf-8"))
     used = {s.get("assetId") for s in data["reader"].get("stickers", {}).values() if not s.get("deleted")}

@@ -220,14 +220,14 @@
       const tag = (b.level || 1) === 1 ? "h2" : "h3";
       const en = PR.isEnKey(b.id);
       return "<" + tag + ' class="zh' + (en ? ' en-main" lang="en"' : '"') + ' data-key="' + b.id + '">' + (b.num ? '<span class="num">' + PR.esc(b.num) + "</span>" : "") +
-        "<span>" + PR.md(PR.textFor(b.id), PR.footnoteOptions ? PR.footnoteOptions(b.id) : undefined) + "</span>" + staleTag(b.id) +
-        (b.en && !en ? '<span class="en-title" lang="en">' + PR.md(b.en, { cite: false, xref: false }) + "</span>" : "") + "</" + tag + ">";
+        "<span>" + PR.md(PR.headingText(b.num, PR.textFor(b.id)), PR.footnoteOptions ? PR.footnoteOptions(b.id) : undefined) + "</span>" + staleTag(b.id) +
+        (b.en && !en ? '<span class="en-title" lang="en">' + PR.md(PR.headingText(b.num, b.en), { cite: false, xref: false }) + "</span>" : "") + "</" + tag + ">";
     },
     para: (b) => (b.role === "footnote" ? '<span class="footnote-label"><sup>' + PR.esc(b.num || "") + "</sup></span>" : "") + zhDiv(b.id) + enIfZh(b.id, b.en),
     list(b) {
       const tag = b.ordered ? "ol" : "ul";
       const items = Array.isArray(b.items) ? b.items : [];
-      return "<" + tag + ">" + items.map((it, i) => "<li>" + zhDiv(b.id + "#" + i) + enIfZh(b.id + "#" + i, it && it.en) + "</li>").join("") + "</" + tag + ">";
+      return "<" + tag + ">" + items.map((it, i) => '<li><div class="list-text">' + zhDiv(b.id + "#" + i) + enIfZh(b.id + "#" + i, it && it.en) + "</div></li>").join("") + "</" + tag + ">";
     },
     math: (b) => '<div class="math-row"><div class="math-body" tabindex="0" role="button" aria-label="' + PR.t("公式，點選可選擇螢光筆或底線") + '">' + PR.tex(b.tex, true) + "</div>" + (b.tag ? '<div class="math-tag">(' + PR.esc(b.tag) + ")</div>" : "") + "</div>",
     table(b) {

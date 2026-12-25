@@ -30,14 +30,15 @@
     ["edit", PR.t("改譯文"), true, PR.t("段落操作條裡的“改譯文”（也可以雙擊段落）")],
     ["en", PR.t("展開英文原文"), true, PR.t("段落操作條裡的“原文”")],
     ["pages", PR.t("原頁面板"), true, PR.t("右上角“原頁”，對照 PDF 原頁")],
+    ["formulaLens", PR.t("公式透視"), true, PR.t("指著公式裡的符號看它的意思、在全文標出同一個符號；公式旁的按鈕把整條公式拆開說明")],
     ["retranslate", PR.t("讓模型重譯一段"), false, PR.t("會花 token，容易誤點，預設關；開了之後在段落的“⋯”選單裡")],
     ["autohide_tabs", PR.t("自動隱藏多標籤頁"), false, PR.t("移出標籤列時自動收合，滑鼠移至頂部邊緣時滑出，提供更開闊的閱讀視野")],
   ];
   /* [id, 名字, 預設鍵, 分組, 依賴的功能] */
   PR.KEY_ACTIONS = [
+    ["palette", PR.t("全域搜尋與指令面板"), "mod+k", PR.t("全域")],
     ["research", PR.t("研究"), "r", PR.t("面板")],
     ["inkToggle", PR.t("切換手寫"), "w", PR.t("手寫工具")], ["inkEraser", PR.t("切換橡皮擦"), "x", PR.t("手寫工具")],
-    ["stickerToggle", PR.t("貼紙素材庫"), "s", PR.t("手寫工具")],
     ["next", PR.t("下一段"), "j", PR.t("閱讀")], ["prev", PR.t("上一段"), "k", PR.t("閱讀")],
     ["mode", PR.t("單語 / 雙語"), "b", PR.t("閱讀")], ["toc", PR.t("目錄"), "t", PR.t("閱讀")],
     ["fontUp", PR.t("字號變大"), "=", PR.t("閱讀")], ["fontDown", PR.t("字號變小"), "-", PR.t("閱讀")], ["fontReset", PR.t("恢復預設字號"), "0", PR.t("閱讀")],
@@ -51,7 +52,7 @@
   const DEF_KEYS = Object.fromEntries(PR.KEY_ACTIONS.map(([id, , k]) => [id, k]));
   const DEF_FEATURES = Object.fromEntries(PR.FEATURES.map(([id, , on]) => [id, on]));
   const avoidInkKeyConflicts = keys => {
-    for (const id of ["inkToggle", "inkEraser", "stickerToggle"]) {
+    for (const id of ["inkToggle", "inkEraser"]) {
       if (keys[id] && Object.entries(keys).some(([other, key]) => other !== id && key === keys[id])) keys[id] = "";
     }
     return keys;
@@ -63,14 +64,27 @@
   PR.keymap = avoidInkKeyConflicts(Object.assign({}, DEF_KEYS, PR.ls.get("easyread-keys", {})));
 
   PR.feature = (id) => (PR.features[id] != null ? Boolean(PR.features[id]) : Boolean(DEF_FEATURES[id]));
-  const show = (k) => (!k ? "" : k === " " ? PR.t("空格") : k.length === 1 ? k.toUpperCase() : k);
+  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || "");
+  /* 組合鍵（目前只用於全域搜尋）："mod+k"、"mod+shift+p"；mod 在 macOS 是 ⌘，其他平台是 Ctrl */
+  PR.keyCombo = (e) => {
+    if (!e || !(e.ctrlKey || e.metaKey) || ["Shift", "Control", "Alt", "Meta"].includes(e.key)) return "";
+    const base = e.key === " " ? "space" : String(e.key || "").toLowerCase();
+    return ["mod", e.altKey && "alt", e.shiftKey && "shift", base].filter(Boolean).join("+");
+  };
+  const showCombo = (k) => {
+    const parts = k.split("+"), base = parts.pop();
+    const keyLabel = base === "space" ? PR.t("空格") : base.length === 1 ? base.toUpperCase() : base;
+    const mods = parts.map((m) => (m === "mod" ? (isMac ? "⌘" : "Ctrl") : m === "alt" ? (isMac ? "⌥" : "Alt") : m === "shift" ? (isMac ? "⇧" : "Shift") : m));
+    return isMac ? mods.join("") + keyLabel : mods.concat(keyLabel).join("+");
+  };
+  const show = (k) => (!k ? "" : k === " " ? PR.t("空格") : k.includes("+") && k.length > 1 ? showCombo(k) : k.length === 1 ? k.toUpperCase() : k);
   PR.keyName = show;
   PR.keyOf = (id) => (PR.keysOn ? show(PR.keymap[id]) : "");
   PR.keyAction = function (k) {
     if (!PR.keysOn) return null;
     if (k === "+") k = "=";
     if (k === "_") k = "-";
-    const a = PR.KEY_ACTIONS.find(([id, , , , need]) => PR.keymap[id] === k && (!need || PR.feature(need)));
+    const a = PR.KEY_ACTIONS.find(([id, , , , need]) => id !== "palette" && PR.keymap[id] === k && (!need || PR.feature(need)));
     return a ? a[0] : null;
   };
 

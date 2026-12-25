@@ -15,6 +15,35 @@ _REF_HEADING_RE = re.compile(
     re.I | re.M,
 )
 
+# Match standalone Table of Contents headings and TOC entry lines with trailing page numbers.
+_TOC_HEADING_RE = re.compile(
+    r"^\s*(?:table\s+of\s+contents|contents|目錄|目录)\s*$",  # i18n-ok
+    re.I | re.M,
+)
+_TOC_LINE_RE = re.compile(
+    r"(?:\.{3,}\s*[ivxlcdm\d]+\s*$|^\s*(?:chapter|part|section|appendix|\d+(?:\.\d+)*)\b.{2,90}\s+\d{1,4}\s*$)",
+    re.I,
+)
+
+# Match standalone non-reference chapter/front-matter/back-matter headings where normal translation should resume.
+_NON_REF_HEADING_RE = re.compile(
+    r"^\s*(?:"
+    r"chapter\s+(?:\d+|[IVXLC]+)(?:\s*[:.\-–—]\s*\S.*)?|"
+    r"part\s+(?:\d+|[IVXLC]+)(?:\s*[:.\-–—]\s*\S.*)?|"
+    r"(?:acknowledg(?:e)?ments?|preface|foreword|introduction|epilogue|afterword|index|glossary|about\s+the\s+author)|"
+    r"致[謝谢]|序言|前言|導論|导论|索引|"  # i18n-ok
+    r"第[一二三四五六七八九十百\d]+[章部篇](?:\s*[:：.\-–—]?\s*\S.*)?"  # i18n-ok
+    r")\s*$",
+    re.I | re.M,
+)
+
+_BIB_SIGNAL_RE = re.compile(
+    r"(?:doi:|arxiv:|https?://|www\.|\bpp\.\s*\d|\bvol\.\s*\d|\bno\.\s*\d|"
+    r"\beds?\.|\bet\s+al\.|proceedings|journal|isbn|issn|university\s+press|"
+    r"conference|symposium|transactions)",
+    re.I,
+)
+
 # Match standalone Appendix / Supplementary headings where normal LLM translation resumes.
 _APPENDIX_HEADING_RE = re.compile(
     r"^\s*(?:"
@@ -79,6 +108,55 @@ def _find_first_appendix(text: str) -> re.Match | None:
     return None
 
 
+def _looks_like_toc_page(text: str) -> bool:
+    if _TOC_HEADING_RE.search(text):
+        return True
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    return sum(1 for ln in lines if _TOC_LINE_RE.search(ln)) >= 3
+
+
+def _is_non_ref_heading(line: str) -> bool:
+    stripped = line.strip()
+    if not stripped or len(stripped) > 80:
+        return False
+    if _YEAR_IN_LINE_RE.search(stripped):
+        return False
+    return bool(_NON_REF_HEADING_RE.match(stripped))
+
+
+def _find_ref_exit(text: str) -> re.Match | None:
+    candidates: list[re.Match] = []
+    app_m = _find_first_appendix(text)
+    if app_m:
+        candidates.append(app_m)
+    for m in _NON_REF_HEADING_RE.finditer(text):
+        if _is_non_ref_heading(m.group(0)):
+            candidates.append(m)
+            break
+    if not candidates:
+        return None
+    return min(candidates, key=lambda m: m.start())
+
+
+def _looks_like_ref_content(text: str) -> bool:
+    if _looks_like_toc_page(text):
+        return False
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip() and not _REF_HEADING_RE.match(ln.strip())]
+    if not lines:
+        return False
+    marker_hits = 0
+    bib_hits = 0
+    for ln in lines:
+        if (_BRACKET_NUM_RE.match(ln) or _BRACKET_ALPHA_RE.match(ln)
+                or _DOT_NUM_RE.match(ln) or _AUTHOR_START_RE.match(ln)):
+            marker_hits += 1
+        if _YEAR_IN_LINE_RE.search(ln) or _BIB_SIGNAL_RE.search(ln):
+            bib_hits += 1
+    if len(lines) <= 4:
+        return (marker_hits >= 1 or bib_hits >= 1) and not _is_non_ref_heading(lines[0])
+    return marker_hits >= 2 or (marker_hits >= 1 and bib_hits >= 2) or (bib_hits >= 3 and (bib_hits / len(lines)) >= 0.18)
+
+
 def _read_stripped_page(ws: Workspace, page_n: int) -> str:
     path = ws.root / "extract" / f"page-{page_n:03d}.txt"
     if not path.is_file():
@@ -107,26 +185,42 @@ def analyze_paper(ws: Workspace, pages: list[int] | None = None) -> PagePlan:
     plan = PagePlan()
     in_refs = False
     start_from = 1 if total_pages <= 1 else 2
+    page_texts = {p: _read_stripped_page(ws, p) for p in range(1, total_pages + 1)}
 
     for p in range(1, total_pages + 1):
-        text = _read_stripped_page(ws, p)
+        text = page_texts[p]
         if not in_refs:
+            if _looks_like_toc_page(text):
+                continue
             ref_m = _REF_HEADING_RE.search(text) if p >= start_from else None
             if not ref_m:
                 continue
-            if plan.ref_start_page is None:
-                plan.ref_start_page = p
             prose_before = text[:ref_m.start()].strip()
             after_ref = text[ref_m.end():]
-            app_m = _find_first_appendix(after_ref)
-            if app_m:
-                ref_part = after_ref[:app_m.start()].strip()
-                prose_after = after_ref[app_m.start():].strip()
-                in_refs = False
+            exit_m = _find_ref_exit(after_ref)
+            if exit_m:
+                ref_part = after_ref[:exit_m.start()].strip()
+                prose_after = after_ref[exit_m.start():].strip()
+                next_in_refs = False
             else:
                 ref_part = after_ref.strip()
                 prose_after = ""
-                in_refs = True
+                next_in_refs = True
+            if ref_part:
+                if not _looks_like_ref_content(ref_part):
+                    continue
+            else:
+                lookahead = ""
+                for nxt in range(p + 1, min(total_pages, p + 2) + 1):
+                    cand = page_texts.get(nxt, "").strip()
+                    if cand:
+                        lookahead = cand
+                        break
+                if not lookahead or not _looks_like_ref_content(lookahead):
+                    continue
+            if plan.ref_start_page is None:
+                plan.ref_start_page = p
+            in_refs = next_in_refs
             llm_parts = [part for part in (prose_before, prose_after) if part]
             llm_text = "\n\n".join(llm_parts).strip()
             if ref_part:
@@ -144,24 +238,29 @@ def analyze_paper(ws: Workspace, pages: list[int] | None = None) -> PagePlan:
                 else:
                     plan.pure_ref_pages.append(p)
         else:
-            app_m = _find_first_appendix(text)
-            if app_m:
-                ref_part = text[:app_m.start()].strip()
-                prose_after = text[app_m.start():].strip()
+            if not text.strip():
+                continue
+            exit_m = _find_ref_exit(text)
+            if exit_m:
+                ref_part = text[:exit_m.start()].strip()
+                prose_after = text[exit_m.start():].strip()
                 in_refs = False
-                if ref_part:
+                if ref_part and _looks_like_ref_content(ref_part):
                     plan.ref_segments[p] = _clean_ref_text(ws, p, ref_part)
-                if p in wanted:
-                    if prose_after:
-                        plan.split_pages[p] = {
-                            "llm_text": prose_after,
-                            "prose_before": "",
-                            "prose_after": prose_after,
-                            "ref_text": plan.ref_segments.get(p, ""),
-                        }
-                    else:
-                        plan.pure_ref_pages.append(p)
+                    if p in wanted:
+                        if prose_after:
+                            plan.split_pages[p] = {
+                                "llm_text": prose_after,
+                                "prose_before": "",
+                                "prose_after": prose_after,
+                                "ref_text": plan.ref_segments.get(p, ""),
+                            }
+                        else:
+                            plan.pure_ref_pages.append(p)
             else:
+                if not _looks_like_ref_content(text):
+                    in_refs = False
+                    continue
                 ref_part = text.strip()
                 if ref_part:
                     plan.ref_segments[p] = _clean_ref_text(ws, p, ref_part)

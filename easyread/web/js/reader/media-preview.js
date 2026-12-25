@@ -27,15 +27,15 @@
       const bodyRows = compact ? rows.slice(0, 4) : rows;
       const groups = typeof PR.tableGroupRows === "function" ? PR.tableGroupRows(bodyRows) : new Set();
       const cells = (rs, tag, isBody) => rs.map((r, rIdx) => "<tr" + (isBody && groups.has(rIdx) ? ' class="tbl-group"' : "") + ">" + r.map((c, i) => "<" + tag + cellAttr(c, tag === "th", i) + ">" + PR.md(String(c ?? ""), { cite: false, xref: false }) + "</" + tag + ">").join("") + "</tr>").join("");
-      return '<div class="media-table-scroll"' + (compact ? "" : ' tabindex="0"') + "><table><thead>" + cells(head, "th", false) + "</thead><tbody>" + cells(bodyRows, "td", true) + "</tbody></table></div>" + (compact || !PR.tableNotesHtml ? "" : PR.tableNotesHtml(notes, b));
+      return '<div class="media-table-scroll"' + (compact ? "" : ' tabindex="0"') + "><table><thead>" + cells(head, "th", false) + "</thead><tbody>" + cells(bodyRows, "td", true) + "</tbody></table></div>" + (bodyRows.length < rows.length ? '<p class="media-more">' + PR.t("另有 {n} 列，點連結看完整表格", { n: rows.length - bodyRows.length }) + "</p>" : "") + (compact || !PR.tableNotesHtml ? "" : PR.tableNotesHtml(notes, b));
     }
     return '<p class="media-empty">' + PR.t("表格位於原文第 {n} 頁", { n: b.page || "?" }) + "</p>";
   }
-  function html(ref) {
+  function html(ref, compact) {
     const b = resolve(ref);
     if (!b) return '<p class="media-empty">' + PR.t("這張圖表已變化或移除，請重新關聯") + "</p>" + (ref.page ? '<button class="btn sm" data-media-page="' + Number(ref.page) + '">' + PR.t("檢視原頁") + "</button>" : "");
     let content;
-    if (b.type === "table") content = tableHtml(b);
+    if (b.type === "table") content = tableHtml(b, compact);
     else if (b.src) content = '<div class="media-image"><img src="' + PR.esc(PR.imageUrl(b.src)) + '" alt="' + PR.esc(label(b)) + '" decoding="async"><span class="media-image-error" hidden>' + PR.t("圖片未能載入，請檢視原頁") + "</span></div>";
     else content = '<p class="media-empty">' + PR.t("尚無影象，可檢視 PDF 原頁") + "</p>";
     const cropBtn = b.type === "figure" && PR.store && PR.store.mode === "server" && PR.cropFigure
@@ -51,7 +51,7 @@
     if (!b) return;
     const pinBtn = b.type === "figure" && PR.pinDockFigure
       ? '<button class="btn sm" data-dock-pin="' + PR.esc(b.id) + '">' + PR.t("在側欄開啟") + "</button>" : "";
-    PR.popover(anchor, '<div class="media-hover"><div class="media-title">' + PR.esc(label(b)) + "</div>" + html(reference(b)) + pinBtn + "</div>", { wide: true });
+    PR.popover(anchor, '<div class="media-hover"><div class="media-title">' + PR.esc(label(b)) + "</div>" + html(reference(b), true) + pinBtn + "</div>", { wide: true });
   }
   document.addEventListener("click", (e) => {
     const pin = e.target.closest("[data-dock-pin]");

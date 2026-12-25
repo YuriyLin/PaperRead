@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .. import chat_models, config, engines, usage
+from .. import chat_models, config, engines, headings, usage
 from ..i18n import tr
 from ..store import write_json_atomic
 from . import tasks, obsidian_export
@@ -159,7 +159,7 @@ def _format_blocks(blocks: list[dict[str, Any]], max_chars: int | None = None) -
         if kind == "references":
             continue
         if kind == "heading":
-            section = " ".join(str(block.get(k) or "").strip() for k in ("num", "en", "zh")).strip() or section
+            section = headings.label(block, "en", "zh") or section
             lines.append(f"\n[章節標題 p.{block.get('page') or '?'}] {section}")
             continue
         content = [str(block.get(k) or "").strip() for k in ("en", "caption_en", "tex")]

@@ -5,6 +5,7 @@
   discussion.json  翻譯方寫：解釋、問答、回覆、原文核對提示
   reader.json      只由頁面經 /api/.../ops 寫：使用者改的譯文、筆記、劃線、論文筆記、進度
   item.json        只由頁面經 /api/items 寫：標籤、閱讀狀態、星標、開啟時間
+  symbols.json     公式透視的後臺任務寫：符號的意思與公式說明（formula_symbols.py）
 """
 from __future__ import annotations
 
@@ -301,6 +302,14 @@ def apply_ops(reader: dict, ops: list[dict]) -> list[str]:
             else:
                 stickers[sid] = {**cur, "id": sid, "deleted": True, "updated": at}
             applied.append(f"sticker:{sid}")
+        elif kind == "symbol_note":  # the reader's own wording for a formula symbol; empty restores the generated one
+            key = str(op.get("key") or "")
+            if not key or len(key) > 240:
+                continue
+            own = reader.setdefault("symbol_notes", {})
+            if _newer(at, (own.get(key) or {}).get("at")):
+                own[key] = {"text": str(op.get("text") or "").strip()[:400], "at": at}
+                applied.append(f"symbol_note:{key}")
         elif kind == "paper_note":
             cur = reader.get("paper_note") or {}
             if _newer(at, cur.get("at")):
@@ -322,7 +331,7 @@ def apply_ops(reader: dict, ops: list[dict]) -> list[str]:
 class Workspace:
     """一篇論文的目錄。"""
 
-    PARTS = ("paper", "discussion", "reader", "layout", "item")
+    PARTS = ("paper", "discussion", "reader", "layout", "item", "symbols")
 
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
@@ -358,7 +367,7 @@ class Workspace:
         return path
 
     def load(self, name: str):
-        defaults = {"reader": empty_reader(), "discussion": empty_discussion(), "layout": {}, "item": {}, "job": {}, "chat": {"messages": []}}
+        defaults = {"reader": empty_reader(), "discussion": empty_discussion(), "layout": {}, "item": {}, "job": {}, "chat": {"messages": []}, "symbols": {}}
         path = self.root / f"{name}.json"
         try:
             return read_json(path, defaults.get(name))

@@ -255,6 +255,11 @@ class Jobs:
         job = {"id": "j" + uuid4().hex, "kind": kind, "pid": pid, "state": "queued", "message": tr("排隊中"),
                "done": 0, "total": 0, "at": now_iso(), **kw}
         with self.lock:
+            if kind == "formula-symbols":  # asking again, or from a second window, joins the lookup under way
+                active = next((j for j in self.recent if j["kind"] == kind and j["pid"] == pid and j["state"] in ("queued", "running")
+                               and (j.get("scope"), j.get("key")) == (kw.get("scope"), kw.get("key"))), None)
+                if active:
+                    return self._public(active)
             self.recent = ([job] + self.recent)[:50]
         cancel_evt = self.small_cancels.setdefault(job["id"], threading.Event())
         if kind == "smart-annotate":
@@ -266,7 +271,12 @@ class Jobs:
             except Exception:
                 pass
         self.small.put(job)
-        return job
+        return self._public(job) if kind == "formula-symbols" else job
+
+    @staticmethod
+    def _public(job: dict) -> dict:
+        """What the page sees: the looked-up symbol list is the worker's input and too large to poll."""
+        return {k: v for k, v in job.items() if k != "request"}
 
     def cancel_small(self, job_id: str) -> bool:
         """取消仍在執行的小任務；已寫入的候選會保留。"""
@@ -286,7 +296,7 @@ class Jobs:
 
     def small_status(self, pid: str | None = None) -> list[dict]:
         with self.lock:
-            return [dict(j) for j in self.recent if not pid or j["pid"] == pid]
+            return [self._public(j) for j in self.recent if not pid or j["pid"] == pid]
 
     def busy(self) -> bool:
         """還有整篇翻譯或小任務沒做完（關頁自動退出時要等它們）。"""
@@ -301,6 +311,11 @@ class Jobs:
             ws = self.lib.ws(job["pid"])
             if not ws:
                 job["state"], job["message"] = "error", tr("文獻已移除，無法執行任務")
+                with self.lock:
+                    self.small_cancels.pop(job["id"], None)
+                if job.get("kind") == "smart-annotate":  # otherwise the task monitor shows it as queued forever
+                    from .research import tasks as rtasks
+                    rtasks.update_external(job["id"], state="failed", phase="failed", message=job["message"])
                 continue
             cancel = self.small_cancels.setdefault(job["id"], threading.Event())
             job["state"], job["message"] = "running", tr("模型思考中")
@@ -349,9 +364,24 @@ class Jobs:
                     )
                     job["result"] = result
                     job["done"] = job.get("total", 0)
+                elif job["kind"] == "formula-symbols":
+                    from . import formula_symbols
+
+                    def on_symbols(done_chunks: int, total_chunks: int) -> None:
+                        with self.lock:
+                            job.update(done=done_chunks, total=total_chunks)
+
+                    job["result"] = formula_symbols.generate(ws, job["request"], model_id=job.get("model", ""),
+                                                             cancel=cancel, on_progress=on_symbols)
                 if cancel.is_set():
                     raise Cancelled()
                 job["state"], job["message"] = "done", tr("完成")
+                if job.get("kind") in ("retranslate", "retranslate-table", "smart-annotate"):
+                    try:
+                        from .research import index as rindex
+                        rindex.schedule_sync(self.lib, paper_id=job["pid"])
+                    except Exception:
+                        pass
                 if job.get("kind") == "smart-annotate":
                     try:
                         from .research import tasks as rtasks

@@ -98,7 +98,7 @@ def submit(kind: str, runner, retry_failed: bool = False, *, scope: str = "", on
             with _LOCK:
                 if cancel.is_set():
                     task.update(state="cancelled", phase="cancelled", result_state="cancelled",
-                                message=tr("工作已取消"), stage_label=tr("工作已取消"))
+                                message=tr("工作已取消"), stage_label=tr("工作已取消"), updated=time.time())
                 else:
                     task.update(state="failed", phase="failed", result_state="failed",
                                 error_reason=str(error)[:500],
