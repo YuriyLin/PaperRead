@@ -119,3 +119,13 @@ test("MinerU settings render and collect correctly", async () => {
   assert.ok(guideBody.innerHTML.includes('id="mineruAgentCopyBtn"'));
   assert.ok(guideBody.innerHTML.includes("npx skills add opendatalab/MinerU --skill mineru --global --yes"));
 });
+
+test("a service that left the short list is still shown once for existing settings", () => {
+  const PR = { t: (k) => k, esc: String, opt: () => "" };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../easyread/web/js/common/settings-api.js"), "utf8"), { window: { PR } });
+  const p = (id, name) => ({ id, name, base_url: "https://example.test/v1", key: true, models: [] });
+  const s = { presets: [p("qwen", "Qwen"), p("dashscope", "Old Qwen")], api_choices: ["qwen"], cfg: { openai: {} } };
+  const html = (preset) => PR.apiForm.html(s, { preset, base_url: "", api: "chat", model: "m" }, { keyProp: "key" });
+  assert.equal(html("dashscope").split("Old Qwen").length - 1, 1);
+  assert.ok(!html("qwen").includes("Old Qwen"));
+});

@@ -16,7 +16,7 @@
     },
     value(st, m) { return st.chatOptions.reasoning_effort || m.reasoning_effort || ""; },
     /* 不傳 --effort 時模型實際用的檔位：Codex 看 config.toml / 模型自帶預設；Claude Code 看 effortLevel，
-       沒設就按官方文件（Opus / Sonnet 5.5 是中，Opus 4.7 是很高，其餘是高）。API 模型由服務方決定，不知道就空 */
+       沒設就按官方文件（Opus / Sonnet 5.5、5.6 是中，Opus 4.7 是很高，其餘是高）。API 模型由服務方決定，不知道就空 */
     fallback(st, m) {
       const cat = (st.catalog || {})[m.engine] || {};
       if (cat.configured_reasoning) return cat.configured_reasoning;
@@ -26,7 +26,7 @@
       if (m.engine !== "claude") return "";
       const hit = (cat.models || []).find((x) => x.id === m.model);
       const actual = (hit && hit.actual) || (m.model ? "" : cat.default) || m.label || "";
-      return /(opus|sonnet) 5\.5/i.test(actual) ? "medium" : /opus 4\.7/i.test(actual) ? "xhigh" : "high";
+      return /(opus|sonnet) 5\.[56]/i.test(actual) ? "medium" : /opus 4\.7/i.test(actual) ? "xhigh" : "high";
     },
     effective(st, m) { return this.value(st, m) || this.fallback(st, m); },
     /* 模型按鈕上的字尾：顯示實際生效的檔位 */

@@ -1,12 +1,16 @@
 """OpenAI 相容介面的兩種格式（chat / responses）、去掉 temperature 重試、模型列表。  python -m unittest tests.test_openai_api"""
 import json
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
 
-from easyread import openai_api
+from easyread import config, engines, openai_api, presets, settings_api
 
 SEEN = []
+AUTH = []
 
 
 class FakeAPI(BaseHTTPRequestHandler):
@@ -24,11 +28,14 @@ class FakeAPI(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("User-Agent", "").startswith("Python-urllib"):  # 像 Cloudflare 那樣攔預設 UA（#10）
             return self._send(403, b"error code: 1010", "text/plain")
+        if self.path.startswith("/locked/"):
+            return self._send(401, {"error": {"message": "Incorrect \"key\"", "type": "invalid_request_error"}})
         self._send(200, {"object": "list", "data": [{"id": "b-model"}, {"id": "a-model"}]})
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         SEEN.append((self.path, body))
+        AUTH.append(self.headers.get("Authorization"))
         if not self.headers.get("x-opencode-session"):  # 像 OpenCode Go 那樣要求會話 ID（#10）
             return self._send(400, {"type": "error", "error": {"type": "MissingSessionID"}})
         if body.get("model") == "slow":
@@ -91,6 +98,57 @@ class OpenAIApiTest(unittest.TestCase):
 
     def test_models(self):
         self.assertEqual(openai_api.models({"base_url": self.base + "/"}), ["a-model", "b-model"])
+
+    def test_anthropic_model_list_asks_for_every_model(self):
+        with mock.patch.object(openai_api.http, "urlopen", side_effect=OSError("offline")) as opened:
+            for base in ("https://api.anthropic.com/v1", "https://api.openai.com/v1"):
+                with self.assertRaises(engines.EngineError):
+                    openai_api.models({"base_url": base, "api_key": "k"})
+        self.assertEqual([c.args[0].full_url for c in opened.call_args_list],
+                         ["https://api.anthropic.com/v1/models?limit=1000", "https://api.openai.com/v1/models"])
+
+    def test_model_list_errors_are_readable(self):
+        locked = self.base.replace("/v1", "/locked")
+        with self.assertRaises(engines.EngineError) as no_key:
+            openai_api.models({"base_url": locked})
+        self.assertIn("API Key", str(no_key.exception))
+        self.assertNotIn("401", str(no_key.exception))
+        with self.assertRaises(engines.EngineError) as bad_key:
+            openai_api.models({"base_url": locked, "api_key": "wrong"})
+        self.assertIn('Incorrect "key"', str(bad_key.exception))
+        self.assertNotIn("{", str(bad_key.exception))
+        with self.assertRaises(engines.EngineError):  # used to crash with UnicodeEncodeError
+            openai_api.models({"base_url": self.base, "api_key": "ｓｋ－全形"})
+        self.assertEqual(openai_api._message('{"error":{"message":"cut off he'), "cut off he")
+        self.assertEqual(openai_api._message("error code: 1010"), "error code: 1010")
+
+    def test_settings_use_the_saved_key_and_ask_for_a_missing_one(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(config, "CONFIG_PATH", Path(tmp) / "config.json"):
+            for name in ("openai", "anthropic", "qwen", "gemini"):
+                with mock.patch.object(openai_api.http, "urlopen") as opened:
+                    listed = settings_api.list_models({"preset": name, "base_url": self.base, "api_key": ""})
+                    tested = settings_api.test_engine({"engine": "openai", "openai": {"preset": name, "base_url": self.base, "model": "m", "api_key": "••••"}})
+                opened.assert_not_called()
+                for res in (listed, tested):
+                    self.assertFalse(res["ok"])
+                    self.assertIn("API Key", res["message"])
+            self.assertTrue(settings_api.list_models({"preset": "openrouter", "base_url": self.base})["ok"])
+            self.assertTrue(settings_api.list_models({"preset": "", "base_url": self.base})["ok"])
+
+            config.save({"openai": {"keys": {"gemini": "saved-key"}}})
+            AUTH.clear()
+            settings_api.test_engine({"engine": "openai", "openai": {"preset": "gemini", "base_url": self.base, "api": "chat", "model": "m", "api_key": "••••"}})
+            self.assertEqual(AUTH, ["Bearer saved-key"])
+
+    def test_qwen_choice_is_international_and_the_china_one_still_resolves(self):
+        by_id = {p["id"]: p for p in presets.PRESETS}
+        self.assertIn("qwen", presets.api_choices())
+        self.assertNotIn("dashscope", presets.api_choices())
+        self.assertIn("dashscope-intl.", by_id["qwen"]["base_url"])
+        self.assertIn("dashscope.aliyuncs.com", by_id["dashscope"]["base_url"])
+        for p in presets.PRESETS:
+            if p["models"]:
+                self.assertIn(p["model"], [m["id"] for m in p["models"]], p["id"])
 
     def test_ollama_disables_default_thinking_but_respects_explicit_choice(self):
         default = openai_api._body({"preset": "ollama", "model": "qwen3.5-4b:latest"}, "q", [], True, 0.4)

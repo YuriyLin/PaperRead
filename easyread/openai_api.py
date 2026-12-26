@@ -20,6 +20,7 @@ import uuid
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Iterator
+from urllib.parse import urlparse
 
 from . import __version__, api_diagnostics, http, usage
 from .engines import Cancelled, EngineError, OutputLimitReached
@@ -55,6 +56,8 @@ def _headers(o: dict, stream: bool = False) -> dict:
     if stream:
         h["Accept"] = "text/event-stream"
     if o.get("api_key"):
+        if not str(o["api_key"]).isascii():  # HTTP 頭只能放 ASCII：貼到全形字或說明文字時講清楚，不要當掉
+            raise EngineError(tr("API Key 含有中文或全形字元，請重新貼上"))
         h["Authorization"] = "Bearer " + o["api_key"]
     return h
 
@@ -112,8 +115,19 @@ def _open(o: dict, body: dict, stream: bool):
             raise
 
 
+def _message(detail: str) -> str:
+    """錯誤回應多半是 JSON：只留給人看的 message。detail 可能被截斷，所以不能直接解析整段。"""
+    m = re.search(r'"message"\s*:\s*"((?:[^"\\]|\\.)+)', detail)
+    if not m:
+        return detail
+    try:
+        return json.loads('"' + m.group(1) + '"', strict=False).strip() or detail
+    except ValueError:
+        return m.group(1).strip()
+
+
 def _http_error(e: urllib.error.HTTPError) -> EngineError:
-    return EngineError(tr("介面返回 {code}{hint}：{detail}", code=e.code, hint=_hint(e.code), detail=getattr(e, "detail", "")))
+    return EngineError(tr("介面返回 {code}{hint}：{detail}", code=e.code, hint=_hint(e.code), detail=_message(getattr(e, "detail", ""))))
 
 
 # ---------- 一次拿到整段（翻譯用） ----------
@@ -376,13 +390,16 @@ def models(o: dict) -> list[str]:
     base = (o.get("base_url") or "").strip().rstrip("/")
     if not base:
         raise EngineError(tr("先填介面地址"))
-    req = urllib.request.Request(base + "/models", headers=_headers(o))
+    path = "/models?limit=1000" if urlparse(base).hostname == "api.anthropic.com" else "/models"  # Anthropic 預設一頁只給 20 個
+    req = urllib.request.Request(base + path, headers=_headers(o))
     try:
         with http.urlopen(req, timeout=20) as r:
             res = json.loads(r.read())
     except urllib.error.HTTPError as e:
         e.detail = e.read(300).decode("utf-8", "replace")
         e.close()
+        if e.code in (401, 403) and not o.get("api_key"):
+            raise EngineError(tr("這個服務需要 API Key，請先填寫"))
         raise _http_error(e)
     except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
         raise EngineError(tr("連不上介面：{err}", err=e))

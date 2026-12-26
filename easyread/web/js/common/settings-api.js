@@ -18,9 +18,8 @@
   };
 
   function tiles(s, a) {
-    const choices = (s.api_choices || ["openai", "anthropic", "gemini", "deepseek", "dashscope", "openrouter", "ollama", "lmstudio"]).slice();
+    const choices = (s.api_choices || ["openai", "anthropic", "gemini", "deepseek", "qwen", "openrouter", "ollama", "lmstudio"]).slice();
     const legacy = a.preset && !choices.includes(a.preset) ? a.preset : "";
-    if (legacy) choices.push(legacy);
     const option = (id) => {
       const p = preset(s, id);
       if (!p) return "";

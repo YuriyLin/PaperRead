@@ -40,10 +40,15 @@ def _build(tr) -> list[dict]:
         {"id": "openai", "region": "intl", "name": "OpenAI", "base_url": "https://api.openai.com/v1", "model": "gpt-5.6-luna", "key": True, "free": False, "api": "responses",
          "models": [_m("gpt-5.6-luna", "GPT-5.6 Luna", tr("省成本"), True), _m("gpt-5.6-terra", "GPT-5.6 Terra", tr("均衡"), True), _m("gpt-5.6-sol", "GPT-5.6 Sol", tr("高能力"), True)],
          "key_url": "https://platform.openai.com/api-keys", "note": tr("用 Responses 介面。")},
-        {"id": "anthropic", "region": "intl", "name": "Anthropic", "base_url": "https://api.anthropic.com/v1", "model": "claude-sonnet-5", "key": True, "free": False,
-         "models": [_m("claude-sonnet-5", "Claude Sonnet 5", tr("均衡"), True), _m("claude-opus-5", "Claude Opus 5", tr("更強"), True),
-                    _m("claude-haiku-4-5-20251001", "Claude Haiku 4.5", tr("速度快、成本低"), True), _m("claude-fable-5", "Claude Fable 5", tr("高能力"), True)],
+        {"id": "anthropic", "region": "intl", "name": "Anthropic", "base_url": "https://api.anthropic.com/v1", "model": "claude-sonnet-5-6", "key": True, "free": False,
+         "models": [_m("claude-sonnet-5-6", "Claude Sonnet 5.6", tr("均衡"), True), _m("claude-opus-5-6", "Claude Opus 5.6", tr("更強"), True),
+                    _m("claude-haiku-5-5", "Claude Haiku 5.5", tr("速度快、成本低"), True), _m("claude-fable-5-2", "Claude Fable 5.2", tr("高能力"), True)],
          "key_url": "https://platform.claude.com/settings/keys", "note": tr("Claude 的 API（按量付費，和 Claude 訂閱是兩回事；有訂閱就用上面的 Claude Code）。")},
+        # 與上面的 dashscope（北京）是同一家的不同地區：地址、Key、模型名單各自獨立，所以另立一項，舊設定不受影響
+        {"id": "qwen", "region": "intl", "name": "Qwen (Alibaba Cloud)", "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "model": "qwen3.8-flash", "key": True, "free": False,
+         "models": [_m("qwen3.8-flash", "Qwen3.8-Flash", tr("便宜、能看圖"), True), _m("qwen3.7-plus", "Qwen3.7-Plus", tr("均衡、能看圖"), True),
+                    _m("qwen4-max", "Qwen4-Max", tr("最強、能看圖"), True)],
+         "key_url": "https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key", "note": tr("Alibaba Cloud 國際站（新加坡）。Key 分地區，中國站的 Key 不能用在這裡。")},
         {"id": "gemini", "region": "intl", "name": "Google Gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-3.8-flash", "key": True, "free": True,
          "models": [_m("gemini-3.8-flash", "Gemini 3.8 Flash", tr("有免費額度、能看圖"), True), _m("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", tr("有免費額度、最快"), True),
                     _m("gemini-3.1-pro-preview", "Gemini 3.1 Pro", tr("付費、最強"), True)],
@@ -77,7 +82,11 @@ PRESETS = _build(_same)
 
 # Keep the complete registry for existing configurations, but show a short list
 # when adding a new API model. Older provider IDs remain editable in the UI.
-MAINSTREAM_PRESET_IDS = ("openai", "anthropic", "gemini", "deepseek", "dashscope", "openrouter", "ollama", "lmstudio")
+MAINSTREAM_PRESET_IDS = ("openai", "anthropic", "gemini", "deepseek", "qwen", "openrouter", "ollama", "lmstudio")
+
+
+# These services return their model list without a key.
+OPEN_MODEL_LISTS = ("openrouter", "modelscope")
 
 
 def api_choices() -> list[str]:

@@ -1,7 +1,7 @@
 """設定頁的儲存類介面（POST）。server.py 按路徑轉過來，每個函式收請求體、返回要回給頁面的 JSON。"""
 from __future__ import annotations
 
-from . import answer_styles, chat_models, config, engines, langs, mineru, openai_api
+from . import answer_styles, chat_models, config, engines, langs, mineru, openai_api, presets
 from .i18n import tr
 
 
@@ -64,6 +64,12 @@ def save_chat_models(body: dict) -> dict:
     return chat_models.listing(config.load())
 
 
+def _missing_key(o: dict) -> str:
+    """內建服務一定要 Key、使用者卻還沒填：回提示文字，不必送出注定失敗的請求。"""
+    p = presets.localized(o.get("preset"))
+    return tr("請先填寫 {name} 的 API Key", name=p["name"]) if p and p["key"] and not o.get("api_key") else ""
+
+
 def test_engine(body: dict) -> dict:
     cfg = config.load()
     engine = body.get("engine") or cfg.get("engine")
@@ -71,21 +77,25 @@ def test_engine(body: dict) -> dict:
         return {"ok": False, "message": tr("沒有配置翻譯引擎（設定 → 模型）")}
     cfg["engine"] = engine
     if isinstance(body.get(engine), dict):
-        cfg.setdefault(engine, {}).update(body[engine])
+        # 頁面拿不到存過的 Key，只會送回遮罩（••••）：要換回真正的 Key 再測
+        patch = config.with_key(body[engine]) if engine == "openai" else body[engine]
+        cfg.setdefault(engine, {}).update(patch)
     elif body.get("model"):
         cfg.setdefault(engine, {})["model"] = body["model"]
         if "reasoning_effort" in body:
             cfg[engine]["reasoning_effort"] = body["reasoning_effort"]
-    return engines.test(cfg)
+    missing = _missing_key(cfg["openai"]) if engine == "openai" else ""
+    return {"ok": False, "message": missing} if missing else engines.test(cfg)
 
 
 def list_models(body: dict) -> dict:
     """設定頁“獲取模型列表”：{base_url, preset, api_key}；Key 留空或打碼時用這家已存的。"""
-    key = str(body.get("api_key") or "").strip()
-    if not key or key.startswith("••••"):
-        key = (config.load()["openai"].get("keys") or {}).get(str(body.get("preset") or ""), "")
+    o = config.with_key({"preset": str(body.get("preset") or ""), "api_key": str(body.get("api_key") or "").strip()})
+    missing = "" if o["preset"] in presets.OPEN_MODEL_LISTS else _missing_key(o)
+    if missing:
+        return {"ok": False, "message": missing}
     try:
-        return {"ok": True, "models": openai_api.models({"base_url": body.get("base_url"), "api_key": key})}
+        return {"ok": True, "models": openai_api.models({"base_url": body.get("base_url"), "api_key": o["api_key"]})}
     except engines.EngineError as e:
         return {"ok": False, "message": str(e)[:300]}
 
