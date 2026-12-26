@@ -68,7 +68,9 @@ def system_lang() -> str:
 
 def choice() -> str:
     forced = os.environ.get("EASYREAD_LANG")  # 測試、排查問題時暫時指定，優先於設定
-    if forced in CHOICES and forced != "auto":
+    if _is_zh(forced):  # "zh" was a choice of its own before; it still has to win over the settings
+        return "zh-TW"
+    if forced == "en":
         return forced
     from . import prefs
     value = (prefs.load().get("ui") or {}).get("lang")

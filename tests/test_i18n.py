@@ -67,6 +67,13 @@ class I18nTest(unittest.TestCase):
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(prefs, "load", lambda: {}):
             self.assertEqual(i18n.choice(), "zh-TW")
 
+    def test_forced_language_wins_without_reading_the_settings(self):
+        from easyread import prefs
+        with mock.patch.object(prefs, "load", side_effect=AssertionError("settings were read")):
+            for forced, want in (("zh", "zh-TW"), ("zh-TW", "zh-TW"), ("en", "en")):
+                with mock.patch.dict(os.environ, {"EASYREAD_LANG": forced}):
+                    self.assertEqual(i18n.choice(), want)
+
     def test_inject(self):
         page = '<html lang="zh-TW">\n<head><title>EasyRead</title></head>'
         self.assertNotIn("pr-i18n", i18n.inject(page, "zh"))
