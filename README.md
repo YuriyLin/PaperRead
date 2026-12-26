@@ -45,7 +45,7 @@ PaperRead 建立於 EasyRead 之上，將找論文、安排閱讀、對照原文
 | 多分頁與雙開 | 切換或並排閱讀不同論文 |
 | 雙語閱讀與原頁燈箱 | 對照原文、譯文、公式與圖表 |
 | 手寫、貼紙與文字方塊 | 自由標註、套索複選與群組 |
-| 閱讀筆記 | 以富文字或 Markdown 整理內容 |
+| 閱讀筆記 | 以格式化文字或 Markdown 整理內容 |
 
 ### 03 · Analyze & Connect
 
@@ -74,7 +74,7 @@ PaperRead 建立於 EasyRead 之上，將找論文、安排閱讀、對照原文
 | --- | --- |
 | 本機 CLI | Antigravity CLI、Claude Code、Codex CLI |
 | 雲端 API | OpenAI、Claude、Gemini、DeepSeek 等 |
-| 本地模型 | Ollama、LM Studio |
+| 本機模型 | Ollama、LM Studio |
 
 AI 並非使用 PaperRead 的必要條件。未配置模型時，文獻管理、PDF 閱讀、手寫註記與知識整理等基礎功能仍可使用；翻譯、AI 問答與分析需要模型。
 

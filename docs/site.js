@@ -1,4 +1,4 @@
-// 頂欄：滾動後加分隔線；導航高亮當前所在的區塊
+// 頂欄：捲動後加分隔線；導覽列標出目前所在的區塊
 (function () {
   var bar = document.querySelector('.topbar');
   var onScroll = function () { bar.classList.toggle('scrolled', window.scrollY > 8); };

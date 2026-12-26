@@ -208,7 +208,7 @@ PaperRead 的核心資料結構以檔案與標準 SQLite 為核心，兼顧單�
 - **`statuses`**：閱讀看板欄位定義（`id`, `label`, `color`, `position`, `builtin`）。
 - **`saved_papers`**：已收錄候選論文之延伸中繼資料、研讀計劃與所屬分類。
 - **`candidates`**：OpenAlex 與外部探索檢索出的候選池清單。
-- **`candidate_summaries`**：AI 預讀摘要快取與回收站管理。
+- **`candidate_summaries`**：AI 預讀摘要快取與回收桶管理。
 - **`keywords` & `keyword_links`**：跨論文關鍵字索引表與段落雙向參照圖譜。
 - **`cache`**：閱讀路徑（`reading-path:latest`）、心智圖與非同步背景任務狀態快取。
 

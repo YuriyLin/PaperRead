@@ -8,8 +8,8 @@
 <meta property="og:title" content="PaperRead · A more comfortable way to read papers">
 <meta property="og:description" content="Read English papers in Chinese, Japanese, Korean, Spanish, French or German, with the original page alongside. Highlight, take notes and ask AI as you read. Runs locally, free and open source.">
 <meta property="og:image" content="../images/en/hero.png">
-<link rel="alternate" hreflang="zh-CN" href="../index.html">
-<link rel="icon" href="../images/logo.svg">
+<link rel="alternate" hreflang="zh-TW" href="../index.html">
+<link rel="icon" href="../images/paperread-mark.png">
 <link rel="stylesheet" href="../site.css">
 <style>
 body { font-family: "Segoe UI", -apple-system, "Helvetica Neue", var(--sans); }
@@ -20,9 +20,9 @@ body { font-family: "Segoe UI", -apple-system, "Helvetica Neue", var(--sans); }
 <body>
 <div class="topbar"><div class="wrap">
   <header class="top">
-    <a class="brand" href="index.html"><img src="../images/logo.svg" width="30" height="30" alt=""><span>Easy<b>Read</b></span></a>
+    <a class="brand" href="index.html"><img class="mark" src="../images/paperread-mark.png" width="26" height="26" alt=""><span>Paper<b>Read</b></span></a>
     <span class="grow"></span>
-    <nav><a href="#features">Features</a><a href="#engines">Models</a><a href="#install">Install</a><a href="#faq">FAQ</a><a class="gh" href="https://github.com/Edwardxlai/PaperRead">GitHub</a><a class="lang" href="../index.html" hreflang="zh-CN">中文</a></nav>
+    <nav><a href="#features">Features</a><a href="#engines">Models</a><a href="#install">Install</a><a href="#faq">FAQ</a><a class="gh" href="https://github.com/YuriyLin/PaperRead">GitHub</a><a class="lang" href="../index.html" hreflang="zh-TW">中文</a></nav>
   </header>
 </div></div>
 
@@ -30,12 +30,12 @@ body { font-family: "Segoe UI", -apple-system, "Helvetica Neue", var(--sans); }
   <div class="hero">
     <h1>PaperRead<br>A more comfortable way<br>to <mark>read papers</mark></h1>
     <p class="sub">Import a PDF and let the Claude Code or Codex you already use, or a free model, translate it page by page in the background. Equations and tables keep their layout, the original page is always beside you, and you can highlight, take notes and ask AI as you read.</p>
-    <p class="notice">Read the English original or translate into Chinese, Japanese, Korean, Spanish, French or German. The interface supports English and Chinese; choose it separately in Settings → Reading → Language.</p>
+    <p class="notice">Read the English original or translate into Chinese, Japanese, Korean, Spanish, French or German. The interface supports English and Traditional Chinese; choose it separately in Settings → Reading → Language.</p>
     <div class="cta">
       <a class="btn primary" href="../demo/index.html">Try the demo · Chinese translation →</a>
-      <a class="btn line" href="https://github.com/Edwardxlai/PaperRead">Free download · GitHub</a>
+      <a class="btn line" href="https://github.com/YuriyLin/PaperRead">Free download · GitHub</a>
     </div>
-    <p class="note">Free and open source · Runs locally · Optional cloud-drive syncing</p>
+    <p class="note">Free and open source · Runs locally · Papers and notes stay on your computer</p>
     <figure class="shot"><img src="../images/en/hero.png" alt="English paper text and equations alongside the original PDF" loading="eager"></figure>
   </div>
 </div>
@@ -61,14 +61,14 @@ body { font-family: "Segoe UI", -apple-system, "Helvetica Neue", var(--sans); }
       <p>Your highlights aren't stuffed into every prompt. Only when you ask about “the red ones”, “underlined” or “my notes” does it look them up by color.</p>
       <div class="quote">“Which equation does each of my red-highlighted sentences correspond to?”<small>A real conversation like this is in the demo.</small></div>
     </div>
-    <figure class="shot"><img src="../images/en/chat.png" alt="English Ask AI panel with an illustrative answer about a quoted passage" loading="lazy"></figure>
+    <figure class="shot"><img src="../images/en/askAI.png" alt="Ask AI panel in the English interface, answering about a quoted passage of a Korean translation" loading="lazy"></figure>
   </div>
   <div class="row flip">
     <div class="text">
       <h3>Your language, with the original beside you</h3>
       <p>Translate into Chinese, Japanese, Korean, Spanish, French or German. The original page turns with your reading position and draws a box around the paragraph in the PDF. Unsure about an equation or table? One glance settles it.</p>
     </div>
-    <figure class="shot"><img src="../images/en/japanese.png" alt="Japanese abstract alongside the original English PDF" loading="lazy"></figure>
+    <figure class="shot"><img src="../images/en/korean.png" alt="Korean translation alongside the original English PDF" loading="lazy"></figure>
   </div>
   <div class="row">
     <div class="text">
@@ -80,7 +80,7 @@ body { font-family: "Segoe UI", -apple-system, "Helvetica Neue", var(--sans); }
       </ul>
       <p>Pick what you want and export it as Markdown for Obsidian or Notion.</p>
     </div>
-    <figure class="shot"><img src="../images/en/reading.png" alt="English highlights and notes in reading order" loading="lazy"></figure>
+    <figure class="shot"><img src="../images/en/reading.png" alt="Highlights and notes listed in reading order" loading="lazy"></figure>
   </div>
   <div class="row flip">
     <div class="text">
@@ -101,15 +101,14 @@ body { font-family: "Segoe UI", -apple-system, "Helvetica Neue", var(--sans); }
 
 <section id="engines"><div class="wrap">
   <h2>Pick your translation model</h2>
-  <p class="lead">Settings detect what's installed; “Test one sentence” tells you right away if it works. Failed pages retry automatically, and if your quota runs out it pauses and picks up later. Token usage is recorded for every translation; with a Claude subscription you also see how much of the 5-hour quota is used.</p>
+  <p class="lead">Settings detect what's installed; “Test with one sentence” tells you right away if it works. Failed pages retry automatically, and if your quota runs out it pauses and picks up later. Token usage is recorded for every translation; with a Claude subscription you also see how much of the 5-hour quota is used.</p>
   <div class="tablebox"><table class="engines">
     <tr><th>Source</th><th>What you need</th><th>Notes</th></tr>
     <tr><td><b>Claude Code</b><span class="tag">Recommended</span></td><td>Claude Code installed and logged in</td><td>No API key, uses your subscription; checks equations against the page image. Best quality</td></tr>
     <tr><td><b>Codex CLI</b></td><td>Codex installed and logged in</td><td>No API key, uses your ChatGPT account</td></tr>
-    <tr><td><b>API · China-direct</b></td><td>API key</td><td>DeepSeek, Zhipu, Alibaba Bailian, Kimi, SiliconFlow, ModelScope. Zhipu GLM-4.7-Flash and SiliconFlow's small models are free; DeepSeek costs cents per paper</td></tr>
-    <tr><td><b>API · International</b></td><td>API key</td><td>OpenAI, Anthropic, Gemini, OpenRouter, Groq, Cerebras; the last four have free tiers</td></tr>
-    <tr><td><b>API · Local</b><span class="tag">Free</span></td><td>Ollama or LM Studio installed</td><td>Fully offline. qwen3.5:9b recommended (4b for small GPUs)</td></tr>
-    <tr><td><b>API · Custom endpoint</b></td><td>URL + key</td><td>Any OpenAI-compatible API or relay; “Fetch model list” pulls the model names for you</td></tr>
+    <tr><td><b>Cloud API</b></td><td>API key</td><td>OpenAI, Anthropic, Gemini, DeepSeek, Qwen and OpenRouter; Gemini and OpenRouter have free tiers</td></tr>
+    <tr><td><b>Local models</b><span class="tag">Free</span></td><td>Ollama or LM Studio installed</td><td>Fully offline. qwen3.5:9b recommended (4b for small GPUs)</td></tr>
+    <tr><td><b>Custom API</b></td><td>URL + key</td><td>Any OpenAI-compatible API; “Fetch models” fills in the model names</td></tr>
   </table></div>
 </div></section>
 
@@ -117,24 +116,24 @@ body { font-family: "Segoe UI", -apple-system, "Helvetica Neue", var(--sans); }
   <h2>Up and running in three steps</h2>
   <p class="lead">Easiest: download the installer. No Python needed, for Windows, macOS (Apple silicon) and Linux.</p>
   <div class="steps">
-    <div><h3>Download and install</h3><p>Grab the Windows <code>.exe</code>, macOS <code>.dmg</code> or Linux <code>.AppImage</code> from <a href="https://github.com/Edwardxlai/PaperRead/releases/latest">Releases</a>; it opens in its own window. Or <a href="#run-from-source">run from source</a> (Python 3.10+).</p></div>
-    <div><h3>Choose a model</h3><p>Open Settings (top right), pick Claude Code, Codex CLI or an API (DeepSeek, Zhipu, local Ollama…), and hit “Test one sentence”.</p></div>
+    <div><h3>Download and install</h3><p>Grab the Windows <code>.exe</code>, macOS <code>.dmg</code> or Linux <code>.AppImage</code> from <a href="https://github.com/YuriyLin/PaperRead/releases/latest">Releases</a>; it opens in its own window. Or <a href="#run-from-source">run from source</a> (Python 3.10+).</p></div>
+    <div><h3>Choose a model</h3><p>Open Settings (top right), pick Claude Code, Codex CLI or an API (OpenAI, Gemini, DeepSeek, local Ollama…), and hit “Test with one sentence”.</p></div>
     <div><h3>Import a paper and read</h3><p>Drag in a PDF or paste an arXiv ID or link. Translated pages are readable right away; the rest show the original.</p></div>
   </div>
   <details>
     <summary>First launch on macOS: verification or “damaged” warnings</summary>
     <ol>
       <li><p><strong>“Developer cannot be verified” or “Apple cannot check it for malicious software”</strong>: click <strong>Done</strong> (not <strong>Move to Trash</strong>), open <strong>System Settings → Privacy &amp; Security</strong>, scroll down to the security message, and click <strong>Open Anyway</strong>. Click <strong>Open</strong> in the confirmation dialog, then enter your login password or use Touch ID when prompted.</p></li>
-      <li><p><strong>“PaperRead is damaged and can’t be opened”</strong>: download it again from the <a href="https://github.com/Edwardxlai/PaperRead/releases/latest">official PaperRead Releases</a> and drag the app into Applications. This warning can also mean the file is damaged or has been modified; it does not identify the cause by itself. Only after confirming that your copy came from that official repository and that you trust it, run the following in <strong>Terminal</strong>, then open PaperRead again. This removes the quarantine attribute; it does not repair a damaged file.</p>
+      <li><p><strong>“PaperRead is damaged and can’t be opened”</strong>: download it again from the <a href="https://github.com/YuriyLin/PaperRead/releases/latest">official PaperRead Releases</a> and drag the app into Applications. This warning can also mean the file is damaged or has been modified; it does not identify the cause by itself. Only after confirming that your copy came from that official repository and that you trust it, run the following in <strong>Terminal</strong>, then open PaperRead again. This removes the quarantine attribute; it does not repair a damaged file.</p>
         <pre><code>xattr -dr com.apple.quarantine /Applications/PaperRead.app</code></pre></li>
       <li><p><strong>Why verification may fail</strong>: the macOS package currently has an ad-hoc signature, without an Apple developer certificate or notarization, so macOS may block it. The code is open source; you can also <a href="#run-from-source">run from source</a>.</p></li>
     </ol>
     <p>If macOS says the app <strong>“will damage your computer”</strong>, or explicitly detects malware and asks you to move it to the Trash, stop the installation and do not use the steps above to bypass the warning. Follow <a href="https://support.apple.com/en-us/102445">Apple’s official guidance</a>.</p>
   </details>
   <h3 id="run-from-source">Run from source</h3>
-  <p>Requires Python 3.10+. Download the source zip from <a href="https://github.com/Edwardxlai/PaperRead/releases/latest">Releases</a> and unzip it. Double-click <code>start.cmd</code> on Windows, or run <code>./start.sh</code> from the extracted folder on macOS / Linux. Or install with pip:</p>
-  <pre><code>pip install git+https://github.com/Edwardxlai/PaperRead
-PaperRead</code></pre>
+  <p>Requires Python 3.10+. Download the source zip from <a href="https://github.com/YuriyLin/PaperRead/releases/latest">Releases</a> and unzip it. Double-click <code>start.cmd</code> on Windows, or run <code>./start.sh</code> from the extracted folder on macOS / Linux. Or install with pip:</p>
+  <pre><code>pip install git+https://github.com/YuriyLin/PaperRead
+easyread</code></pre>
 </div></section>
 
 <section id="faq" class="faq"><div class="wrap">
@@ -150,8 +149,8 @@ PaperRead</code></pre>
 
 <footer>
   <div class="wrap">Contributors: <a href="https://github.com/Wang-auspicious">@Wang-auspicious</a> · <a href="https://github.com/bisuwuss-netizen">@bisuwuss-netizen</a> · <a href="https://github.com/MeshedPoto">@MeshedPoto</a> · <a href="https://github.com/Lzy22301093">@Lzy22301093</a></div>
-  <div class="wrap">PaperRead · MIT License · <a href="https://github.com/Edwardxlai/PaperRead">GitHub</a> · Demo paper: Rafailov et al., <i>Direct Preference Optimization</i> (<a href="https://arxiv.org/abs/2305.18290">arXiv:2305.18290</a>, CC BY 4.0), Chinese translation generated by PaperRead with Claude</div>
-  <div class="wrap">Screenshots use a demonstration library. The Japanese sample translates the abstract; highlights, notes and the English AI answer are illustrative examples.</div>
+  <div class="wrap">PaperRead · MIT License · <a href="https://github.com/YuriyLin/PaperRead">GitHub</a> · Demo paper: Rafailov et al., <i>Direct Preference Optimization</i> (<a href="https://arxiv.org/abs/2305.18290">arXiv:2305.18290</a>, CC BY 4.0), Chinese translation generated by PaperRead with Claude</div>
+  <div class="wrap">Screenshots use a demonstration library. Highlights, notes and AI answers in the screenshots and the demo are examples.</div>
 </footer>
 <script src="../site.js"></script>
 </body>
