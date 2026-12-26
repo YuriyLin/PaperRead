@@ -989,6 +989,32 @@ test("Enter pressed before the results arrive opens the new first result, not th
   assert.ok(env.openTabsCalls[0].startsWith("/read/p1"));
 });
 
+test("search results draw LaTeX, and a long passage is never cut inside a formula", async () => {
+  const long = "前文".repeat(40) + "$" + String.raw`\mathcal{L}_{a} + `.repeat(6) + "x$ 之後的 VLM 模型" + "後文".repeat(300);
+  const env = createPaletteEnv({ fetchHandler: async (url) => ({ ok: true, status: 200, json: async () => (url.startsWith("/api/search?") ? {
+    papers: [{ id: "p1", title: "$X^2$-VLM: All-in-One" }],
+    hits: [{ id: "h1", paper_id: "p1", title: "$X^2$-VLM", kind: "note", snippet: "定義 $X^2$-VLM" }, { id: "h2", paper_id: "p1", title: "T", kind: "paper", snippet: long }],
+  } : {}) }) });
+  const context = { window: { PR: env.PR }, URL, katex: require("../easyread/web/vendor/katex/katex.min.js") };
+  vm.runInNewContext(readWeb("js/common/markup.js"), context);
+  env.PR.openCommandPalette("VLM");
+  await new Promise((resolve) => setTimeout(resolve, 220));
+  const html = env.cpSubNodes["#cpResults"].innerHTML;
+  assert.equal((html.match(/class="katex"/g) || []).length, 4);
+  assert.ok(!html.includes("$"));
+  assert.ok(html.includes('<span class="cp-item-sub">…<span class="katex">'));
+  assert.ok(html.includes('<mark class="cp-mark">VLM</mark>'));
+});
+
+test("the desktop tab shell loads what the palette needs to draw formulas", () => {
+  const shell = readWeb("tabs.html");
+  for (const asset of ["vendor/katex/katex.min.css", "vendor/katex/katex.min.js", "js/common/markup.js"]) assert.ok(shell.includes("/web/" + asset), asset);
+  assert.ok(shell.indexOf("katex.min.js") < shell.indexOf("markup.js"));
+  const window = { PR: {} }; // no util.js there
+  vm.runInNewContext(readWeb("js/common/markup.js"), { window, URL, katex: require("../easyread/web/vendor/katex/katex.min.js") });
+  assert.ok(window.PR.highlightSnippet("<b> $x$", [], "cp-mark").startsWith('&lt;b&gt; <span class="katex">'));
+});
+
 test("a failed search offers a retry that searches again", async () => {
   let fail = true;
   const env = createPaletteEnv({
@@ -1023,4 +1049,14 @@ test("the palette shortcut follows the one set in Settings and can be turned off
     env.dispatchKeydown(press);
     assert.equal(env.PR.isCommandPaletteOpen(), opens, JSON.stringify([saved, press]));
   }
+});
+
+test("Claude models that start at medium effort are labelled so", () => {
+  const window = { PR: { t: (s) => s, esc: (s) => s } };
+  vm.runInNewContext(readWeb("js/reader/chat-effort.js"), { window });
+  const at = (actual) => window.PR.chatEffort.fallback({ catalog: { claude: { models: [{ id: "opus", actual }] } } }, { engine: "claude", model: "opus" });
+  assert.equal(at("Claude Opus 5.5"), "medium");
+  assert.equal(at("Claude Opus 5.6"), "medium");
+  assert.equal(at("Claude Sonnet 5.6"), "medium");
+  assert.equal(at("Claude Opus 5"), "high");
 });

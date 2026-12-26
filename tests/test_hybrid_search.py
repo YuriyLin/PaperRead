@@ -17,6 +17,7 @@ import numpy as np
 from easyread import config, engines, library_search, prefs, usage
 from easyread.library import Library
 from easyread.research import index, tasks
+from easyread.research.markdown import snippet, split_text
 
 
 def _unit_vec(seed: int) -> np.ndarray:
@@ -277,6 +278,14 @@ class HybridSearchTest(unittest.TestCase):
 
         self.assertEqual(second["paper_updates"], 0)
         self.assertEqual(load_calls, [])
+
+        # an index written before passages were cut around formulas is read again once
+        db = index._db(self.lib.root)
+        db.execute("UPDATE files SET file_hash = substr(file_hash, 1, length(file_hash) - 2)")
+        db.commit()
+        db.close()
+        self.assertEqual(index.index_library(self.lib, semantic=False)["paper_updates"], 1)
+        self.assertEqual(index.index_library(self.lib, semantic=False)["paper_updates"], 0)
 
         # Updating reader.json changes versions()["reader"], triggering reload and indexing
         ws.apply_reader_ops([{"op": "paper_note", "body": "Fresh reader insight"}])
@@ -590,6 +599,42 @@ class HybridSearchTest(unittest.TestCase):
         self.assertEqual([r["source_id"] for r in index.search("β-VAE", library=self.lib)["results"]], ["p-unicode"])
         self.assertEqual([r["source_id"] for r in index.search("Schrödinger", library=self.lib)["results"]], ["p-unicode"])
         self.assertEqual([r["source_id"] for r in index.search("batch_size", library=self.lib)["results"]], ["p-unicode"])
+
+    def test_snippets_keep_formulas_whole(self):
+        formula = r"$\mathcal{L}_{total} = \sum_{i} x_{i}^{*}$"
+        self._add_paper("p_math", "Math Paper", [
+            {"id": "b1", "type": "para", "page": 1, "en": f"The **quokka** loss {formula} uses [Table 3](#tab:3)."},
+            {"id": "b2", "type": "math", "page": 1, "tex": "\\mathrm{WombatScore}=\n\\frac{a_{1}}{b}"},
+        ])
+        index.index_library(self.lib, semantic=False)
+        found = index.search("quokka", library=self.lib)["results"][0]["snippet"]
+        self.assertEqual(found, f"The quokka loss {formula} uses Table 3.")
+        found = index.search("WombatScore", library=self.lib)["results"][0]["snippet"]
+        self.assertEqual(found, r"$$\mathrm{WombatScore}= \frac{a_{1}}{b}$$")
+
+        for text in ("word " * 60 + formula + " mid" * 57 + " needle" + " tail" * 200,
+                     "needle " + "word " * 124 + formula + " tail" * 200):
+            cut = snippet(text, ["needle"])
+            self.assertIn("needle", cut)
+            self.assertIn(formula, cut)
+            self.assertLess(len(cut), 760)
+        tex = r"$P(y_{\text{true}} \mid \mathcal{C}_{\text{syc}})$"
+        text = "".join(f"第{n}句說明機率{tex}的變化。" for n in range(40))
+        self._add_paper("p_split", "Split Paper", [{"id": "b1", "type": "para", "page": 1, "zh": text}])
+        index.index_library(self.lib, semantic=False)
+        hits = index.search("說明機率", library=self.lib)["results"]
+        self.assertGreater(len(hits), 5)
+        for hit in hits:
+            self.assertNotIn("$", hit["snippet"].replace(tex, ""))
+            self.assertNotIn("\\", hit["snippet"].replace(tex, ""))
+        # text without formulas is cut exactly as before, so its vectors can be reused
+        plain = "一二三四五六七八九十" * 70
+        self.assertEqual(split_text(plain, 320), [plain[at:at + 320] for at in range(0, len(plain), 240)])
+        prices = "It costs $5 today and $10 tomorrow. " * 20
+        self.assertEqual(split_text(prices, 100)[0], prices[:100].strip())
+
+        self.assertEqual(snippet(r"caption {lang}\nWe include the simple objective", ["simple"]),
+                         r"caption {lang}\nWe include the simple objective")
 
     def test_multiple_notes_on_same_block_preserved_in_retrieve(self):
         self._add_paper(

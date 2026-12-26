@@ -14,7 +14,7 @@ from .. import config, headings, prefs
 from ..i18n import tr
 from ..log import log
 from . import store as _store
-from .markdown import chunks, parse_note, readable
+from .markdown import chunks, parse_note, readable, snippet, split_text
 from .store import index_folders, library_index_path, sha256_text, state_dir, vault_path
 
 MODEL = "intfloat/multilingual-e5-small"
@@ -447,14 +447,12 @@ def _index_one(db: sqlite3.Connection, root: Path, path: Path, relative: str, te
 
 
 def _split_chunk_text(text: str) -> list[str]:
-    cap = 320 if _contains_cjk(text) else 1050
-    step = max(1, cap - min(100, cap // 4))
-    out = []
-    for offset in range(0, len(text), step):
-        content = text[offset:offset + cap].strip()
-        if content:
-            out.append(content)
-    return out
+    return split_text(text, 320 if _contains_cjk(text) else 1050)
+
+
+def _fingerprint(versions: dict) -> str:
+    # Raise the last part when passages are cut differently, so that indexed papers are read again.
+    return f"{versions.get('paper', '')}|{versions.get('reader', '')}|2"
 
 
 def _extract_easyread_chunks(ws) -> tuple[str, str, list[tuple[str, str, str, int, str, str]]]:
@@ -521,7 +519,7 @@ def _extract_easyread_chunks(ws) -> tuple[str, str, list[tuple[str, str, str, in
 def _write_easyread_workspace(db: sqlite3.Connection, ws, encoder, force: bool = False) -> bool:
     rel = f"easyread/{ws.id}"
     versions = ws.versions() if hasattr(ws, "versions") else {}
-    fingerprint = f"{versions.get('paper', '')}|{versions.get('reader', '')}"
+    fingerprint = _fingerprint(versions)
     old = db.execute("SELECT file_hash FROM files WHERE path=?", (rel,)).fetchone()
     missing_vectors = db.execute("SELECT 1 FROM chunks WHERE path=? AND embedding IS NULL LIMIT 1", (rel,)).fetchone()
     if not force and old and old["file_hash"] == fingerprint and (not missing_vectors or encoder is None):
@@ -751,7 +749,7 @@ def index_library(library, rebuild: bool = False, semantic: bool = False, includ
                         for ws in library.all():
                             rel = f"easyread/{ws.id}"
                             versions = ws.versions() if hasattr(ws, "versions") else {}
-                            fp = f"{versions.get('paper', '')}|{versions.get('reader', '')}"
+                            fp = _fingerprint(versions)
                             old = db.execute("SELECT file_hash FROM files WHERE path=?", (rel,)).fetchone()
                             if not old or old["file_hash"] != fp:
                                 get_encoder()
@@ -1108,17 +1106,6 @@ def search(
         ranked = sorted(lexical_rows.values(), key=lambda item: item[1], reverse=True)[:limit]
         results = []
         for rd, score in ranked:
-            snippet = readable(rd["content"])
-            if len(snippet) > 700:
-                found = snippet.casefold().find(lit_fold)
-                if found < 0 and tokens:
-                    for tok in tokens:
-                        pos = snippet.casefold().find(tok.casefold())
-                        if pos >= 0:
-                            found = pos
-                            break
-                start = max(0, found - 240) if found >= 0 else 0
-                snippet = ("…" if start else "") + snippet[start:start + 640] + ("…" if start + 640 < len(snippet) else "")
             results.append({
                 "id": rd["id"],
                 "kind": rd["kind"],
@@ -1126,7 +1113,7 @@ def search(
                 "section": rd["section"],
                 "path": rd["path"],
                 "text": rd["content"],
-                "snippet": snippet,
+                "snippet": snippet(rd["content"], [literal, *tokens]),
                 "score": round(score, 5),
                 "source_id": rd["source_id"],
                 "sha256": rd["pdf_sha256"],

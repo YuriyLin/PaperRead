@@ -181,6 +181,26 @@ test("highlightSnippet renders KaTeX math formulas in excerpts while highlightin
   assert.ok(html.includes('&lt;script&gt;'));
 });
 
+test("search excerpts draw formulas in one line without links, broken placeholders or red error text", () => {
+  const PR = markup(true);
+  const show = (text, ...terms) => PR.highlightSnippet(text, terms, "cp-mark");
+  const vlm = show("這段在定義 $X^2$-VLM 的統一資料格式", "VLM");
+  assert.ok(vlm.includes('class="katex"') && !vlm.includes("$"));
+  assert.ok(vlm.includes('-<mark class="cp-mark">VLM</mark>'));
+  // the number inside a placeholder is not text of the paper
+  for (const term of ["0", "1", "I"]) {
+    const html = show("$a$ 與 $b$", term);
+    assert.equal((html.match(/class="katex"/g) || []).length, 2, term);
+    assert.ok(!/[\uE000\uE001]/.test(html), term);
+  }
+  assert.ok(/^<mark class="cp-mark"><span class="katex">/.test(show("$x_{obs}$ 為觀測值", "obs")));
+  const display = show(String.raw`$$\begin{align} a &= b \tag{3} \end{align}$$`);
+  assert.ok(display.includes('class="katex"') && !display.includes("katex-error") && !display.includes("katex-display"));
+  assert.equal(show(String.raw`$\frac{a$`, "z"), String.raw`\frac{a`);
+  assert.equal(show("見 [表 3](#tab:3) 與 [網站](https://example.com)"), "見 表 3 與 網站");
+  assert.equal(show("m<sup>2</sup> <img src=x>", "2"), 'm<sup><mark class="cp-mark">2</mark></sup> &lt;img src=x&gt;');
+});
+
 test("margin cards contain wide display math and lists without overflowing into paper text", () => {
   const PR = markup(true);
   const body = [

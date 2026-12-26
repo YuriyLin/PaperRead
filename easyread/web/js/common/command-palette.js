@@ -938,9 +938,17 @@
       const m = re.exec(str);
       re.lastIndex = 0;
       if (m && m.index > 70) {
-        display = "…" + str.slice(Math.max(0, m.index - 45), m.index + 150);
+        const formulas = typeof PR.mathOf === "function" ? PR.mathOf(str) : [];
+        let start = m.index - 45, end = m.index + (formulas.length ? 400 : 150); // TeX is longer than what it draws
+        for (const f of formulas) {
+          const stop = f.at + f.raw.length;
+          if (f.at < start && start < stop) start = f.at;
+          if (f.at < end && end < stop) end = stop;
+        }
+        display = (start ? "…" : "") + str.slice(start, end);
       }
     }
+    if (typeof PR.highlightSnippet === "function") return PR.highlightSnippet(display, tokens, "cp-mark");
     const parts = display.split(re);
     return parts.map((part, idx) => (idx % 2 === 1 ? '<mark class="cp-mark">' + esc(part) + "</mark>" : esc(part))).join("");
   }

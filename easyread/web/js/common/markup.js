@@ -2,6 +2,8 @@
    以及 [表 3](#tab:3) 這樣指向論文裡圖表、公式、章節的連結。區塊級 Markdown 由 markdown-it 解析，保留前置公式/程式碼/引用保護。 */
 (function (PR) {
   "use strict";
+  // The tab shell loads this file without util.js.
+  PR.esc = PR.esc || ((s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"));
   // 先識別程式碼、完整公式和連結，避免分段、Markdown 和表格的 | 拆壞 TeX。
   // For numeric openers, a dollar introducing another price or following prose is not a close.
   const TOKENS = new RegExp([
@@ -117,7 +119,17 @@
     return html;
   };
 
-  /* 摘要或引文高亮關鍵字，同時安全渲染 LaTeX 數學公式與程式碼 */
+  /* A formula inside one line of text: display-only commands would make KaTeX fail there. "" when it cannot be drawn. */
+  function lineMath(tex) {
+    const html = PR.tex(tex.trim()
+      .replace(/\\(?:tag\*?|label)\s*\{[^{}]*\}/g, "")
+      .replace(/\\(begin|end)\{(align|gather)\*?\}/g, "\\$1{$2ed}")
+      .replace(/\\(?:begin|end)\{equation\*?\}/g, ""), false);
+    return html.includes("katex-error") ? "" : html;
+  }
+
+  /* 摘要或引文高亮關鍵字，同時安全渲染 LaTeX 數學公式與程式碼。
+     The result has no links or blocks, so it fits inside a button. A formula that contains a keyword is marked as a whole. */
   PR.highlightSnippet = function (text, terms, markClass) {
     if (text == null || text === "") return "";
     const cls = markClass || "rw-kw-mark";
@@ -130,18 +142,20 @@
       .sort((a, b) => b.length - a.length)
       .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, (m) => "\\" + m));
 
-    let body;
-    if (!valid.length) {
-      body = PR.esc(saved.text);
-    } else {
-      const regex = new RegExp("(" + valid.join("|") + ")", "gi");
-      const parts = saved.text.split(regex);
-      body = parts.map((p, idx) => idx % 2 === 1
-        ? '<mark class="' + PR.esc(cls) + '">' + PR.esc(p) + "</mark>"
-        : PR.esc(p)
-      ).join("");
-    }
-    return restore(body, saved, false);
+    const regex = valid.length ? new RegExp("(" + valid.join("|") + ")", "i") : null;
+    const mark = (html) => '<mark class="' + PR.esc(cls) + '">' + html + "</mark>";
+    const words = (s) => (regex ? s.split(regex) : [s]).map((p, i) => (i % 2 ? mark(PR.esc(p)) : PR.esc(p))).join("")
+      .replace(/&lt;(sup|sub)&gt;((?:(?!&lt;).)*)&lt;\/\1&gt;/gi, (m, tag, inner) => "<" + tag.toLowerCase() + ">" + inner + "</" + tag.toLowerCase() + ">");
+    // Split at the placeholders first: a search for "1" must not match the number inside one.
+    return saved.text.split(saved.inline).map((part, i) => {
+      if (i % 2 === 0) return words(part);
+      const token = saved.values[part];
+      if (token.link != null) return words(token.text);
+      if (token.code) return "<code>" + words(token.text) + "</code>";
+      const html = lineMath(token.text);
+      if (!html) return words(token.text);
+      return regex && regex.test(token.text.replace(/\\[a-zA-Z]+/g, " ")) ? mark(html) : html;
+    }).join("");
   };
 
   // Titles allow math, but preserve literal Markdown punctuation and links.

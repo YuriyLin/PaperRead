@@ -32,7 +32,40 @@ def metadata(text: str) -> tuple[dict[str, str], str]:
     return fields, text[match.end():]
 
 
-def readable(text: str) -> str:
+# Same rules as TOKENS in web/js/common/markup.js: a "$" before a number is only a formula when it closes like one.
+MATH = re.compile(
+    r"(?<!\\)\$\$.+?(?<!\\)\$\$"
+    r"|(?<![\\$])\$(?![\d$])(?:\\.|[^$\\])+\$(?!\$)"
+    r"|(?<![\\$])\$\d(?:\\.|[^$\\])*(?<![\s，。；、：（(\u3400-\u9fff])\$(?![\d$])"
+    r"|(?<!\\)\\\[.+?\\\]|(?<!\\)\\\(.+?\\\)", re.S)
+
+
+def split_text(text: str, cap: int) -> list[str]:
+    """Overlapping pieces of about cap characters. An edge that falls inside a formula moves out to its end."""
+    formulas = [match.span() for match in MATH.finditer(text)]
+    step = max(1, cap - min(100, cap // 4))
+    pieces, last = [], None
+    for offset in range(0, len(text), step):
+        start = next((a for a, b in formulas if a < offset < b), offset)
+        end = next((b for a, b in formulas if a < offset + cap < b), offset + cap)
+        piece = text[start:end].strip()
+        if piece and (start, end) != last:
+            pieces.append(piece)
+        last = (start, end)
+    return pieces
+
+
+def readable(text: str, keep_math: bool = False) -> str:
+    """Plain text of a Markdown passage. keep_math leaves formulas untouched, so $x_i$ does not become $xi$."""
+    if keep_math:
+        formulas: list[str] = []
+
+        def stash(match: re.Match) -> str:
+            formulas.append(re.sub(r"\s+", " ", match.group()))
+            return f"\ue000{len(formulas) - 1}\ue001"
+
+        plain = readable(MATH.sub(stash, text))
+        return re.sub("\ue000(\\d+)\ue001", lambda m: formulas[int(m.group(1))] if int(m.group(1)) < len(formulas) else "", plain)
     _, body = metadata(text)
     body = re.sub(r"```.*?```", " ", body, flags=re.S)
     body = re.sub(r"`([^`]*)`", r"\1", body)
@@ -40,6 +73,33 @@ def readable(text: str) -> str:
     body = re.sub(r"^\s{0,3}(?:>|[-*+] |\d+\. )", "", body, flags=re.M)
     body = re.sub(r"[*_~#]", "", body)
     return re.sub(r"\s+", " ", body).strip()
+
+
+def _bare_formula(text: str) -> bool:
+    """A display equation is indexed as its TeX alone, without dollar signs around it."""
+    if "$" in text or not re.search(r"\\[a-zA-Z]+", text) or text.count("{") != text.count("}"):
+        return False
+    rest = re.sub(r"\\(?:text\w*|mathrm|operatorname\*?|begin|end|tag\*?|label)\s*\{[^{}]*\}|\\[a-zA-Z]+", " ", text)
+    return not re.search(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|[A-Za-z]{3,}\s+[A-Za-z]{3,}", rest)
+
+
+def snippet(text: str, terms: list[str], limit: int = 640) -> str:
+    """The part of a passage around the first matching term, never cut in the middle of a formula."""
+    if _bare_formula(text):
+        return "$$" + re.sub(r"\s+", " ", text).strip() + "$$"
+    body = readable(text, keep_math=True)
+    if len(body) <= limit + 60:
+        return body
+    folded = body.casefold()
+    found = next((at for at in (folded.find(term.casefold()) for term in terms if term) if at >= 0), -1)
+    start = max(0, found - 240)
+    end = min(len(body), start + limit)
+    for match in MATH.finditer(body):
+        if match.start() < start < match.end():
+            start = match.start()
+        if match.start() < end < match.end():
+            end = match.end()
+    return ("…" if start else "") + body[start:end] + ("…" if end < len(body) else "")
 
 
 def parse_note(path: Path, relative: str, text: str) -> MarkdownNote:
@@ -84,11 +144,7 @@ def chunks(note: MarkdownNote, text: str, max_chars: int = 1050) -> list[tuple[s
         if len(paragraph) <= cap:
             output.append((heading, paragraph))
             continue
-        step = max(1, cap - min(100, cap // 4))
-        for start in range(0, len(paragraph), step):
-            piece = paragraph[start:start + cap].strip()
-            if piece:
-                output.append((heading, piece))
+        output.extend((heading, piece) for piece in split_text(paragraph, cap))
     return output
 
 

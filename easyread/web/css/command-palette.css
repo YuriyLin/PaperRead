@@ -232,6 +232,14 @@
   text-overflow: ellipsis;
   overflow: hidden;
 }
+/* Formulas keep the row height and wrap with the text around them. */
+.cp-item .katex {
+  font-size: 1.04em;
+  line-height: 1.2;
+}
+.cp-item code {
+  font: .94em var(--mono);
+}
 .cp-mark {
   background: rgba(245, 196, 81, 0.34);
   color: var(--ink);
