@@ -85,6 +85,10 @@ function startBackend() {
   return new Promise((resolve, reject) => {
     let settled = false;
     let output = "";
+    const spawned = Date.now();
+    // Same folder as HOME in easyread/config.py
+    const home = env.EASYREAD_HOME || (app.isPackaged ? path.join(os.homedir(), "PaperRead") : projectRoot());
+    const failure = message => new Error(message + output.slice(-500) + startup.logTail(home, spawned, isZh()));
     const finish = (fn, value) => {
       if (settled) return;
       settled = true;
@@ -92,9 +96,9 @@ function startBackend() {
       fn(value);
     };
     const timer = setTimeout(() => {
-      finish(reject, new Error((isZh() ? "PaperRead 後端啟動超時。" : "PaperRead backend timed out while starting. ") + output.slice(-500)));
+      finish(reject, failure(isZh() ? "PaperRead 後端啟動超時。" : "PaperRead backend timed out while starting. "));
       stopBackend();
-    }, 30000);
+    }, 120000);  // a slow disk or a virus scan of the unpacked backend can take over 30 seconds
 
     startup.mark(app, "backend-spawn");
     backend = spawn(launch.command, launch.args, {
@@ -113,7 +117,7 @@ function startBackend() {
     });
     backend.once("error", (error) => finish(reject, error));
     backend.once("exit", (code, signal) => {
-      if (!settled) finish(reject, new Error((isZh() ? `PaperRead 後端退出（code=${code}, signal=${signal}）。` : `PaperRead backend exited (code=${code}, signal=${signal}). `) + output.slice(-500)));
+      if (!settled) finish(reject, failure(isZh() ? `PaperRead 後端退出（code=${code}, signal=${signal}）。` : `PaperRead backend exited (code=${code}, signal=${signal}). `));
       backend = undefined;
       backendReady = undefined;
       backendUrl = undefined;

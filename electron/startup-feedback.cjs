@@ -34,4 +34,16 @@ h1{font-size:24px;font-weight:600}p{color:#657373}.loader{width:30px;height:30px
   return "data:text/html;charset=utf-8," + encodeURIComponent(html);
 }
 
-module.exports = { mark, loginShellPath, loadingUrl };
+/* The last lines the backend wrote to its log since it was started, with the path of the log. "" when it wrote nothing. */
+function logTail(folder, since, zh, lines = 8) {
+  const file = path.join(folder, "easyread.log");
+  try {
+    if (fs.statSync(file).mtimeMs < since) return "";
+    const tail = fs.readFileSync(file, "utf8").trimEnd().split(/\r?\n/).slice(-lines).map(line => line.slice(0, 300)).join("\n");
+    return `\n\n${zh ? "紀錄檔" : "Log file"}: ${file}\n${tail}`;
+  } catch (_) {
+    return "";
+  }
+}
+
+module.exports = { mark, loginShellPath, loadingUrl, logTail };
