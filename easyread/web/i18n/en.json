@@ -545,6 +545,7 @@
   "介面沒有提供原因": "no reason given by the API",
   "介面沒返回模型，手填模型名": "The API returned no models; enter a model name",
   "介面返回 {code}{hint}：{detail}": "API returned {code}{hint}: {detail}",
+  "今天的 API 額度用完了，請換一個模型，或等額度重設後再繼續。服務商回覆：{detail}": "The daily API quota is used up. Choose another model, or continue after the quota resets. Provider's reply: {detail}",
   "介面返回出錯：{err}": "API error: {err}",
   "介面返回格式不對：{res}": "Unexpected API response: {res}",
   "介面返回的流資料不是有效 JSON": "API stream data is not valid JSON",

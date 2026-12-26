@@ -162,7 +162,7 @@ def offline(msg: str) -> bool:
 def cannot_continue(message: str) -> bool:
     """Subsequent page or sentence requests would hit the same account or network limit."""
     return offline(message) or bool(re.search(
-        r"session limit|usage limit|rate limit|insufficient_quota|model_not_found|invalid_request_error|is not supported|餘額不足|額度|余额不足|额度|介面返回 40[1234]|接口返回 40[1234]|insufficient balance|API returned 40[1234]",  # i18n-ok
+        r"session limit|usage limit|daily API quota|rate limit|insufficient_quota|model_not_found|invalid_request_error|is not supported|餘額不足|額度|余额不足|额度|介面返回 40[1234]|接口返回 40[1234]|insufficient balance|API returned 40[1234]",  # i18n-ok
         message, re.I))  # i18n-ok
 
 

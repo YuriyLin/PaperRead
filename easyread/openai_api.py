@@ -23,7 +23,7 @@ from typing import Iterator
 from urllib.parse import urlparse
 
 from . import __version__, api_diagnostics, http, usage
-from .engines import Cancelled, EngineError, OutputLimitReached
+from .engines import Cancelled, EngineError, OutputLimitReached, QuotaExhausted
 from .i18n import tr
 
 def api_kinds() -> list[tuple[str, str]]:
@@ -104,15 +104,34 @@ def _open(o: dict, body: dict, stream: bool):
         try:
             return api_diagnostics.capture(http.urlopen(req, timeout=int(o.get("timeout") or 600)), o)
         except urllib.error.HTTPError as e:
-            detail = e.read(300).decode("utf-8", "replace")
+            body_text = e.read(8000).decode("utf-8", "replace")  # Gemini names the exhausted quota and the wait near the end
             e.close()
-            api_diagnostics.http_error(e, o, detail)
+            api_diagnostics.http_error(e, o, body_text)
+            detail = body_text[:300]
             drop = next((k for k in ("temperature", "stream_options") if k in detail and k in body), None)
             if e.code == 400 and drop:
                 body = {k: v for k, v in body.items() if k != drop}
                 continue
-            e.detail = detail
+            e.detail, e.body_text = detail, body_text
             raise
+
+
+_DAILY_QUOTA = re.compile(r"per[ _-]?day\b|\bdaily[ _-](?:\w+[ _-]){0,2}(?:limit|quota)", re.I)
+
+
+def _daily_quota(e: urllib.error.HTTPError) -> bool:
+    """A 429 for a daily quota, not a per-minute limit. Gemini lists the exceeded ones as quotaId (…PerDayPerProject…)."""
+    if e.code != 429:
+        return False
+    text = getattr(e, "body_text", "")
+    ids = re.findall(r'"quotaId"\s*:\s*"([^"]+)"', text)
+    return any("PerDay" in i for i in ids) if ids else bool(_DAILY_QUOTA.search(_message(text)))
+
+
+def _retry_wait(e: urllib.error.HTTPError, default: float) -> float:
+    """Seconds to wait: the Retry-After header, else Gemini's "retryDelay": "37s" in the body."""
+    m = re.search(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"', getattr(e, "body_text", ""))
+    return _retry_after(e.headers.get("Retry-After"), float(m.group(1)) + 1 if m else default)
 
 
 def _message(detail: str) -> str:
@@ -127,6 +146,8 @@ def _message(detail: str) -> str:
 
 
 def _http_error(e: urllib.error.HTTPError) -> EngineError:
+    if _daily_quota(e):
+        return QuotaExhausted(tr("今天的 API 額度用完了，請換一個模型，或等額度重設後再繼續。服務商回覆：{detail}", detail=_message(getattr(e, "detail", ""))))
     return EngineError(tr("介面返回 {code}{hint}：{detail}", code=e.code, hint=_hint(e.code), detail=_message(getattr(e, "detail", ""))))
 
 
@@ -142,8 +163,8 @@ def complete(o: dict, prompt: str, images: list[Path], cancel=None, meter=None, 
             res = _fetch(o, body, cancel)
             break
         except urllib.error.HTTPError as e:
-            if e.code in (429, 500, 502, 503, 504) and attempt < attempts - 1:
-                _sleep(_retry_after(e.headers.get("Retry-After"), 5 * 2 ** attempt), cancel)
+            if e.code in (429, 500, 502, 503, 504) and attempt < attempts - 1 and not _daily_quota(e):
+                _sleep(_retry_wait(e, 5 * 2 ** attempt), cancel)
                 continue
             raise _http_error(e)
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:

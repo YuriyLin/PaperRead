@@ -32,6 +32,11 @@ class OutputLimitReached(EngineError):
     code = "OUTPUT_TRUNCATED"
 
 
+class QuotaExhausted(EngineError):
+    """The provider's daily quota is used up: retrying or sending more pages today cannot succeed."""
+    code = "QUOTA_EXHAUSTED"
+
+
 class Cancelled(RuntimeError):
     pass
 

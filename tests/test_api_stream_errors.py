@@ -7,8 +7,8 @@ import urllib.error
 from email.utils import formatdate
 from unittest.mock import patch
 
-from easyread import openai_api
-from easyread.engines import Cancelled, EngineError
+from easyread import netcheck, openai_api
+from easyread.engines import Cancelled, EngineError, QuotaExhausted
 
 
 def sse(events, done=False):
@@ -101,6 +101,45 @@ class APIStreamErrorsTest(unittest.TestCase):
                     patch.object(openai_api, "_sleep") as sleep, patch.object(openai_api.time, "time", return_value=now):
                 self.assertEqual(openai_api.complete({"model": "fake"}, "q", []), "ok")
                 sleep.assert_called_once_with(wait, None)
+
+    def _quota_error(self, quota_id, message="You exceeded your current quota, please check your plan and billing details. " + "x" * 400):
+        body = [{"error": {"code": 429, "message": message, "status": "RESOURCE_EXHAUSTED", "details": [
+            {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [{"quotaId": quota_id, "quotaValue": "20"}]},
+            {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "37s"}]}}]
+        return urllib.error.HTTPError("http://example.invalid", 429, "limited", {}, io.BytesIO(json.dumps(body).encode()))
+
+    def test_used_up_daily_quota_stops_at_once(self):
+        options = {"base_url": "http://example.invalid/v1", "model": "fake"}
+        calls = [lambda: openai_api.complete(options, "q", []),
+                 lambda: list(openai_api.stream(options, "q", threading.Event()))]
+        for call in calls:
+            error = self._quota_error("GenerateRequestsPerDayPerProjectPerModel-FreeTier")
+            with patch.object(openai_api.http, "urlopen", side_effect=[error]) as opened, patch.object(openai_api, "_sleep") as sleep, \
+                    self.assertRaises(QuotaExhausted) as raised:
+                call()
+            self.assertEqual(opened.call_count, 1)
+            sleep.assert_not_called()
+            self.assertIn("額度用完", str(raised.exception))
+            self.assertTrue(netcheck.cannot_continue(str(raised.exception)))
+        with patch("easyread.i18n.lang", return_value="en"):
+            message = str(openai_api._http_error(error))
+        self.assertIn("daily API quota", message)
+        self.assertTrue(netcheck.cannot_continue(message))
+
+    def test_per_minute_limit_waits_as_long_as_gemini_asks(self):
+        error = self._quota_error("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "Limits: per-minute and per-day")
+        response = io.BytesIO(json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode())
+        with patch.object(openai_api.http, "urlopen", side_effect=[error, response]), patch.object(openai_api, "_sleep") as sleep:
+            self.assertEqual(openai_api.complete({"base_url": "http://example.invalid/v1", "model": "fake"}, "q", []), "ok")
+        sleep.assert_called_once_with(38, None)
+
+    def test_daily_quota_wording_of_other_services(self):
+        for message, daily in [("Rate limit reached for requests per day (RPD): Limit 200", True), ("Daily token limit exceeded", True),
+                               ("Rate limit reached for requests per min (RPM)", False), ("Too many requests", False)]:
+            error = urllib.error.HTTPError("http://example.invalid", 429, "limited", {}, None)
+            error.body_text = json.dumps({"error": {"message": message}})
+            with self.subTest(message=message):
+                self.assertEqual(openai_api._daily_quota(error), daily)
 
     def test_failed_response_reports_error_without_output(self):
         with self.assertRaisesRegex(EngineError, "failure reason"):
