@@ -36,7 +36,7 @@ class Library:
     def all(self) -> list[Workspace]:
         return [Workspace(p) for p in sorted(self.root.iterdir()) if p.is_dir() and not p.name.startswith(".") and (p / "paper.json").exists()]
 
-    # ---------- 列表摘要 ----------
+    # ---------- 清單摘要 ----------
     def summary(self, ws: Workspace) -> dict:
         paper = ws.load("paper") or {}
         meta = dict(paper.get("meta", {}))
@@ -113,7 +113,7 @@ class Library:
 
     # ---------- 匯入 ----------
     def create_from_pdf(self, data: bytes, filename: str, meta: dict | None = None) -> tuple[Workspace, bool]:
-        """建目錄、落 PDF 和空資料檔案。渲染原頁、抽文字放到後臺任務裡做。返回 (目錄, 是否新建)。"""
+        """建目錄、落 PDF 和空資料檔案。渲染原頁、抽文字放到背景任務裡做。返回 (目錄, 是否新增)。"""
         if not data.startswith(b"%PDF"):
             raise ValueError(tr("不是 PDF 檔案"))
         digest = sha256_bytes(data)
@@ -129,16 +129,16 @@ class Library:
 
     def _linked_pdf(self, source: str | Path) -> tuple[Path, str]:
         if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", str(source)):
-            raise ValueError(tr("連結匯入只支援本地 PDF 檔案"))
+            raise ValueError(tr("連結匯入僅支援本機 PDF 檔案"))
         path = Path(source).expanduser().resolve()
         if path.is_relative_to(self.root):
             raise ValueError(tr("連結的 PDF 必須在 PaperRead 文獻庫之外"))
         if not path.is_file():
-            raise ValueError(tr("PDF 不存在或不可讀：{path}", path=str(path)))
+            raise ValueError(tr("PDF 不存在或無法讀取：{path}", path=str(path)))
         try:
             return path, _pdf_digest(path)
         except OSError:
-            raise ValueError(tr("PDF 不存在或不可讀：{path}", path=str(path))) from None
+            raise ValueError(tr("PDF 不存在或無法讀取：{path}", path=str(path))) from None
 
     def convert_pdf_to_link(self, pid: str, source: str | Path, *, remove_copy: bool = False) -> Workspace:
         """Replace an equal stored PDF with an external reference."""
@@ -150,16 +150,16 @@ class Library:
             paper = ws.load("paper")
             meta = paper.setdefault("meta", {})
             if digest[:12] != pid or meta.get("source_sha256") != digest:
-                raise ValueError(tr("PDF 內容不同，不能轉換為連結"))
+                raise ValueError(tr("PDF 內容不同，無法轉換為連結"))
             copied = ws.root / "source.pdf"
             if copied.is_symlink():
-                raise ValueError(tr("只支援轉換文獻庫中的普通 PDF 副本"))
+                raise ValueError(tr("僅支援轉換文獻庫中的一般 PDF 複本"))
             if copied.exists() and (not copied.is_file() or _pdf_digest(copied) != digest):
-                raise ValueError(tr("PDF 內容不同，不能轉換為連結"))
+                raise ValueError(tr("PDF 內容不同，無法轉換為連結"))
             if copied.exists() and not remove_copy:
-                raise ValueError(tr("轉換為連結需要明確允許刪除文獻庫中的 PDF 副本"))
+                raise ValueError(tr("轉換為連結需要明確允許刪除文獻庫中的 PDF 複本"))
             if not copied.exists() and not meta.get("source_pdf_path"):
-                raise ValueError(tr("只支援轉換文獻庫中的普通 PDF 副本"))
+                raise ValueError(tr("僅支援轉換文獻庫中的一般 PDF 複本"))
             meta["source_pdf_path"] = str(source)
             write_json_atomic(ws.paper_path, paper)
             copied.unlink(missing_ok=True)
@@ -197,7 +197,7 @@ class Library:
         try:
             return sources.fetch(ref)
         except sources.SourceError as e:
-            log.warning("匯入失敗 %s：%s", ref[:200], e)  # 使用者說“某個連結導不進來”時能查到原因
+            log.warning("匯入失敗 %s：%s", ref[:200], e)  # 使用者說「某個連結導不進來」時能查到原因
             raise
 
     def trash(self, pid: str) -> Path:
@@ -206,15 +206,15 @@ class Library:
             raise KeyError(pid)
         dest = self.root / ".trash" / f"{pid}-{datetime.now():%Y%m%d%H%M%S}"
         dest.parent.mkdir(exist_ok=True)
-        # 只整體改名，不用 shutil.move：改名失敗時它會退回“複製再刪”，刪到一半出錯就剩半個目錄。
-        # 剛取消的翻譯要零點幾秒才停下（Claude Code 程序的工作目錄就在這裡），多等幾次
+        # 只整體改名，不用 shutil.move：改名失敗時它會退回「複製再刪」，刪到一半出錯就剩半個目錄。
+        # 剛取消的翻譯要零點幾秒才停下（Claude Code 行程的工作目錄就在這裡），多等幾次
         for attempt in range(20):
             try:
                 ws.root.rename(dest)
                 return dest
             except PermissionError:
                 if attempt == 19:
-                    raise ValueError(tr("這篇論文的檔案還被佔用著（可能正在翻譯或生成圖片），等幾秒再刪")) from None
+                    raise ValueError(tr("這篇論文的檔案還被佔用著（可能正在翻譯或產生圖片），等幾秒再刪")) from None
                 time.sleep(0.25)
         return dest
 
@@ -263,7 +263,7 @@ def _pdf_digest(path: Path) -> str:
 
 
 def migrate_folder(src: Path, lib: Library) -> Workspace:
-    """把舊版技能生成的“xxx-共讀”目錄搬進文獻庫。"""
+    """把舊版技能生成的「xxx-共讀」目錄搬進文獻庫。"""
     src = Path(src)
     data = (src / "source.pdf").read_bytes()
     pid = sha256_bytes(data)[:12]

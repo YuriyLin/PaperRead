@@ -96,7 +96,7 @@ function startBackend() {
       fn(value);
     };
     const timer = setTimeout(() => {
-      finish(reject, failure(isZh() ? "PaperRead 後端啟動超時。" : "PaperRead backend timed out while starting. "));
+      finish(reject, failure(isZh() ? "PaperRead 後端啟動逾時。" : "PaperRead backend timed out while starting. "));
       stopBackend();
     }, 120000);  // a slow disk or a virus scan of the unpacked backend can take over 30 seconds
 
@@ -145,7 +145,7 @@ function backendJson(endpoint, token) {
         } catch (error) { reject(error); }
       });
     });
-    req.setTimeout(8000, () => req.destroy(new Error(isZh() ? "後端關閉超時，請稍後重試" : "Backend shutdown timed out. Try again later.")));
+    req.setTimeout(8000, () => req.destroy(new Error(isZh() ? "後端關閉逾時，請稍後重試" : "Backend shutdown timed out. Try again later.")));
     req.on("error", reject);
     req.end(token ? "{}" : undefined);
   });
@@ -487,7 +487,7 @@ if (!app.requestSingleInstanceLock()) {
       getWindow: () => mainWindow,
       prepareInstall: stopBackendGracefully,
       recover: async () => {
-        if (backend) return;  // 後端沒停（正在翻譯、拒絕關閉）：頁面別重新整理，彈窗留著顯示原因
+        if (backend) return;  // 後端沒停（正在翻譯、拒絕關閉）：頁面別重新整理，對話框留著顯示原因
         const url = await startBackend();
         if (mainWindow) await mainWindow.loadURL(desktopTabs.shellUrl(url));
       },

@@ -180,7 +180,7 @@
 
   const lastFigure = new WeakMap();
   function drawFigure(block, node, lazy = false) {
-    if (!block) { lastFigure.delete(node); node.textContent = PR.t("圖表已變化或移除"); return; }
+    if (!block) { lastFigure.delete(node); node.textContent = PR.t("圖表已變更或移除"); return; }
     const mode = PR.readingView(), translated = mode !== "original" && PR.hasTranslatedFigure?.(block) ? PR.imageUrl(block.translated_image.src) : "";
     const markup = PR.media.html(PR.media.reference(block));
     const zh = PR.textFor(block.id + "#caption") || block.caption_zh, en = block.caption_en;

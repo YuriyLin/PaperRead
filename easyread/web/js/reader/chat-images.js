@@ -19,7 +19,7 @@
       if (!files.length) return; // Plain text keeps the browser's normal paste behavior.
       event.preventDefault();
       if (st.imageLoading) return;
-      if (st.streaming) { st.imageError = PR.t("請先停止當前回答後再貼上圖片"); render(); return; }
+      if (st.streaming) { st.imageError = PR.t("請先停止目前回答後再貼上圖片"); render(); return; }
       const ticket = generation;
       st.imageError = ""; st.imageLoading = true; render();
       try {

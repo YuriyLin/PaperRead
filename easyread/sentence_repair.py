@@ -118,7 +118,7 @@ def _repair(ws, paper, pair, f, cfg, cancel, meter, quota):
         data = engines.parse_json(engines.run(cfg, prompt, ws.root, None, cancel, meter))
         zh = data.get("zh") if isinstance(data, dict) else None
         if not isinstance(zh, str) or not zh.strip():
-            raise engines.EngineError(tr("單句補譯未返回譯文"))
+            raise engines.EngineError(tr("單句補譯未回傳譯文"))
         return zh.strip()
 
     if f.copies:

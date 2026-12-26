@@ -5,7 +5,7 @@
   "use strict";
 
   /* 閱讀頁排版的預設值（Aa 面板和設定 → 閱讀共用；主題單獨存） */
-  PR.TYPE_DEFAULTS = { fs: 21, measure: 35, lh: 1.9, font: "serif", margin: true };  // 只管排版；顯示方式（mode / lead）不在這裡，恢復預設不碰它
+  PR.TYPE_DEFAULTS = { fs: 21, measure: 35, lh: 1.9, font: "serif", margin: true };  // 只管排版；顯示方式（mode / lead）不在這裡，還原預設不碰它
   PR.savedDockSide = (prefs) => (prefs && prefs.dockSide) ?? (PR.ls.get("easyread-dock-left", false) ? "left" : "right");
   PR.typeRanges = {
     fs: { min: 13, max: 28, step: 1 },
@@ -26,13 +26,13 @@
 
   /* [id, 名字, 預設開關, 說明] */
   PR.FEATURES = [
-    ["chat", PR.t("問 AI"), true, PR.t("閱讀頁右側邊讀邊問；段落操作條、選中文字、筆記卡片上的“問 AI”")],
-    ["edit", PR.t("改譯文"), true, PR.t("段落操作條裡的“改譯文”（也可以雙擊段落）")],
-    ["en", PR.t("展開英文原文"), true, PR.t("段落操作條裡的“原文”")],
-    ["pages", PR.t("原頁面板"), true, PR.t("右上角“原頁”，對照 PDF 原頁")],
+    ["chat", PR.t("問 AI"), true, PR.t("閱讀頁右側邊讀邊問；段落操作列、選取文字、筆記卡片上的「問 AI」")],
+    ["edit", PR.t("改譯文"), true, PR.t("段落操作列裡的「改譯文」（也可以按兩下段落）")],
+    ["en", PR.t("展開英文原文"), true, PR.t("段落操作列裡的「原文」")],
+    ["pages", PR.t("原頁面板"), true, PR.t("右上角「原頁」，對照 PDF 原頁")],
     ["formulaLens", PR.t("公式透視"), true, PR.t("指著公式裡的符號看它的意思、在全文標出同一個符號；公式旁的按鈕把整條公式拆開說明")],
-    ["retranslate", PR.t("讓模型重譯一段"), false, PR.t("會花 token，容易誤點，預設關；開了之後在段落的“⋯”選單裡")],
-    ["autohide_tabs", PR.t("自動隱藏多標籤頁"), false, PR.t("移出標籤列時自動收合，滑鼠移至頂部邊緣時滑出，提供更開闊的閱讀視野")],
+    ["retranslate", PR.t("讓模型重譯一段"), false, PR.t("會花 token，容易誤點，預設關；開了之後在段落的「⋯」選單裡")],
+    ["autohide_tabs", PR.t("自動隱藏分頁列"), false, PR.t("移出分頁列時自動收合，滑鼠移至頂部邊緣時滑出，提供更開闊的閱讀視野")],
   ];
   /* [id, 名字, 預設鍵, 分組, 依賴的功能] */
   PR.KEY_ACTIONS = [
@@ -41,13 +41,13 @@
     ["inkToggle", PR.t("切換手寫"), "w", PR.t("手寫工具")], ["inkEraser", PR.t("切換橡皮擦"), "x", PR.t("手寫工具")],
     ["next", PR.t("下一段"), "j", PR.t("閱讀")], ["prev", PR.t("上一段"), "k", PR.t("閱讀")],
     ["mode", PR.t("單語 / 雙語"), "b", PR.t("閱讀")], ["toc", PR.t("目錄"), "t", PR.t("閱讀")],
-    ["fontUp", PR.t("字號變大"), "=", PR.t("閱讀")], ["fontDown", PR.t("字號變小"), "-", PR.t("閱讀")], ["fontReset", PR.t("恢復預設字號"), "0", PR.t("閱讀")],
-    ["notes", PR.t("筆記面板"), "m", PR.t("面板")], ["chat", PR.t("問 AI（帶當前段）"), "a", PR.t("面板"), "chat"],
+    ["fontUp", PR.t("字級變大"), "=", PR.t("閱讀")], ["fontDown", PR.t("字級變小"), "-", PR.t("閱讀")], ["fontReset", PR.t("還原預設字級"), "0", PR.t("閱讀")],
+    ["notes", PR.t("筆記面板"), "m", PR.t("面板")], ["chat", PR.t("問 AI（帶目前段）"), "a", PR.t("面板"), "chat"],
     ["pages", PR.t("原頁面板"), "o", PR.t("面板"), "pages"], ["pagePrev", PR.t("原頁上一頁"), "[", PR.t("面板"), "pages"], ["pageNext", PR.t("原頁下一頁"), "]", PR.t("面板"), "pages"],
-    ["note", PR.t("給當前段寫筆記"), "n", PR.t("當前段")], ["question", PR.t("給當前段提問"), "q", PR.t("當前段")],
-    ["en", PR.t("展開這段英文"), "y", PR.t("當前段"), "en"], ["edit", PR.t("改譯文"), "e", PR.t("當前段"), "edit"],
-    ["redo", PR.t("讓模型重譯這段"), "", PR.t("當前段"), "retranslate"],
-    ["page", PR.t("看這段的原頁"), "p", PR.t("當前段"), "pages"], ["copy", PR.t("複製這段譯文"), "c", PR.t("當前段")],
+    ["note", PR.t("給目前段寫筆記"), "n", PR.t("目前段")], ["question", PR.t("給目前段提問"), "q", PR.t("目前段")],
+    ["en", PR.t("展開這段英文"), "y", PR.t("目前段"), "en"], ["edit", PR.t("改譯文"), "e", PR.t("目前段"), "edit"],
+    ["redo", PR.t("讓模型重譯這段"), "", PR.t("目前段"), "retranslate"],
+    ["page", PR.t("看這段的原頁"), "p", PR.t("目前段"), "pages"], ["copy", PR.t("複製這段譯文"), "c", PR.t("目前段")],
   ];
   const DEF_KEYS = Object.fromEntries(PR.KEY_ACTIONS.map(([id, , k]) => [id, k]));
   const DEF_FEATURES = Object.fromEntries(PR.FEATURES.map(([id, , on]) => [id, on]));

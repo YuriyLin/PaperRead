@@ -1,5 +1,5 @@
-/* 選頁翻譯（#55）：文獻庫詳情裡點“選頁翻譯…”，列出還沒譯的頁，點幾個頁碼再點“翻譯”。
-   只列沒譯的頁：已經譯好的不會被誤點重譯（要整篇重來用“全部重新翻譯”）。
+/* 選頁翻譯（#55）：文獻庫詳情裡點「選頁翻譯…」，列出還沒譯的頁，點幾個頁碼再點「翻譯」。
+   只列沒譯的頁：已經譯好的不會被誤點重譯（要整篇重來用「全部重新翻譯」）。
    i.todo 是服務端給的 "3-5,9"。Esc 或點外面關掉。 */
 (function (PR) {
   "use strict";
@@ -68,7 +68,7 @@
     const todo = pages(i.todo), picked = new Set();
     const box = PR.el("div", { class: "popover confirm pick-pages", role: "dialog" },
       '<div class="cf-title">' + PR.t("選幾頁翻譯") + "</div>" +
-      '<div class="cf-body">' + PR.t("這裡只列還沒譯的 {n} 頁，點頁碼選中。", { n: todo.length }) + "</div>" +
+      '<div class="cf-body">' + PR.t("這裡只列還沒譯的 {n} 頁，點頁碼選取。", { n: todo.length }) + "</div>" +
       '<div class="pp-grid">' + todo.map((n) => '<button class="pp-page" data-pp="' + n + '">' + n + "</button>").join("") + "</div>" +
       '<div class="cf-acts"><button class="btn sm pp-all" data-pp-all>' + PR.t("全選") + '</button><span class="pp-gap"></span>' +
       '<button class="btn sm" data-pp-cancel>' + PR.t("取消") + '</button><button class="btn sm accent" data-pp-go disabled></button></div>');

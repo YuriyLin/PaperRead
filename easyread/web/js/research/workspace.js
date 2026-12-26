@@ -285,14 +285,14 @@
     if (S.stale) html += '<div class="rw-stale"><span>' + PR.t("目前顯示上次成功取得的結果。") + '</span> ' + esc(S.staleError || "") + "</div>"; // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
     if (S.warning) html += '<div class="rw-stale">' + esc(S.warning) + "</div>"; // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
     if (S.loadingSearch) html += '<div class="rw-results" aria-live="polite">' + Array.from({ length: 6 }, () => '<article class="rw-card rw-paper rw-skeleton"><i></i><i></i><i></i></article>').join("") + '</div><p class="rw-source">正在查詢論文來源…</p>'; // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
-    if (S.results.length) html += '<div class="rw-toolbar"><span class="rw-source">' + PR.t("合併後 {n} 篇", { n: S.resultCount == null ? S.results.length : S.resultCount }) + ' · ' + esc(S.checkedAt || "") + '</span><span class="grow"></span>' + Object.entries(S.providerStatus || {}).map(([name, status]) => '<span class="rw-provider ' + escAttr(status) + '">' + esc(name) + ': ' + PR.t(status === "loading" ? "查詢中" : status === "failed" ? "未連線" : "完成") + '</span>').join("") + '</div><div class="rw-results">' + S.results.map(workCard).join("") + "</div>" + (S.hasMore && S.page < 100 ? '<div class="rw-toolbar" style="justify-content:center;margin-top:16px">' + btn("載入更多論文", "next-page") + "</div>" : ""); // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
+    if (S.results.length) html += '<div class="rw-toolbar"><span class="rw-source">' + PR.t("合併後 {n} 篇", { n: S.resultCount == null ? S.results.length : S.resultCount }) + checkedLabel() + '</span><span class="grow"></span>' + Object.entries(S.providerStatus || {}).map(([name, status]) => '<span class="rw-provider ' + escAttr(status) + '">' + esc(name) + ': ' + PR.t(status === "loading" ? "查詢中" : status === "failed" ? "未連線" : "完成") + '</span>').join("") + '</div><div class="rw-results">' + S.results.map(workCard).join("") + "</div>" + (S.hasMore && S.page < 100 ? '<div class="rw-toolbar" style="justify-content:center;margin-top:16px">' + btn("載入更多論文", "next-page") + "</div>" : ""); // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
     else if (!S.error && !S.loadingSearch) html += '<div class="rw-empty">' + (S.searchReason === "not-found" ? "找不到此 DOI 或論文識別資料；請確認輸入內容，或改用標題關鍵字搜尋。" : "輸入研究概念開始探索論文。") + "</div>"; // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
     host.innerHTML = html;
   }
   function renderSourceFilter() {
     const selected = new Set(S.venueSelected.map((s) => s.id));
     const types = { conference: "會議", journal: "期刊", "book series": "書籍系列", repository: "典藏庫", "ebook platform": "電子書平臺" }; // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
-    const choices = S.venueOptions.map((s) => '<label class="rw-source-option"><input type="checkbox" data-source-choice="' + escAttr(s.id) + '"' + (selected.has(s.id) ? " checked" : "") + '><span>' + esc(s.name) + '<small>' + esc((s.matched_queries || []).join(" / ")) + ' · ' + esc(PR.t(types[s.type] || s.type || "來源型別未提供")) + ' · ' + esc(PR.t("OpenAlex 收錄 {n} 篇", { n: s.works_count == null ? PR.t("未提供") : s.works_count.toLocaleString() })) + '</small></span></label>').join(""); // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
+    const choices = S.venueOptions.map((s) => '<label class="rw-source-option"><input type="checkbox" data-source-choice="' + escAttr(s.id) + '"' + (selected.has(s.id) ? " checked" : "") + '><span>' + esc(s.name) + '<small>' + esc((s.matched_queries || []).join(" / ")) + ' · ' + esc(PR.t(types[s.type] || s.type || "來源類型未提供")) + ' · ' + esc(PR.t("OpenAlex 收錄 {n} 篇", { n: s.works_count == null ? PR.t("未提供") : s.works_count.toLocaleString() })) + '</small></span></label>').join(""); // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
     return '<div class="rw-source-filter"><label for="rw-venue-query">出版來源</label><input id="rw-venue-query" value="' + escAttr(S.venueQuery) + '" placeholder="ICCV、ECCV、CVPR"><button type="button" class="btn sm line" data-action="search-sources"' + (S.venueBusy ? " disabled" : "") + '>' + PR.t(S.venueBusy ? "正在查詢…" : "加入出版來源") + '</button><span class="rw-source">' + PR.t("已選 {n} 個來源", { n: S.venueSelected.length }) + '</span>' + (S.venueSelected.length ? btn("清除選取", "clear-source", "line") : "") + '</div>' + (choices ? '<div class="rw-source-options">' + choices + '</div>' : "") + (S.venueWarning ? '<div class="rw-stale">' + esc(S.venueWarning) + '</div>' : ""); // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
   }
   function alreadyInLibrary(w) {
@@ -323,13 +323,17 @@
     });
     return matches.length === 1 ? matches[0] : undefined;
   }
+  function checkedLabel() {
+    const time = PR.shortTime(S.checkedAt);
+    return time ? " · " + esc(time) : "";
+  }
   function workCard(w) {
     const key = paperKey(w), inCandidate = Boolean(candidateFor(w));
     const citations = w.cited_by_count == null ? PR.t("引用數未提供") : PR.t("引用 {n}", { n: Number(w.cited_by_count).toLocaleString() }); // i18n-ok: Research 工作區依產品規格固定使用繁體中文。
     const metadata = [w.authors, w.year, w.venue, citations].filter(Boolean).map(esc).join(" · ");
     const targetId = relationTargetId(w);
     const relationBtn = targetId ? btn(PR.t("關聯研究"), "explore-relation", "line", 'data-work="' + escAttr(targetId) + '" data-title="' + escAttr(w.title || "") + '" data-doi="' + escAttr(w.doi || "") + '"') : "";
-    return '<article class="rw-card rw-paper"><h3>' + titleHtml(w.title) + '</h3><div class="meta">' + metadata + '</div><div>' + (w.pdf_url ? '<span class="rw-chip oa">' + PR.t("有公開 PDF") + '</span>' : w.is_oa ? '<span class="rw-chip">' + PR.t("可公開取用，PDF 未確認") + '</span>' : '<span class="rw-chip">' + PR.t("公開 PDF 未確認") + '</span>') + (w.publication_type ? '<span class="rw-chip">' + PR.t("書目型別：") + esc(w.publication_type) + '</span>' : "") + (inCandidate ? '<span class="rw-chip">' + PR.t("候選論文") + '</span>' : "") + '</div><p class="abstract">' + esc(w.abstract || PR.t("來源未提供摘要。")) + '</p>' + (w.recommendation_reason ? '<div class="rw-source"><span>' + PR.t("推薦依據：") + '</span> ' + esc(w.recommendation_reason) + '</div>' : "") + '<div class="rw-source"><span>' + PR.t("資料來源：") + '</span> ' + esc((w.sources || [w.source || "OpenAlex"]).join(PR.lang === "en" ? ", " : "、")) /* i18n-ok */ + ' · ' + esc(S.checkedAt || "") + '</div><div class="actions">' + btn(inCandidate ? PR.t("移出候選") : PR.t("加入候選"), "candidate", inCandidate ? "line" : "accent", 'data-key="' + escAttr(key) + '"') + relationBtn + (w.url ? '<a class="btn sm line" target="_blank" rel="noopener" href="' + escAttr(w.url) + '">' + PR.t("論文來源") + '</a>' : "") + "</div></article>";
+    return '<article class="rw-card rw-paper"><h3>' + titleHtml(w.title) + '</h3><div class="meta">' + metadata + '</div><div>' + (w.pdf_url ? '<span class="rw-chip oa">' + PR.t("有公開 PDF") + '</span>' : w.is_oa ? '<span class="rw-chip">' + PR.t("可公開取用，PDF 未確認") + '</span>' : '<span class="rw-chip">' + PR.t("公開 PDF 未確認") + '</span>') + (w.publication_type ? '<span class="rw-chip">' + PR.t("書目類型：") + esc(w.publication_type) + '</span>' : "") + (inCandidate ? '<span class="rw-chip">' + PR.t("候選論文") + '</span>' : "") + '</div><p class="abstract">' + esc(w.abstract || PR.t("來源未提供摘要。")) + '</p>' + (w.recommendation_reason ? '<div class="rw-source"><span>' + PR.t("推薦依據：") + '</span> ' + esc(w.recommendation_reason) + '</div>' : "") + '<div class="rw-source"><span>' + PR.t("資料來源：") + '</span> ' + esc((w.sources || [w.source || "OpenAlex"]).join(PR.lang === "en" ? ", " : "、")) /* i18n-ok */ + checkedLabel() + '</div><div class="actions">' + btn(inCandidate ? PR.t("移出候選") : PR.t("加入候選"), "candidate", inCandidate ? "line" : "accent", 'data-key="' + escAttr(key) + '"') + relationBtn + (w.url ? '<a class="btn sm line" target="_blank" rel="noopener" href="' + escAttr(w.url) + '">' + PR.t("論文來源") + '</a>' : "") + "</div></article>";
   }
   function candidateStateIcon(kind) {
     const body = {
@@ -462,7 +466,7 @@
       return {
         icon: "failed", tone: "danger",
         label: PR.t("無公開 PDF"),
-        help: cleanedErr || PR.t("找不到可公開下載的 PDF，可點擊卡片上傳連結手動附加 PDF，或至閱讀看板重試。"),
+        help: cleanedErr || PR.t("找不到可公開下載的 PDF，可點選卡片上的「上傳」連結手動附加 PDF，或至閱讀看板重試。"),
         bucket: "attention", sortRank: 0, inBoard: true, paper, saved, pdfState,
       };
     }
@@ -477,8 +481,8 @@
     if (pdfState === "imported") {
       return {
         icon: "unlinked", tone: "warn",
-        label: PR.t("待連結專案"),
-        help: PR.t("PDF 已標記匯入，但找不到對應的文獻專案；請重新整理文獻庫確認。"),
+        label: PR.t("待連結項目"),
+        help: PR.t("PDF 已標記匯入，但找不到對應的文獻項目；請重新整理文獻庫確認。"),
         bucket: "attention", sortRank: 0, inBoard: true, paper, saved, pdfState,
       };
     }
@@ -641,7 +645,7 @@
     host.innerHTML = '<div class="rw-section-head"><div><h2>已整理摘要</h2><p>整理結果會獨立儲存；論文移出候選清單後，摘要仍會保留。</p></div><button class="btn line" data-tab="candidates">返回候選清單</button></div>' + /* i18n-dom: shared DOM translator localizes rendered UI text. */
       (records.length ? '<div class="rw-results">' + records.map((record) => {
         const metaText = [record.paper.authors, record.paper.year, record.paper.venue].filter(Boolean).join(" · ");
-        return '<article class="rw-card rw-paper rw-candidate-card"><h3>' + titleHtml(record.paper.title || PR.t("未命名論文")) + '</h3><div class="meta" title="' + escAttr(metaText) + '">' + esc(metaText) + '</div><div class="rw-candidate-chips"><span class="rw-chip is-summary">' + candidateStateIcon("summary") + PR.t("已整理摘要") + '</span></div><div class="rw-source"><span>' + PR.t("整理模型：") + '</span>' + esc(record.summary_model || PR.t("未提供")) + (record.updated ? ' · ' + esc(record.updated) : '') + '</div><div class="actions rw-candidate-actions">' + btn(PR.t("檢視摘要"), "view-summary", "accent", 'data-key="' + escAttr(record.paper_key) + '"') + '<details class="rw-candidate-more"><summary class="btn sm line">' + PR.t("更多") + '</summary><div class="menu-list">' + btn(PR.t("下載"), "download-summary", "line", 'data-key="' + escAttr(record.paper_key) + '"') + btn(PR.t("匯入 Obsidian"), "export-summary-vault", "line", 'data-key="' + escAttr(record.paper_key) + '"') + btn(PR.t("移到回收站"), "trash-summary", "line", 'data-key="' + escAttr(record.paper_key) + '"') + '</div></details></div></article>'; /* i18n-dom: shared DOM translator localizes rendered UI text. */
+        return '<article class="rw-card rw-paper rw-candidate-card"><h3>' + titleHtml(record.paper.title || PR.t("未命名論文")) + '</h3><div class="meta" title="' + escAttr(metaText) + '">' + esc(metaText) + '</div><div class="rw-candidate-chips"><span class="rw-chip is-summary">' + candidateStateIcon("summary") + PR.t("已整理摘要") + '</span></div><div class="rw-source"><span>' + PR.t("整理模型：") + '</span>' + esc(record.summary_model || PR.t("未提供")) + (record.updated ? ' · ' + esc(record.updated) : '') + '</div><div class="actions rw-candidate-actions">' + btn(PR.t("檢視摘要"), "view-summary", "accent", 'data-key="' + escAttr(record.paper_key) + '"') + '<details class="rw-candidate-more"><summary class="btn sm line">' + PR.t("更多") + '</summary><div class="menu-list">' + btn(PR.t("下載"), "download-summary", "line", 'data-key="' + escAttr(record.paper_key) + '"') + btn(PR.t("匯入 Obsidian"), "export-summary-vault", "line", 'data-key="' + escAttr(record.paper_key) + '"') + btn(PR.t("移到回收桶"), "trash-summary", "line", 'data-key="' + escAttr(record.paper_key) + '"') + '</div></details></div></article>'; /* i18n-dom: shared DOM translator localizes rendered UI text. */
       }).join("") + '</div>' : '<div class="rw-empty">' + PR.t("目前還沒有摘要。加入候選論文後會在背景自動整理摘要。") + '</div>'); /* i18n-dom: shared DOM translator localizes rendered UI text. */
   }
   function formatReportDateTime(value) {
@@ -711,7 +715,7 @@
     const task = S.reportTask;
     const active = task && ["queued", "running", "cancelling"].includes(task.state);
     const taskMarkup = active
-      ? '<div class="rw-task-state" role="status"><i class="spin"></i><div><b>' + PR.t("正在生成綜述報告…") + '</b><p>' + esc(task.message ? PR.t(task.message) : PR.t("正在讀取矩陣與原文證據，請稍候。")) + '</p>' + (task.total ? '<progress max="' + task.total + '" value="' + (task.done || 0) + '"></progress>' : '') + '</div></div>'
+      ? '<div class="rw-task-state" role="status"><i class="spin"></i><div><b>' + PR.t("正在產生綜述報告…") + '</b><p>' + esc(task.message ? PR.t(task.message) : PR.t("正在讀取矩陣與原文證據，請稍候。")) + '</p>' + (task.total ? '<progress max="' + task.total + '" value="' + (task.done || 0) + '"></progress>' : '') + '</div></div>'
       : task?.state === "failed" ? '<div class="rw-error" role="alert">' + esc(task.message ? PR.t(task.message) : PR.t("綜述報告未完成。")) + ' <button class="btn sm line" data-action="' + (task.matrix_id ? "report-retry" : "reports-refresh") + '"' + (task.matrix_id ? ' data-matrix-id="' + escAttr(task.matrix_id) + '"' : "") + '>' + PR.t("重試") + '</button></div>' : '';
     const allReports = S.reports || [];
     const matrices = window.PRMatrix?.state?.matrices || [];
@@ -760,7 +764,7 @@
         '</article>';
     }).join("");
     const empty = !cards && !active
-      ? '<div class="rw-empty">' + (query ? PR.t("找不到符合搜尋條件的綜述報告。") : PR.t("還沒有綜述報告。在矩陣視圖按「生成綜述報告」，完成後會出現在這裡。")) + '</div>'
+      ? '<div class="rw-empty">' + (query ? PR.t("找不到符合搜尋條件的綜述報告。") : PR.t("還沒有綜述報告。在矩陣檢視按「產生綜述報告」，完成後會出現在這裡。")) + '</div>'
       : '';
     return error + taskMarkup + toolbar + (cards ? '<div class="rw-results rw-report-grid">' + cards + '</div>' : empty);
   }
@@ -887,7 +891,7 @@
       const columnItems = list.filter((x) => (x.status || "unread") === s.id);
       const expanded = S.boardExpanded.has(s.id);
       const visibleItems = expanded ? columnItems : columnItems.slice(0, 8);
-      const more = columnItems.length > 8 ? '<button type="button" class="rw-column-more" data-action="toggle-column" data-column="' + escAttr(s.id) + '" aria-expanded="' + expanded + '">' + (expanded ? PR.t("收起") : PR.t("顯示全部（{n} 篇）", { n: columnItems.length })) + '</button>' : '';
+      const more = columnItems.length > 8 ? '<button type="button" class="rw-column-more" data-action="toggle-column" data-column="' + escAttr(s.id) + '" aria-expanded="' + expanded + '">' + (expanded ? PR.t("收合") : PR.t("顯示全部（{n} 篇）", { n: columnItems.length })) + '</button>' : '';
       return '<section class="rw-column" data-column="' + escAttr(s.id) + '" style="--col:' + escAttr(s.color) + '"><div class="rw-column-head"><i class="dot"></i><span class="rw-column-label">' + esc(s.label) + '</span><span class="n">' + columnItems.length + '</span><button class="linkish" data-action="add-column" title="' + escAttr(PR.t("新增狀態")) + '">+</button></div><div class="rw-column-list">' + (visibleItems.length ? visibleItems.map(taskCard).join("") : '<div class="rw-column-empty">' + PR.t("目前沒有論文") + '</div>') + '</div>' + more + '</section>';
     }).join(""); // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
     const activeFilter = Boolean(category || status || S.filters.interested || S.filters.pdf);
@@ -1695,7 +1699,7 @@
     S.vaultPath = status.vault || "";
     const bodyHtml = '<label class="rw-field"><span>' + PR.t("Obsidian Vault 資料夾") + '</span>' +
       '<div style="display:flex;gap:8px;align-items:center">' +
-        '<input id="rw-vault-path" value="' + escAttr(status.vault || "") + '" placeholder="' + escAttr(PR.t("填寫資料夾的完整路徑。")) + '">' +
+        '<input id="rw-vault-path" value="' + escAttr(status.vault || "") + '" placeholder="' + escAttr(PR.t("請輸入資料夾的完整路徑。")) + '">' +
         '<button type="button" class="btn sm line" data-vault-pick>' + PR.t("選擇資料夾…") + '</button>' +
       '</div>' +
       '<small class="rw-source">' + (status.configured && status.vault ? esc(status.vault) : PR.t("未設定")) + '</small>' +
@@ -2016,7 +2020,7 @@
           const id = b.dataset.id;
           const record = S.reports.find((item) => item.id === id) || (S.reportRecord?.id === id ? S.reportRecord : null);
           const name = record?.title || PR.t("文獻綜述報告");
-          if (!(await PR.confirm({ title: PR.t("刪除「{name}」？", { name }), body: PR.t("刪了不能撤銷。"), ok: PR.t("刪除"), danger: true, at: b }))) return;
+          if (!(await PR.confirm({ title: PR.t("刪除「{name}」？", { name }), body: PR.t("刪除後無法復原。"), ok: PR.t("刪除"), danger: true, at: b }))) return;
           await PR.api(RESEARCH_API + "/reports/" + encodeURIComponent(id) + "/delete", { method: "POST", body: {} });
           if (S.reportRecord?.id === id) {
             S.reportRecord = null;
@@ -2149,12 +2153,12 @@
         case "download-summary": { const record = S.summaries.find((x) => x.paper_key === b.dataset.key) || S.candidates.find((c) => c.paper_key === b.dataset.key); if (record?.summary_markdown) await exportMarkdown(paperExportStem(record) + "-summary.md", record.summary_markdown); return; }
         case "trash-summary": {
           const record = S.summaries.find((x) => x.paper_key === b.dataset.key); if (!record) return;
-          if (!(await PR.confirm({ title: "將摘要移到回收站？", body: "摘要會從「已整理摘要」移除，可在文獻庫的回收站還原。論文與閱讀資料不會受到影響。", ok: "移到回收站", danger: true, at: b }))) return; /* i18n-dom: shared DOM translator localizes rendered UI text. */
+          if (!(await PR.confirm({ title: "將摘要移到回收桶？", body: "摘要會從「已整理摘要」移除，可在文獻庫的回收桶還原。論文與閱讀資料不會受到影響。", ok: "移到回收桶", danger: true, at: b }))) return; /* i18n-dom: shared DOM translator localizes rendered UI text. */
           b.disabled = true;
           try { await PR.api("/api/trash", { method: "POST", body: { action: "move-summary", type: "summary", name: record.paper_key } }); }
           catch (error) { b.disabled = false; throw error; }
           S.summaries = S.summaries.filter((x) => x.paper_key !== record.paper_key);
-          renderSummaries(); PR.toast(PR.t("摘要已移到回收站。")); /* i18n-dom: shared DOM translator localizes rendered UI text. */
+          renderSummaries(); PR.toast(PR.t("摘要已移到回收桶。")); /* i18n-dom: shared DOM translator localizes rendered UI text. */
           try { const updated = await PR.api(API); S.candidates = updated.candidates || S.candidates; }
           catch (_) { /* The completed move remains reflected in the current view. */ }
           return;
@@ -2188,7 +2192,7 @@
           b.disabled = true; b.textContent = "正在核對 DOI…"; /* i18n-dom: shared DOM translator localizes rendered UI text. */
           try {
             const record = await PR.api(API + "/publication-check?doi=" + encodeURIComponent(b.dataset.doi));
-            const body = '<dl class="rw-publication-data"><dt>Crossref 登入標題</dt><dd>' + titleHtml(record.title || "未提供") + '</dd><dt>出版來源</dt><dd>' + esc(record.container_title || "未提供") + '</dd><dt>資料型別</dt><dd>' + esc(record.type || "未提供") + '</dd><dt>出版年份</dt><dd>' + esc(record.year || "未提供") + '</dd><dt>DOI</dt><dd>' + esc(record.doi) + '</dd></dl><p class="rw-source">Crossref 書目紀錄可協助核對 DOI、刊名與資料型別；仍需依會議官方紀錄確認正式發表狀態。</p>'; /* i18n-dom: shared DOM translator localizes rendered UI text. */
+            const body = '<dl class="rw-publication-data"><dt>Crossref 登錄標題</dt><dd>' + titleHtml(record.title || "未提供") + '</dd><dt>出版來源</dt><dd>' + esc(record.container_title || "未提供") + '</dd><dt>資料類型</dt><dd>' + esc(record.type || "未提供") + '</dd><dt>出版年份</dt><dd>' + esc(record.year || "未提供") + '</dd><dt>DOI</dt><dd>' + esc(record.doi) + '</dd></dl><p class="rw-source">Crossref 書目紀錄可協助核對 DOI、刊名與資料類型；仍需依會議官方紀錄確認正式發表狀態。</p>'; /* i18n-dom: shared DOM translator localizes rendered UI text. */
             openModal("DOI／出版資料核對", body, async () => {}, "關閉"); /* i18n-dom: shared DOM translator localizes rendered UI text. */
           } catch (error) { PR.toast(PR.t("Crossref 核對失敗：{message}", { message: PR.t(error.message) })); }
           finally { b.disabled = false; b.textContent = "核對 DOI 出版資料"; } /* i18n-dom: shared DOM translator localizes rendered UI text. */

@@ -61,7 +61,7 @@ def create(title: str, kind: str, task: str, library, model: str = "", paper_id:
     if not task.strip():
         raise ValueError(tr("請描述要整理的研究內容。"))
     if kind not in workflows.KIND_GUIDANCE:
-        raise ValueError(tr("不支援的研究筆記型別。"))
+        raise ValueError(tr("不支援的研究筆記類型。"))
     title = re.sub(r"[\r\n\t]", " ", title or "").strip()[:180] or task.strip()[:100]
     found = workflows.gather(task, library, paper_id, block_id, limit)
     sources = list(found["sources"])

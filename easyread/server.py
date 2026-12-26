@@ -1,4 +1,4 @@
-"""本地服務：只監聽 127.0.0.1。文獻庫頁、閱讀頁、資料介面、匯入、後臺任務。"""
+"""本機服務：只監聽 127.0.0.1。文獻庫頁、閱讀頁、資料介面、匯入、背景任務。"""
 from __future__ import annotations
 
 import json
@@ -50,7 +50,7 @@ def host_name(header: str | None) -> str:
 
 
 def allowed_hosts(bind_host: str | None = None, public_host: str | None = None, extra: str | None = None) -> frozenset:
-    """可接受的 Host：本機迴環、明確繫結的位址、PAPERREAD_PUBLIC_HOST，以及 PAPERREAD_ALLOWED_HOSTS（逗號分隔）。
+    """可接受的 Host：本機迴環、明確綁定的位址、PAPERREAD_PUBLIC_HOST，以及 PAPERREAD_ALLOWED_HOSTS（逗號分隔）。
 
     擋 DNS rebinding：惡意網域解析到 127.0.0.1 時，瀏覽器送來的 Host 仍是那個網域，
     若不檢查，對方頁面可以讀到 /api/library 的 token，再拿去發 POST。
@@ -107,7 +107,7 @@ class App:
 class Handler(BaseHTTPRequestHandler):
     app: App
     protocol_version = "HTTP/1.1"
-    allowed_hosts: frozenset = LOOPBACK_HOSTS  # launch.serve() 依繫結位址與環境變數覆寫
+    allowed_hosts: frozenset = LOOPBACK_HOSTS  # launch.serve() 依綁定位址與環境變數覆寫
 
     def _host_ok(self) -> bool:
         """瀏覽器必須提供 Host，且只能使用啟動時建立的白名單。"""
@@ -346,9 +346,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._file(_safe(WEB, path[5:]), cache=path.startswith("/web/vendor/"))
         if path == "/api/presence" and wsock.is_upgrade(self.headers):
             return self._presence()
-        location = library_api.get(app, path)
-        if location is not None:
-            return self._json(200, location)
         if path in bulk_api.GET:
             return self._json(200, bulk_api.get(app, path))
         if path == "/api/library":
@@ -364,17 +361,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, self._search(parse_qs(url.query)))
         if path == "/api/search/status":
             return self._json(200, research_index.status(lib))
-        if path == "/api/library/chats":
-            return self._json(200, {"chats": planning_store.list_library_chats(lib.root)})
-        if path.startswith("/api/library/chats/"):
-            chat_id = path[len("/api/library/chats/"):].strip("/")
-            if not chat_id or "/" in chat_id:
-                self.close_connection = True
-                return self._json(404, {"error": tr("找不到這則對話")})
-            chat_obj = planning_store.get_library_chat(lib.root, chat_id)
-            if not chat_obj:
-                return self._json(404, {"error": tr("找不到這則對話")})
-            return self._json(200, {"chat": chat_obj, **chat_obj})
         if path == "/api/update":  # 有沒有新版本（一天最多問一次 GitHub）
             return self._json(200, updates.check(force=parse_qs(url.query).get("force") == ["1"]))
         if path == "/api/trash":
@@ -570,22 +556,7 @@ class Handler(BaseHTTPRequestHandler):
                 )
             task = research_tasks.submit("index", _rebuild_runner, retry_failed=True, scope=scope)
             return self._json(200, {"task": task})
-        if path == "/api/library/chats":
-            body = json.loads(self._body() or b"{}")
-            if not isinstance(body, dict):
-                raise ValueError(tr("請求格式無效"))
-            chat_id = str(body.get("id") or "").strip() or None
-            title = body.get("title") if "title" in body else None
-            scope = body.get("scope") if isinstance(body.get("scope"), dict) else None
-            messages = body.get("messages") if isinstance(body.get("messages"), list) else None
-            saved = planning_store.save_library_chat(lib.root, chat_id, title=title, scope=scope, messages=messages)
-            return self._json(200, {"chat": saved, **saved})
-        if path == "/api/library/ask":
-            body = json.loads(self._body() or b"{}")
-            if not isinstance(body, dict):
-                raise ValueError(tr("請求格式無效"))
-            return self._library_ask(body)
-        if path == "/api/update":  # 開關“自動檢查新版本”
+        if path == "/api/update":  # 開關「自動檢查新版本」
             config.save({"check_updates": bool(json.loads(self._body() or b"{}").get("enabled"))})
             return self._json(200, updates.check())
         if path == "/api/presence/keep":  # easyread serve 複用了關頁會退出的服務：改成常駐
@@ -603,11 +574,11 @@ class Handler(BaseHTTPRequestHandler):
             ws, fresh = lib.create_from_pdf(data, name, meta)
             return self._import_result(ws, fresh, bool(body.get("translate", True)), body.get("scope"),
                                        read=bool(body.get("read")), model=str(body.get("model") or ""), target=str(body.get("target") or ""))
-        if path in settings_api.POST:  # 設定頁：儲存配置、模型名單、試一下、取模型列表
+        if path in settings_api.POST:  # 設定頁：儲存設定、模型名單、試一下、取模型清單
             return self._json(200, settings_api.POST[path](json.loads(self._body() or b"{}")))
         if path == "/api/prefs":
             return self._json(200, prefs.save(json.loads(self._body() or b"{}")))
-        if path == "/api/trash":  # 回收站：論文與摘要分別還原或永久刪除。
+        if path == "/api/trash":  # 回收桶：論文與摘要分別還原或永久刪除。
             body = json.loads(self._body() or b"{}")
             act, name, item_type = body.get("action"), body.get("name", ""), body.get("type", "paper")
             if act == "move-summary":
@@ -626,7 +597,7 @@ class Handler(BaseHTTPRequestHandler):
                 deleted = planning_store.summary_trash_empty(lib.root) + trash.empty(lib.root)
                 return self._json(200, {"deleted": deleted})
             if item_type != "paper":
-                raise ValueError(tr("回收站專案型別不正確"))
+                raise ValueError(tr("回收桶項目類型不正確"))
             if act == "restore":
                 restored_id = trash.restore(lib.root, name)
                 _safe_schedule_sync(lib, paper_id=restored_id)
@@ -730,41 +701,6 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(404, {"error": "not found"})
 
     # ---------- DELETE ----------
-    def do_DELETE(self):
-        if not self._host_ok():
-            self.close_connection = True
-            return
-        if self.headers.get("X-Token") != self.app.token:
-            self.close_connection = True
-            try:
-                self._body()
-            except Exception:
-                pass
-            return self._json(403, {"error": "bad token"})
-        try:
-            with self.app.location.request("DELETE", self.path):
-                self._delete()
-        except (ValueError, KeyError) as e:
-            self._json(400, {"error": str(e)})
-        except Exception as e:  # noqa: BLE001
-            log.exception("請求出錯 %s", self.path)
-            self._json(500, {"error": f"{type(e).__name__}: {e}"})
-
-    def _delete(self):
-        url = urlparse(self.path)
-        path = unquote(url.path)
-        lib = self.app.lib
-        if path.startswith("/api/library/chats/"):
-            chat_id = path[len("/api/library/chats/"):].strip("/")
-            if not chat_id or "/" in chat_id:
-                self.close_connection = True
-                return self._json(404, {"error": tr("找不到這則對話")})
-            if not planning_store.delete_library_chat(lib.root, chat_id):
-                return self._json(404, {"error": tr("找不到這則對話")})
-            return self._json(200, {"deleted": True, "id": chat_id})
-        self.close_connection = True
-        return self._json(404, {"error": "not found"})
-
     def _search(self, qs: dict) -> dict:
         lib = self.app.lib
         q = (qs.get("q", [""])[0] or "").strip()
@@ -862,170 +798,3 @@ class Handler(BaseHTTPRequestHandler):
             "semantic_enabled": st["semantic_enabled"],
             "model_cached": st["model_cached"],
         }
-
-    def _library_ask(self, body: dict):
-        lib = self.app.lib
-        query = str(body.get("query") or body.get("text") or "").strip()
-        if not query or len(query) > 2000:
-            raise ValueError(tr("請輸入 1 到 2000 字的問題"))
-        chat_id = str(body.get("chat_id") or body.get("id") or "").strip() or None
-        existing = planning_store.get_library_chat(lib.root, chat_id) if chat_id else None
-        existing_messages = list(existing.get("messages") or []) if existing else []
-
-        if isinstance(body.get("scope"), dict):
-            scope = body["scope"]
-        elif "category" in body or "papers" in body:
-            scope = {k: body[k] for k in ("category", "papers") if k in body}
-        elif existing:
-            scope = existing.get("scope") or {}
-        else:
-            scope = {}
-
-        if isinstance(body.get("history"), list):
-            history = body["history"]
-        else:
-            history = [
-                {"role": m.get("role"), "content": m.get("content")}
-                for m in existing_messages
-                if isinstance(m, dict) and m.get("role") in ("user", "assistant")
-            ]
-
-        accept = (self.headers.get("Accept") or "").lower()
-        stream_opt = body.get("stream")
-        use_sse = stream_opt == "sse" or ("text/event-stream" in accept and stream_opt is not False)
-        use_ndjson = (stream_opt is True or stream_opt == "ndjson" or ("application/x-ndjson" in accept and stream_opt is not False)) and not use_sse
-        ask_body = {"query": query, "scope": scope, "model": body.get("model"), "history": history}
-
-        def _persist_turn(answer_text: str, sources: list, missing: list, model_label: str, usage_snap: dict, error: str = "") -> dict:
-            user_msg = {"role": "user", "content": query, "at": now_iso()}
-            assistant_msg = {
-                "role": "assistant",
-                "content": answer_text,
-                "sources": sources,
-                "missing": missing,
-                "model": model_label,
-                "usage": usage_snap,
-                "at": now_iso(),
-            }
-            if error:
-                assistant_msg["error"] = error
-            title = (existing.get("title") if existing else "") or query[:60]
-            return planning_store.save_library_chat(
-                lib.root,
-                chat_id,
-                title=title,
-                scope=scope,
-                messages=existing_messages + [user_msg, assistant_msg],
-            )
-
-        if not use_sse and not use_ndjson:
-            result = library_search.answer(lib, lib.passage_index, ask_body)
-            saved_chat = _persist_turn(
-                result.get("answer") or "",
-                result.get("sources") or [],
-                result.get("missing") or [],
-                result.get("model") or "",
-                result.get("usage") or {},
-                error=result.get("error") or "",
-            )
-            return self._json(200, {**result, "chat_id": saved_chat["id"], "chat": saved_chat})
-
-        self.send_response(200)
-        self.send_header(
-            "Content-Type",
-            "text/event-stream; charset=utf-8" if use_sse else "application/x-ndjson; charset=utf-8",
-        )
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Connection", "close")
-        self.end_headers()
-        self.close_connection = True
-        cancel = threading.Event()
-
-        def _emit(obj: dict) -> None:
-            payload = json.dumps(obj, ensure_ascii=False)
-            line = f"data: {payload}\n\n" if use_sse else f"{payload}\n"
-            self.wfile.write(line.encode("utf-8"))
-            self.wfile.flush()
-
-        pieces: list[str] = []
-        sources: list = []
-        missing: list = []
-        model_label = ""
-        usage_snap: dict = {}
-        try:
-            for event in library_search.answer_stream(lib, lib.passage_index, ask_body, cancel=cancel):
-                etype = event.get("type")
-                if etype == "meta":
-                    model_label = event.get("model") or ""
-                    sources = event.get("sources") or []
-                    missing = event.get("missing") or []
-                    _emit({
-                        "chat_id": chat_id or "",
-                        "model": model_label,
-                        "sources": sources,
-                        "missing": missing,
-                        "unindexed": event.get("unindexed", 0),
-                    })
-                elif etype == "delta":
-                    text = event.get("text") or ""
-                    if text:
-                        pieces.append(text)
-                        _emit({"t": text})
-                elif etype == "done":
-                    full_answer = event.get("answer") if event.get("answer") is not None else "".join(pieces)
-                    sources = event.get("sources") or sources
-                    missing = event.get("missing") or missing
-                    model_label = event.get("model") or model_label
-                    usage_snap = event.get("usage") or {}
-                    saved_chat = _persist_turn(full_answer, sources, missing, model_label, usage_snap)
-                    _emit({
-                        "done": True,
-                        "chat_id": saved_chat["id"],
-                        "chat": saved_chat,
-                        "answer": full_answer,
-                        "sources": sources,
-                        "missing": missing,
-                        "usage": usage_snap,
-                        "model": model_label,
-                    })
-                elif etype == "cancelled":
-                    partial = event.get("answer") or "".join(pieces)
-                    usage_snap = event.get("usage") or {}
-                    if partial:
-                        saved_chat = _persist_turn(partial + "\n\n" + tr("（已停止）"), sources, missing, model_label, usage_snap)
-                        _emit({
-                            "done": True,
-                            "cancelled": True,
-                            "chat_id": saved_chat["id"],
-                            "chat": saved_chat,
-                            "answer": partial + "\n\n" + tr("（已停止）"),
-                            "sources": sources,
-                            "missing": missing,
-                            "usage": usage_snap,
-                            "model": model_label,
-                        })
-                elif etype == "error":
-                    partial = event.get("answer") or "".join(pieces)
-                    usage_snap = event.get("usage") or {}
-                    err = event.get("error") or ""
-                    saved_chat = _persist_turn(partial, sources, missing, model_label, usage_snap, error=err)
-                    _emit({
-                        "error": err,
-                        "chat_id": saved_chat["id"],
-                        "chat": saved_chat,
-                        "usage": usage_snap,
-                    })
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            cancel.set()
-            if pieces:
-                _persist_turn("".join(pieces) + "\n\n" + tr("（已停止）"), sources, missing, model_label, usage_snap)
-        except engines.Cancelled:
-            if pieces:
-                _persist_turn("".join(pieces) + "\n\n" + tr("（已停止）"), sources, missing, model_label, usage_snap)
-        except Exception as exc:  # noqa: BLE001
-            log.exception("文獻庫問答出錯")
-            try:
-                _emit({"error": str(exc)[:500]})
-            except OSError:
-                pass
-

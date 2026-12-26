@@ -1208,7 +1208,7 @@ def get(app, path_query: str):
         if kind == "sources":
             return _source_search(_root(app), q.get("q", ""))
         if kind != "works":
-            raise ValueError("不支援的搜尋型別。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            raise ValueError("不支援的搜尋類型。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         exact = _identifier_search(_root(app), q.get("q", ""))
         if exact:
             return exact
@@ -1230,7 +1230,7 @@ def get(app, path_query: str):
         raw_id = urllib.parse.unquote(endpoint.split("/", 1)[1].strip())
         kind = q.get("relation", "related")
         if kind not in ("references", "related", "cited-by"):
-            raise ValueError("不支援的論文關聯型別。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            raise ValueError("不支援的論文關聯類型。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         wid = raw_id.rstrip("/").split("/")[-1]
         seed_title = q.get("start_title", "").strip()
         seed_doi = q.get("start_doi", "").strip()
@@ -2024,7 +2024,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
     if endpoint == "/linked":
         key, pid = str(body.get("paper_key") or ""), str(body.get("library_id") or "")
         if not planning_store.saved(root, key) or not app.lib.ws(pid):
-            raise ValueError("論文與文獻庫專案無法配對。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            raise ValueError("論文與文獻庫項目無法配對。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         planning_store.update_saved(root, key, pdf_state="imported", library_id=pid, pdf_error="")
         return {"library_id": pid}
     if endpoint == "/skip":
@@ -2374,7 +2374,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
                         merged.append(sid)
                 new_pids = merged
             elif isinstance(body.get("paper_ids"), list):
-                # 已在矩陣裡的論文即使暫時不在文獻庫（例如在回收站）也保留，免得移除別篇時連帶消失。
+                # 已在矩陣裡的論文即使暫時不在文獻庫（例如在回收桶）也保留，免得移除別篇時連帶消失。
                 known = set((planning_store.get_matrix(root, mid) or {}).get("paper_ids") or [])
                 wanted = [str(p).strip() for p in body["paper_ids"] if str(p).strip()]
                 new_pids = [p for p in wanted if p in known or app.lib.ws(p)]

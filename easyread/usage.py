@@ -25,7 +25,7 @@ class Meter:
         with self._lock:
             d = self.data
             d["calls"] += 1
-            # 最近一次呼叫的上下文有多大（輸入 + 輸出）：問 AI 時每次都把之前的對話一起發，這就是當前對話佔了多少上下文
+            # 最近一次呼叫的上下文有多大（輸入 + 輸出）：問 AI 時每次都把之前的對話一起發，這就是目前對話佔了多少上下文
             d["context"] = {"cached": int(cached or 0), "fresh": int(input or 0) - int(cached or 0), "output": int(output or 0)}
             if context_window:
                 d["context_window"] = int(context_window)
@@ -37,7 +37,7 @@ class Meter:
             if cost_usd is not None:
                 d["cost_usd"] = round(d.get("cost_usd", 0) + float(cost_usd), 4)
             if limits:
-                d["limits"] = limits  # 整個賬號的額度（同時在用 Claude Code 幹別的也算在裡面），只記最新的
+                d["limits"] = limits  # 整個帳號的額度（同時在用 Claude Code 幹別的也算在裡面），只記最新的
         if limits:
             remember(limits)
 

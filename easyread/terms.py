@@ -1,9 +1,9 @@
 """術語統一：一批譯完並進 paper.json 前，它新報的術語如果和術語表裡已有的譯法不同，就把這批譯文裡的說法換成已有的。
 
 分段並行時幾段同時開譯，各段第一批看不到別段的術語表，同一個詞可能各譯各的；
-術語表按“先並進去的為準”，後並進來的那批在這裡改成同一個說法，讀起來全文一致。
+術語表按「先並進去的為準」，後並進來的那批在這裡改成同一個說法，讀起來全文一致。
 只換這批自己報出來的衝突術語，只在原文確實出現這個英文術語的塊裡換，不動原文和 $公式$；
-這個說法在這段出現的次數要和英文術語出現的次數一樣才換（“標準偏差”裡的“偏差”不是 bias）；表格單元格只換整格就是這個說法的。
+這個說法在這段出現的次數要和英文術語出現的次數一樣才換（「標準偏差」裡的「偏差」不是 bias）；表格單元格只換整格就是這個說法的。
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def _key(en) -> str:
 
 def conflicts(glossary: list[dict], new: list[dict]) -> list[tuple[str, str, str]]:
     """[(英文, 這批的譯法, 已有譯法)]。太短的譯法不換，免得誤傷別的詞：一個字的不換；
-    是已有譯法一部分的（“標準誤”和“標準誤差”），三個字以上才換；帶括號註釋的不換。"""
+    是已有譯法一部分的（「標準誤」和「標準誤差」），三個字以上才換；帶括號註釋的不換。"""
     have = {_key(g.get("en")): str(g.get("zh") or "").strip() for g in glossary or [] if isinstance(g, dict)}
     out = []
     for g in new or []:
@@ -29,14 +29,14 @@ def conflicts(glossary: list[dict], new: list[dict]) -> list[tuple[str, str, str
             continue
         old, mine = have.get(_key(g.get("en"))), str(g.get("zh") or "").strip()
         if any(c in s for s in (old or "", mine) for c in "（()）"):  # i18n-ok
-            continue  # “Unlikelihood（非似然訓練）”這種帶註釋的寫法拿來替換正文會到處重複註釋，不換
+            continue  # 「Unlikelihood（非似然訓練）」這種帶註釋的寫法拿來替換正文會到處重複註釋，不換
         if old and mine and old != mine and len(mine) >= (3 if mine in old else 2):
             out.append((str(g.get("en")), mine, old))
     return out
 
 
 def _swap_plain(text: str, mine: str, old: str, keep: list[str]) -> str:
-    """keep：包含 mine 的其他已知譯法（“協方差”裡的“方差”、“標準誤差”裡的“標準誤”），先護住再換。"""
+    """keep：包含 mine 的其他已知譯法（「協方差」裡的「方差」、「標準誤差」裡的「標準誤」），先護住再換。"""
     marks = {}
     for i, k in enumerate(sorted(keep, key=len, reverse=True)):
         if k in text:
@@ -53,7 +53,7 @@ def _swap_plain(text: str, mine: str, old: str, keep: list[str]) -> str:
 
 
 def occurrences(text: str, word: str, keep=()) -> int:
-    """word 在公式外出現幾次；keep 裡包含它的說法（“標準偏差”裡的“偏差”）不算。拉丁文字按整詞數。"""
+    """word 在公式外出現幾次；keep 裡包含它的說法（「標準偏差」裡的「偏差」）不算。拉丁文字按整詞數。"""
     rest = " ".join(_MATH.split(codeblocks.prose(text))[0::2])
     for k in sorted({k for k in keep if word in k and k != word}, key=len, reverse=True):
         rest = rest.replace(k, "")
@@ -68,7 +68,7 @@ def mentions_count(en_text: str, en: str) -> int:
 
 def _fit(text: str, swaps, en_text: str):
     """只留這段裡能安全替換的：說法出現的次數和英文術語出現的次數一樣。
-    對不上說明這個說法在這段還有別的意思（“偏差”也出現在 standard deviation 的“標準偏差”裡），不換。"""
+    對不上說明這個說法在這段還有別的意思（「偏差」也出現在 standard deviation 的「標準偏差」裡），不換。"""
     return [(mine, old, keep) for en, mine, old, keep in swaps
             if occurrences(text, mine, keep) == mentions_count(en_text, en) > 0]
 
@@ -104,7 +104,7 @@ def unify(glossary: list[dict], data: dict, en_of: dict | None = None) -> list[t
     known = {str(g.get("zh") or "") for g in list(glossary or []) + list(data.get("glossary") or []) if isinstance(g, dict)}
 
     def swaps_for(en_text: str):
-        # 已有譯法包含 mine 時（“標準誤差”含“標準誤”）old 本身也要護住，免得換成“標準誤差差”
+        # 已有譯法包含 mine 時（「標準誤差」含「標準誤」）old 本身也要護住，免得換成「標準誤差差」
         return [(en, mine, old, [k for k in known | {old} if mine in k and k != mine])
                 for en, mine, old in found if _mentions(en_text, en)]
 
@@ -115,7 +115,7 @@ def unify(glossary: list[dict], data: dict, en_of: dict | None = None) -> list[t
         return value
 
     def cells(value, swaps):
-        """表格單元格對不上英文：只換整格就是這個說法的（表頭裡的“誤差棒”）。"""
+        """表格單元格對不上英文：只換整格就是這個說法的（表頭裡的「誤差棒」）。"""
         if isinstance(value, list):
             return [cells(v, swaps) for v in value]
         if isinstance(value, str):
@@ -128,7 +128,7 @@ def unify(glossary: list[dict], data: dict, en_of: dict | None = None) -> list[t
         swaps = swaps_for(_block_en(b))
         if not swaps:
             continue
-        # 每個欄位按自己的英文數次數：段落看 en，題注看 caption_en，列表項看各自的 en
+        # 每個欄位按自己的英文數次數：段落看 en，圖說看 caption_en，清單項看各自的 en
         for f, src in (("zh", "en"), ("caption_zh", "caption_en"), ("image_zh", "image_en")):
             if isinstance(b.get(f), str):
                 b[f] = fix(b[f], swaps, str(b.get(src) or ""))

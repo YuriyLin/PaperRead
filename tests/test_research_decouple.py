@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import http.client
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import shutil
@@ -11,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from easyread import config, engines, launch, library_search, planning_store, prefs, server
+from easyread import config, launch, planning_store, prefs, server
 from easyread.library import Library
 from easyread.research import index, store as research_store
 
@@ -291,7 +290,7 @@ class ServerSearchAndChatsApiTest(unittest.TestCase):
         self.assertEqual(cat_data["hits"], [])
 
     def test_search_admin_endpoints_enforce_csrf_and_toggle_semantic(self):
-        status, _, _ = self._request("POST", "/api/search/semantic/enable", {"hf_endpoint": "https://hf-mirror.com"})
+        status, _, _ = self._request("POST", "/api/search/semantic/enable", {"hf_endpoint": "https://models.example.com"})
         self.assertEqual(status, 403)
 
         with mock.patch("easyread.research.index._embedder", return_value=None), \
@@ -299,7 +298,7 @@ class ServerSearchAndChatsApiTest(unittest.TestCase):
             status, _, raw = self._request(
                 "POST",
                 "/api/search/semantic/enable",
-                {"hf_endpoint": "https://hf-mirror.com"},
+                {"hf_endpoint": "https://models.example.com"},
                 headers={"X-Token": self.app.token},
             )
         self.assertEqual(status, 200)
@@ -315,72 +314,6 @@ class ServerSearchAndChatsApiTest(unittest.TestCase):
             status, _, raw = self._request("POST", "/api/search/rebuild", {}, headers={"X-Token": self.app.token})
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(raw)["task"]["id"], "rebuild-task")
-
-    def test_library_chats_crud_and_ask_json_and_ndjson_persistence(self):
-        tok = {"X-Token": self.app.token}
-
-        # Create chat
-        status, _, raw = self._request("POST", "/api/library/chats", {"title": "研究問題", "scope": {"category": "nlp"}}, headers=tok)
-        self.assertEqual(status, 200)
-        chat_id = json.loads(raw)["id"]
-
-        # List chats
-        status, _, raw = self._request("GET", "/api/library/chats")
-        self.assertEqual(status, 200)
-        self.assertEqual(len(json.loads(raw)["chats"]), 1)
-
-        # Rename chat
-        status, _, raw = self._request("POST", "/api/library/chats", {"id": chat_id, "title": "新標題"}, headers=tok)
-        self.assertEqual(status, 200)
-        self.assertEqual(json.loads(raw)["title"], "新標題")
-
-        # Ask (JSON mode)
-        with mock.patch.object(engines, "run", return_value="根據 [1]，MOE 減少 FLOPs。"):
-            status, ctype, raw = self._request(
-                "POST",
-                "/api/library/ask",
-                {"chat_id": chat_id, "query": "FLOPs 如何降低？", "scope": {"category": "nlp"}},
-                headers=tok,
-            )
-        self.assertEqual(status, 200)
-        self.assertIn("application/json", ctype)
-        ans = json.loads(raw)
-        self.assertEqual(ans["chat_id"], chat_id)
-        self.assertIn("MOE 減少 FLOPs", ans["answer"])
-        self.assertGreaterEqual(len(ans["sources"]), 1)
-
-        # Ask follow-up (NDJSON streaming mode)
-        with mock.patch.object(engines, "run", return_value="第二輪回答：見消融筆記 [1]。"):
-            status, ctype, raw = self._request(
-                "POST",
-                "/api/library/ask",
-                {"chat_id": chat_id, "query": "消融筆記", "stream": True},
-                headers=tok,
-            )
-        self.assertEqual(status, 200)
-        self.assertIn("application/x-ndjson", ctype)
-        events = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
-        self.assertTrue(any("t" in ev for ev in events))
-        self.assertTrue(events[-1].get("done"))
-
-        # Verify persistence across both turns
-        status, _, raw = self._request("GET", f"/api/library/chats/{chat_id}")
-        self.assertEqual(status, 200)
-        stored = json.loads(raw)
-        self.assertEqual(len(stored["messages"]), 4)
-        self.assertEqual(stored["messages"][0]["content"], "FLOPs 如何降低？")
-        self.assertEqual(stored["messages"][3]["content"], "第二輪回答：見消融筆記 [1]。")
-
-        # Delete requires X-Token
-        status, _, _ = self._request("DELETE", f"/api/library/chats/{chat_id}")
-        self.assertEqual(status, 403)
-
-        status, _, raw = self._request("DELETE", f"/api/library/chats/{chat_id}", headers=tok)
-        self.assertEqual(status, 200)
-        self.assertTrue(json.loads(raw)["deleted"])
-
-        status, _, _ = self._request("GET", f"/api/library/chats/{chat_id}")
-        self.assertEqual(status, 404)
 
     def test_ops_and_import_trigger_safe_schedule_sync(self):
         tok = {"X-Token": self.app.token}
@@ -407,7 +340,7 @@ class ServerSearchAndChatsApiTest(unittest.TestCase):
         imported_id = json.loads(raw)["id"]
         sched_imp.assert_called_once_with(self.app.lib, paper_id=imported_id)
 
-    def test_search_edge_cases_and_sse_ask_and_bulk_job_sync(self):
+    def test_search_edge_cases_and_bulk_job_sync(self):
         tok = {"X-Token": self.app.token}
         # Empty query returns empty papers/hits cleanly
         status, _, raw = self._request("GET", "/api/search?q=")
@@ -422,101 +355,15 @@ class ServerSearchAndChatsApiTest(unittest.TestCase):
         status, _, _ = self._request("GET", "/api/search?q=test&limit=abc")
         self.assertEqual(status, 409)
 
-        # Empty ask query returns 400
-        status, _, _ = self._request("POST", "/api/library/ask", {"query": "   "}, headers=tok)
-        self.assertEqual(status, 400)
-
-        # SSE stream mode
-        with mock.patch.object(engines, "run", return_value="SSE answer [1]."):
-            status, ctype, raw = self._request(
-                "POST",
-                "/api/library/ask",
-                {"query": "Transformer", "stream": "sse"},
-                headers=tok,
-            )
-        self.assertEqual(status, 200)
-        self.assertIn("text/event-stream", ctype)
-        sse_lines = [line for line in raw.decode("utf-8").splitlines() if line.startswith("data: ")]
-        self.assertGreaterEqual(len(sse_lines), 2)
-        self.assertTrue(json.loads(sse_lines[-1][6:])["done"])
-
         # Translation bulk job completion triggers schedule_sync
         with mock.patch.object(index, "schedule_sync") as sched_job:
             self.app.jobs._process_bulk("nonexistent-pid")
         sched_job.assert_called_once_with(self.app.lib, paper_id="nonexistent-pid")
 
         # Non-dict JSON bodies are rejected with 400
-        for bad_path in ("/api/library/chats", "/api/library/ask", "/api/search/semantic/enable", "/api/search/rebuild"):
+        for bad_path in ("/api/search/semantic/enable", "/api/search/rebuild"):
             status, _, _ = self._request("POST", bad_path, body=b"[]", headers={**tok, "Content-Type": "application/json"})
             self.assertEqual(status, 400)
-
-    def test_answer_stream_openai_sse_and_midstream_cancel(self):
-        class FakeOpenAIServer(BaseHTTPRequestHandler):
-            def log_message(self, *args):
-                pass
-
-            def do_POST(self):
-                _ = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-                self.send_response(200)
-                self.send_header("Content-Type", "text/event-stream")
-                self.end_headers()
-                chunks = [
-                    {"choices": [{"delta": {"content": "<think>hidden</think>"}}]},
-                    {"choices": [{"delta": {"content": "MoE "}}]},
-                    {"choices": [{"delta": {"content": "reduces FLOPs [1]."}, "finish_reason": "stop"}],
-                     "usage": {"prompt_tokens": 12, "completion_tokens": 5}},
-                ]
-                for item in chunks:
-                    self.wfile.write(b"data: " + json.dumps(item).encode("utf-8") + b"\n\n")
-                    self.wfile.flush()
-                self.wfile.write(b"data: [DONE]\n\n")
-                self.wfile.flush()
-
-        srv = ThreadingHTTPServer(("127.0.0.1", 0), FakeOpenAIServer)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-        self.addCleanup(srv.server_close)
-        self.addCleanup(srv.shutdown)
-
-        cfg = {
-            "engine": "openai",
-            "openai": {
-                "preset": "custom",
-                "base_url": f"http://127.0.0.1:{srv.server_address[1]}/v1",
-                "model": "fake-gpt",
-                "api_key": "k",
-            },
-            "chat": {
-                "default": "oai",
-                "models": [{"id": "oai", "name": "FakeGPT", "engine": "openai", "base_url": f"http://127.0.0.1:{srv.server_address[1]}/v1", "model": "fake-gpt"}],
-            },
-        }
-        with mock.patch("easyread.config.load", return_value=cfg):
-            events = list(library_search.answer_stream(
-                self.app.lib,
-                self.app.lib.passage_index,
-                {"query": "FLOPs", "scope": {"category": "nlp"}},
-            ))
-            deltas = "".join(ev["text"] for ev in events if ev.get("type") == "delta")
-            done_ev = [ev for ev in events if ev.get("type") == "done"][-1]
-            self.assertEqual(deltas, "MoE reduces FLOPs [1].")
-            self.assertEqual(done_ev["answer"], "MoE reduces FLOPs [1].")
-            self.assertGreaterEqual(len(done_ev["sources"]), 1)
-            self.assertEqual(done_ev["usage"]["input"], 12)
-            self.assertEqual(done_ev["usage"]["output"], 5)
-
-            # Mid-stream cancel yields a clean cancelled event without raising
-            cancel = threading.Event()
-            stream_events = []
-            for ev in library_search.answer_stream(
-                self.app.lib,
-                self.app.lib.passage_index,
-                {"query": "FLOPs", "scope": {"category": "nlp"}},
-                cancel=cancel,
-            ):
-                stream_events.append(ev)
-                if ev.get("type") == "delta":
-                    cancel.set()
-            self.assertEqual(stream_events[-1]["type"], "cancelled")
 
 
 if __name__ == "__main__":

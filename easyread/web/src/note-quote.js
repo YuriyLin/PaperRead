@@ -19,7 +19,7 @@ export const NoteQuote = Blockquote.extend({
         const long = !!href && contentDOM.scrollHeight > line * 2 + 2;
         dom.classList.toggle('pn-quote-collapsed', long && !expanded);
         controls.hidden = !href; toggle.hidden = !long;
-        toggle.textContent = window.PR.t(expanded ? '收起引用' : '展開引用'); // i18n-ok: both labels are translated by PR.t
+        toggle.textContent = window.PR.t(expanded ? '收合引用' : '展開引用'); // i18n-ok: both labels are translated by PR.t
         toggle.setAttribute('aria-expanded', String(expanded));
         source.href = href; source.textContent = title;
       };

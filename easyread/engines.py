@@ -2,7 +2,7 @@
 
 - claude：本機的 Claude Code 無頭模式（claude -p），用你已有的登入，不需要 Key；能自己讀原頁圖核對公式和表格。
 - codex：本機的 Codex CLI（codex exec），同樣用已有登入，原頁圖作為附件發過去。
-- openai：任何 OpenAI 相容介面（Ollama、智譜、矽基流動、DeepSeek、Gemini……），在設定裡填地址、模型和 Key；
+- openai：任何 OpenAI 相容 API（OpenAI、Gemini、DeepSeek、Ollama……），在設定裡填位址、模型和 Key；
   Chat Completions 和 Responses 兩種格式都行（見 openai_api.py）。
 """
 from __future__ import annotations
@@ -75,7 +75,7 @@ def _run(cfg: dict, prompt: str, cwd: Path, images: list[Path] | None, cancel: t
         return run_antigravity(cfg["antigravity"], prompt, cwd, cancel, meter)
     if engine == "openai":
         return run_openai(cfg["openai"], prompt, images or [], cancel, meter, json_mode)
-    raise EngineError(tr("沒有配置翻譯引擎（設定 → 模型）"))
+    raise EngineError(tr("尚未設定翻譯模型，請至「設定 → 模型」選擇模型。"))
 
 
 def image_mode(cfg: dict) -> str:
@@ -119,7 +119,7 @@ def _popen(args: list[str], cwd: Path):
 def run_claude(c: dict, prompt: str, cwd: Path, cancel=None, meter=None) -> str:
     exe = claude_path(c)
     if not exe:
-        raise EngineError(tr("找不到 Claude Code 命令：{cmd}（先裝好並登入 Claude Code）", cmd=c.get("command") or "claude"))
+        raise EngineError(tr("找不到 Claude Code 指令：{cmd}。請先安裝並登入 Claude Code。", cmd=c.get("command") or "claude"))
     args = [exe, "-p", *_CLAUDE_ARGS]
     if c.get("model"):
         args += ["--model", c["model"]]
@@ -145,21 +145,21 @@ def run_claude(c: dict, prompt: str, cwd: Path, cancel=None, meter=None) -> str:
     if res.get("is_error") or res.get("subtype", "success") != "success":
         msg = str(res.get("result") or res.get("terminal_reason") or res.get("subtype"))
         if "limit" in msg.lower():
-            msg += tr("（用量到上限了，等額度恢復後點“重試”，或在設定裡換個引擎）")
-        raise EngineError(tr("Claude Code 出錯：{msg}", msg=msg))
+            msg += tr("（用量到上限了，等額度恢復後點「重試」，或在設定裡換個引擎）")
+        raise EngineError(tr("Claude Code 回報錯誤：{msg}", msg=msg))
     return res.get("result") or ""
 
 
 def run_codex(c: dict, prompt: str, cwd: Path, images: list[Path], cancel=None, meter=None) -> str:
-    """c["lean"]：不拉起使用者 Codex 配置裡的 MCP 服務（翻譯時用，見 codex_lean）。
-    這些覆蓋引數讓 Codex 報配置錯誤時，去掉它們照舊再調一次。"""
+    """c["lean"]：不拉起使用者 Codex 設定裡的 MCP 服務（翻譯時用，見 codex_lean）。
+    這些覆蓋參數讓 Codex 報設定錯誤時，去掉它們照舊再調一次。"""
     exe = codex_path(c)
     if not exe:
-        raise EngineError(tr("找不到 Codex 命令：{cmd}（先裝好並登入 Codex CLI）", cmd=c.get("command") or "codex"))
+        raise EngineError(tr("找不到 Codex 指令：{cmd}。請先安裝並登入 Codex CLI。", cmd=c.get("command") or "codex"))
     lean = codex_lean.args() if c.get("lean") else []
     try:
         text, out = _codex_once(exe, c, prompt, cwd, images, cancel, lean)
-    except EngineError as e:  # 配置覆蓋不被認時 codex 直接退出、只寫 stderr
+    except EngineError as e:  # 設定覆蓋不被認時 codex 直接退出、只寫 stderr
         if not lean or not _CONFIG_ERR.search(str(e)):
             raise
         text, out = "", str(e)
@@ -173,7 +173,7 @@ def run_codex(c: dict, prompt: str, cwd: Path, images: list[Path], cancel=None, 
                 meter.add(**usage.from_codex(e))
     if not text:
         errs = [str(e.get("message") or (e.get("error") or {}).get("message") or "") for e in events if e.get("type") in ("error", "turn.failed")]
-        raise EngineError(tr("Codex 沒有給出結果：{msg}", msg=(next((m for m in reversed(errs) if m), "") or (out or "")[-300:])))
+        raise EngineError(tr("Codex 未提供結果：{msg}", msg=(next((m for m in reversed(errs) if m), "") or (out or "")[-300:])))
     return text
 
 
@@ -213,7 +213,7 @@ def antigravity_path(c: dict) -> str | None:
 def run_antigravity(c: dict, prompt: str, cwd: Path, cancel=None, meter=None) -> str:
     exe = antigravity_path(c)
     if not exe:
-        raise EngineError(tr("找不到 Antigravity CLI 命令：{cmd}（先裝好並登入 Antigravity CLI）", cmd=c.get("command") or "agy"))
+        raise EngineError(tr("找不到 Antigravity CLI 指令：{cmd}。請先安裝並登入 Antigravity CLI。", cmd=c.get("command") or "agy"))
     args = [exe, "--output-format", "json", "--dangerously-skip-permissions", "--disable-slash-commands"]
     model = (c.get("model") or "").strip()
     effort = (c.get("reasoning_effort") or "").strip()
@@ -241,7 +241,7 @@ def run_antigravity(c: dict, prompt: str, cwd: Path, cancel=None, meter=None) ->
         meter.add(**usage.from_antigravity(res))
     if res.get("status") != "SUCCESS":
         msg = res.get("error") or res.get("response") or res.get("status") or tr("未知錯誤")
-        raise EngineError(tr("Antigravity CLI 出錯：{msg}", msg=msg))
+        raise EngineError(tr("Antigravity CLI 錯誤：{msg}", msg=msg))
     return res.get("response") or ""
 
 def _codex_once(exe: str, c: dict, prompt: str, cwd: Path, images: list[Path], cancel, extra: list[str]) -> tuple[str, str]:
@@ -298,13 +298,13 @@ def _communicate(proc, stdin_text: str, timeout: int, cancel) -> str:
             raise Cancelled()
         if waited > timeout:
             proc.kill()
-            raise EngineError(tr("超過 {n} 秒沒有結果", n=timeout))
+            raise EngineError(tr("等待超過 {n} 秒仍未收到回應。", n=timeout))
     if proc.returncode not in (0, None) and not result.get("out"):
-        raise EngineError((result.get("err") or "")[-500:] or tr("退出碼 {code}", code=proc.returncode))
+        raise EngineError((result.get("err") or "")[-500:] or tr("結束代碼 {code}", code=proc.returncode))
     return result.get("out", "")
 
 
-# ---------- OpenAI 相容介面 ----------
+# ---------- OpenAI 相容 API ----------
 def run_openai(c: dict, prompt: str, images: list[Path], cancel=None, meter=None, json_mode: bool = False) -> str:
     from . import openai_api  # 它要用本檔案的 EngineError，放這裡免得迴圈匯入
     return openai_api.complete(c, prompt, images, cancel, meter, json_mode)
@@ -354,7 +354,7 @@ def parse_json(text: str):
         if start >= 0:
             bodies.append(_TEX_CTRL.sub(r"\g<0>\\", s[start:max(s.rfind("}"), s.rfind("]")) + 1]))
     if not bodies:
-        raise EngineError(tr("模型輸出裡沒有 JSON：{text}", text=text[:200]))
+        raise EngineError(tr("模型回應中找不到 JSON：{text}", text=text[:200]))
     first = None
     for body in bodies:
         try:
@@ -367,7 +367,7 @@ def parse_json(text: str):
     try:
         return json.loads(fixed, strict=False)
     except json.JSONDecodeError:
-        raise EngineError(tr("模型輸出的 JSON 格式有錯（{err}），會自動重試", err=first))
+        raise EngineError(tr("模型回應的 JSON 格式不正確（{err}），系統會自動重試。", err=first))
 
 
 def _version(exe: str) -> str:
@@ -379,12 +379,12 @@ def _version(exe: str) -> str:
 
 
 def test(cfg: dict) -> dict:
-    """設定頁“測試”按鈕：真的讓模型回一句，確認引擎能用。"""
+    """設定頁「測試」按鈕：真的讓模型回一句，確認引擎能用。"""
     engine = cfg.get("engine")
     if engine in ("claude", "codex", "antigravity"):
         exe = (claude_path if engine == "claude" else codex_path if engine == "codex" else antigravity_path)(cfg[engine])
         if not exe:
-            return {"ok": False, "message": tr("找不到 {engine} 命令，先安裝並登入", engine=engine)}
+            return {"ok": False, "message": tr("找不到 {engine} 指令。請先安裝並登入。", engine=engine)}
     if engine == "none":
         return {"ok": True, "message": tr("未啟用自動翻譯")}
     try:

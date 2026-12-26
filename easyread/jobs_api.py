@@ -1,4 +1,4 @@
-"""後臺任務的批次介面：一鍵停止翻譯。單篇的取消仍走 /api/p/<id>/cancel。"""
+"""背景任務的批次介面：一鍵停止翻譯。單篇的取消仍走 /api/p/<id>/cancel。"""
 from __future__ import annotations
 
 from .i18n import tr

@@ -1,4 +1,4 @@
-"""“問 AI”的對話記錄：每篇論文一個 chat.json，裡面可以有多個對話（像聊天客戶端那樣新建、切換、刪除）。
+"""「問 AI」的對話記錄：每篇論文一個 chat.json，裡面可以有多個對話（像聊天客戶端那樣新增、切換、刪除）。
 
 {"threads": [{"id", "title", "model", "answer_style", "created", "updated",
               "messages": [{"role": "user", "content", "anchor", "quote", "note", "at"},
@@ -50,7 +50,7 @@ def new_id() -> str:
 
 def append(ws: Workspace, tid: str, user: dict, answer: str, model_id: str, model_name: str, used: dict | None = None,
            *, sources=None, missing=None) -> dict:
-    """存一問一答；對話不存在就新建（標題取第一個問題）。回答頁邊筆記裡的問題時，同時寫成那條筆記的回覆。"""
+    """存一問一答；對話不存在就新增（標題取第一個問題）。回答頁邊筆記裡的問題時，同時寫成那條筆記的回覆。"""
     stamp = now_iso()
     style = answer_styles.parse(user.get("answer_style"))
     msg = {"id": "m" + uuid4().hex, "role": "assistant", "content": answer, "at": stamp,

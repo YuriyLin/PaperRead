@@ -1,4 +1,4 @@
-/* 段落操作：點一下段落出現操作條（在段落右上方），右鍵出完整選單，鍵盤 J/K 移動當前段。
+/* 段落操作：點一下段落出現操作條（在段落右上方），右鍵出完整選單，鍵盤 J/K 移動目前段。
    還有：重譯一段、展開原文、引用和交叉引用的懸停預覽、跳轉。 */
 (function (PR) {
   "use strict";
@@ -29,10 +29,10 @@
     if (keys.length && PR.feature("edit")) list.push({ k: "edit", label: PR.t("改譯文"), icon: "edit", fn: () => { if (PR.originalFirst()) PR.toggleEn(id, true); const zh = PR.$("#b-" + CSS.escape(id) + " .zh[data-key]"); zh && PR.editZh(zh); } });
     if (b.page && PR.feature("pages")) list.push({ k: "page", label: PR.t("PDF p.{page}", { page: b.page }), icon: "page", fn: () => PR.openPage(b.page, id) });
     if (b.type === "figure" && PR.store && PR.store.mode === "server" && PR.cropFigure) list.push({ k: "crop", label: PR.t("重新擷取圖片"), icon: "edit", fn: () => PR.cropFigure(id) });
-    if (PR.formulaLens && PR.formulaLens.available(b)) list.push({ k: "lens", label: PR.formulaLens.isOpen(id) ? PR.t("收起拆解") : PR.t("拆解公式"), icon: "lens", fn: () => PR.formulaLens.toggle(id) });
+    if (PR.formulaLens && PR.formulaLens.available(b)) list.push({ k: "lens", label: PR.formulaLens.isOpen(id) ? PR.t("收合拆解") : PR.t("拆解公式"), icon: "lens", fn: () => PR.formulaLens.toggle(id) });
     if (b.type === "table" && PR.canAsk && PR.canAsk()) list.push({ k: "retab", label: PR.t("重新解析表格"), icon: "table", fn: () => retranslateTable(id) });
     if (b.type === "figure" && PR.pinDockFigure) list.push({ k: "pinfig", label: PR.t("在側欄開啟"), icon: "page", menuOnly: true, fn: () => PR.pinDockFigure(id) });
-    // 重譯花 token、容易誤點：預設關，開了也只放在“⋯”選單裡
+    // 重譯花 token、容易誤點：預設關，開了也只放在「⋯」選單裡
     if (keys.length && PR.canAsk() && PR.feature("retranslate")) list.push({ k: "redo", label: PR.t("讓模型重譯這段…"), icon: "redo", menuOnly: true, fn: () => retranslate(id) });
     list.forEach((a) => { a.kbd = PR.keyOf ? PR.keyOf(a.k) : ""; });
     return list;
@@ -87,11 +87,11 @@
       ...media,
       // 貼進 Obsidian / Notion 是一條 Markdown 連結，點開（PaperRead 開著時）直接回到這一段
       { label: PR.t("複製段落連結（貼進筆記軟體）"), icon: "link", fn: () => {
-        const sec = PR.sectionOf ? PR.sectionOf(id) : "";  // 用“論文 · 章節 · 頁碼”當連結文字，正文裡可能有公式，不好截
+        const sec = PR.sectionOf ? PR.sectionOf(id) : "";  // 用「論文 · 章節 · 頁碼」當連結文字，正文裡可能有公式，不好截
         const title = [(S.paper.meta || {}).short_zh || (S.paper.meta || {}).title_zh || PR.t("論文"), sec, b && b.page ? "p." + b.page : ""].filter(Boolean).join(" · ");
         navigator.clipboard.writeText("[" + title.replace(/[[\]]/g, "") + "](" + location.origin + location.pathname + "#b-" + id + ")").then(() => PR.toast(PR.t("已複製 Markdown 連結，貼進筆記裡點開就回到這一段")));
       } });
-    if (b && PR.blockKeys(b).some((k) => PR.editOf(k))) items.push("-", { label: PR.t("恢復譯者稿"), icon: "redo", fn: () => { PR.blockKeys(b).forEach((k) => PR.editOf(k) && PR.commit({ op: "edit", block: k, zh: null })); PR.renderBlock(id); PR.applyMarks(id); } });
+    if (b && PR.blockKeys(b).some((k) => PR.editOf(k))) items.push("-", { label: PR.t("還原譯者稿"), icon: "redo", fn: () => { PR.blockKeys(b).forEach((k) => PR.editOf(k) && PR.commit({ op: "edit", block: k, zh: null })); PR.renderBlock(id); PR.applyMarks(id); } });
     PR.menu(where, items);
   }
   function copyBlock(id, lang) {
@@ -101,7 +101,7 @@
     navigator.clipboard.writeText(PR.plain(raw)).then(() => PR.toast(PR.t("已複製")));
   }
 
-  /* 點選段落 = 設為當前段並出操作條；再點一次收起 */
+  /* 點選段落 = 設為目前段並出操作條；再點一次收起 */
   document.addEventListener("click", (e) => {
     if (e.target.closest("#blockbar, #selbar, #popover, .menu")) return;
     const blk = e.target.closest("#paper .blk");
@@ -147,7 +147,7 @@
   function retranslate(id) {
     const el = document.getElementById("b-" + id);
     PR.popover(el.querySelector(".zh") || el, '<div class="hd">' + PR.t("讓模型重譯這段") + '</div>' +
-      '<textarea class="input" id="rtHint" rows="3" placeholder="' + PR.esc(PR.t("哪裡譯得不好？比如“standard error 應譯標準誤差”“太生硬”（可留空）")) + '"></textarea>' +
+      '<textarea class="input" id="rtHint" rows="3" placeholder="' + PR.esc(PR.t("哪裡譯得不好？比如「standard error 應譯標準誤差」「太生硬」（可留空）")) + '"></textarea>' +
       '<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:8px"><button class="btn sm" data-rt="cancel">' + PR.t("取消") + '</button><button class="btn sm accent" data-rt="go">' + PR.t("重譯") + '</button></div>', { sticky: true, wide: true });
     setTimeout(() => PR.$("#rtHint").focus(), 30);
     PR.$("#popover").onclick = async (ev) => {
@@ -160,7 +160,7 @@
       try {
         for (const key of PR.blockKeys(PR.blockById[id])) await PR.ask("retranslate", { key, hint });
         PR.toast(PR.t("正在重譯，好了會自動替換（你改過的段落會提示對比）"));
-      } catch (err) { el.classList.remove("busy"); PR.toast(PR.t("沒能提交：{msg}", { msg: PR.esc(err.message) })); }
+      } catch (err) { el.classList.remove("busy"); PR.toast(PR.t("無法送出：{msg}", { msg: PR.esc(err.message) })); }
     };
   }
   function retranslateTable(id, anchorEl) {
@@ -181,7 +181,7 @@
         PR.toast(PR.t("正在重新解析表格，完成後會自動更新"));
       } catch (err) {
         el.classList.remove("busy");
-        PR.toast(PR.t("沒能提交：{msg}", { msg: PR.esc(err.message) }));
+        PR.toast(PR.t("無法送出：{msg}", { msg: PR.esc(err.message) }));
       }
     };
     PR.$("#popover").onclick = (ev) => {
@@ -300,7 +300,7 @@
     return saved;
   };
 
-  /* 當前段的鍵盤操作 */
+  /* 目前段的鍵盤操作 */
   PR.blockAction = function (name) {
     const ids = PR.$$("#paper > .blk").map((x) => x.dataset.id);
     if (name === "next" || name === "prev") {

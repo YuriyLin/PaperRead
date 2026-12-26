@@ -1,6 +1,6 @@
 /* 正文顯示方式（頂欄 原文 / 譯文 / 雙語）。.zh 始終是譯文，原文在前時只調換順序和顯隱，筆記和改譯文都還掛在原處。 */
 .view-seg { flex: none; }
-/* 雙語右邊常駐的 ▾：和“雙語”貼在一起，雙語選中時一起高亮 */
+/* 雙語右邊常駐的 ▾：和「雙語」貼在一起，雙語選取時一起醒目提示 */
 .view-seg [data-view="both"] { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: 7px; }
 .view-seg .order-caret { width: 20px; padding: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; display: inline-flex; align-items: center; justify-content: center; position: relative; }
 .view-seg .order-caret::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; border-left: 1px solid var(--rule); }

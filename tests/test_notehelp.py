@@ -34,7 +34,7 @@ class NoteHelpPromptTest(unittest.TestCase):
         self.assertIn("關鍵損失函式", draft_prompt)
 
         revise_prompt = notehelp.prompt(self.ws, "revise", "> 我的理解：\n> - \n", "openai")
-        self.assertIn("若筆記中有未填寫的空白區塊、空引用塊或空列點，請直接根據論文內容補齊具體內容並移除空白專案", revise_prompt)
+        self.assertIn("若筆記中有未填寫的空白區塊、空引用區塊或空列點，請直接根據論文內容補齊具體內容並移除空白項目", revise_prompt)
 
     def test_table_headers_and_rows_are_included_in_paper_text(self):
         self.ws.update("paper", lambda p: p.setdefault("blocks", []).append({
@@ -57,7 +57,7 @@ class NoteHelpPromptTest(unittest.TestCase):
         m = {"engine": "openai", "preset": "ollama", "model": "llama3.1"}
         self.assertTrue(notehelp.is_local_model(ecfg, m))
         notice = notehelp.local_model_notice(ecfg, m)
-        self.assertIn("本地模型", notice)
+        self.assertIn("本機模型", notice)
         self.assertIn("num_ctx", notice)
 
         # 2. LM Studio preset

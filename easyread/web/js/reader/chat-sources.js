@@ -7,7 +7,7 @@
   const search = get("[data-search]"), count = get("[data-count]"), status = get("[role=status]"), apply = get("[data-apply]");
   const title = item => PR.titles(item).main;
   const categoryName = name => name ? PR.catTree.label(name) : PR.t("未分類");
-  const scopeName = scope => !scope ? PR.t("當前論文") : scope.papers ? PR.t("已選 {n} 篇", {n: scope.papers.length}) : scope.category || PR.t("全庫查找");
+  const scopeName = scope => !scope ? PR.t("目前論文") : scope.papers ? PR.t("已選 {n} 篇", {n: scope.papers.length}) : scope.category || PR.t("全庫搜尋");
   let items, groups, selected, onApply, loading = false, generation = 0;
   const collapsed = new Set();
 

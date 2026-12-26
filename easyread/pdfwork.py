@@ -214,7 +214,7 @@ def _locate(root: Path) -> dict:
                 continue
         head, tail = _anchors(block_english(block))
         if not head:
-            if manual:  # 沒有題注可找：只能按模型給的框
+            if manual:  # 沒有圖說可找：只能按模型給的框
                 layout[bid] = manual
             continue
         heads = [head]
@@ -366,7 +366,7 @@ PANEL_WIDTH = 1000  # 原頁面板預設要的寬度（閱讀頁按面板寬度�
 
 
 def warm_variants(root: Path, width: int = PANEL_WIDTH) -> None:
-    """後臺把整篇的面板圖都先生成好，開啟原頁面板時不用等。"""
+    """背景把整篇的面板圖都先生成好，開啟原頁面板時不用等。"""
     pages_dir = root / "pages"
     if not pages_dir.exists():
         return

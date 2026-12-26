@@ -433,10 +433,10 @@ test("command palette searches /api/search with 150ms debounce, highlights match
     target: { closest: (s) => (s === "[data-cp-sem-open]" ? {} : null) },
   });
   assert.equal(env.cpSubNodes["#cpSemanticPop"].hidden, false);
-  env.cpSubNodes["#cpHfMirror"].value = "https://hf-mirror.com";
+  env.cpSubNodes["#cpHfMirror"].value = "https://models.example.com";
   env.cpSubNodes["#cpSemConfirm"].dispatchEvent("click", {});
   await settled();
-  assert.deepEqual(structuredClone(semanticBodies), [{ hf_endpoint: "https://hf-mirror.com" }]);
+  assert.deepEqual(structuredClone(semanticBodies), [{ hf_endpoint: "https://models.example.com" }]);
   assert.ok(env.cpSubNodes["#cpStatus"].innerHTML.includes("混合語意（FTS5 + E5）"));
 
   // CSS polish checks

@@ -1,4 +1,4 @@
-/* 右側面板：原文頁（隨閱讀位置翻頁、框出當前段）。和筆記面板共用右側，一次開一個。 */
+/* 右側面板：原文頁（隨閱讀位置翻頁、框出目前段）。和筆記面板共用右側，一次開一個。 */
 (function (PR) {
   "use strict";
   const S = PR.state;
@@ -229,7 +229,7 @@
     if (!id) return;
     pvPage = page;
     pvBlock = id;
-    holdUntil = Date.now() + 1500;  // 跳過去的滾動會觸發“跟隨閱讀位置”，別讓它把剛點的段換掉
+    holdUntil = Date.now() + 1500;  // 跳過去的捲動會觸發「跟隨閱讀位置」，別讓它把剛點的段換掉
     showPage(pvPage, id);
     PR.jumpTo("b-" + id);
   }

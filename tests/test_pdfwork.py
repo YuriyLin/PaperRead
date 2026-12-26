@@ -65,7 +65,7 @@ class TwoColumnLayoutTest(unittest.TestCase):
 
     def test_caption_extends_within_its_column(self):
         layout = self.base()
-        layout["tab"] = _loc([0.53, 0.66, 0.90, 0.70])  # 右欄表格的題注，表格在它上方
+        layout["tab"] = _loc([0.53, 0.66, 0.90, 0.70])  # 右欄表格的圖說，表格在它上方
         pdfwork._extend_captioned([{"id": "tab", "type": "table"}], layout)
         self.assertEqual(layout["tab"]["box"], [0.52, 0.305, 0.92, 0.70])  # 撐到右欄 r1 下沿，不受左欄影響
         pdfwork._clamp_overlaps(layout)
@@ -134,7 +134,7 @@ class LocateTest(unittest.TestCase):
 
 
 class PdfReleasedTest(unittest.TestCase):
-    """用完 PDF 要關掉：不然 Windows 上 source.pdf 一直被佔著，論文移不進回收站。"""
+    """用完 PDF 要關掉：不然 Windows 上 source.pdf 一直被佔著，論文移不進回收桶。"""
 
     def test_directory_can_be_moved_after_rendering(self):
         tmp = Path(tempfile.mkdtemp())

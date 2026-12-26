@@ -1,4 +1,4 @@
-/* 劃線錨定（參考 Hypothesis 的 TextQuote：原話 + 前後文）和選中文字後的浮動條。 */
+/* 劃線錨定（參考 Hypothesis 的 TextQuote：原話 + 前後文）和選取文字後的浮動條。 */
 (function (PR) {
   "use strict";
   const S = PR.state;
@@ -278,7 +278,7 @@
     PR.applyMirrors && PR.applyMirrors(scope);
   };
 
-  /* ---------- 選中文字 -> 浮動條 ---------- */
+  /* ---------- 選取文字 -> 浮動條 ---------- */
   const selbar = () => PR.$("#selbar");
   let pendingSel = null;
   const MAX_PARTS = 20;
@@ -335,7 +335,7 @@
     if (!el) return null;
     let parts;
     if (el.contains(range.endContainer)) parts = [partOf(el, range)];
-    else {  // 跨段（#46）：起點在譯文就取選中的每段譯文，在原文就取原文，並包含中間的獨立公式
+    else {  // 跨段（#46）：起點在譯文就取選取的每段譯文，在原文就取原文，並包含中間的獨立公式
       const endEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
       const textSide = el.classList.contains("math-body") ? (endEl && endEl.closest(".zh, .en")) : el;
       const same = (textSide && textSide.classList.contains("en") ? "#paper .en" : "#paper .zh") + ", #paper .math-body";
@@ -373,10 +373,10 @@
       bar.innerHTML = '<button data-s="chat-reply">' + PR.icon("sparkle", "sm") + PR.t("引用並追問") +
         '</button><button data-s="copy" title="' + PR.t("複製") + '">' + PR.icon("copy", "sm") + "</button>";
     } else {
-      bar.innerHTML = '<span class="pens"><button data-pen="marker" class="' + (pen === "marker" ? "on" : "") + '" title="' + PR.t("熒光筆：用上次顏色劃線") + '">' + PR.icon("marker", "sm") + "</button>" +
-        '<button data-pen="underline" class="' + (pen === "underline" ? "on" : "") + '" title="' + PR.t("下劃線：用上次顏色劃線") + '">' + PR.icon("underline", "sm") + "</button></span>" +
+      bar.innerHTML = '<span class="pens"><button data-pen="marker" class="' + (pen === "marker" ? "on" : "") + '" title="' + PR.t("螢光筆：用上次顏色劃線") + '">' + PR.icon("marker", "sm") + "</button>" +
+        '<button data-pen="underline" class="' + (pen === "underline" ? "on" : "") + '" title="' + PR.t("底線：用上次顏色劃線") + '">' + PR.icon("underline", "sm") + "</button></span>" +
         '<span class="dots pen-' + pen + '">' + PR.HL_COLORS.map(([c, name], i) =>
-        '<button data-s="highlight" data-color="' + c + '" class="dot-' + c + '" title="' + (pen === "underline" ? PR.t("{color}色下劃線", { color: name }) : PR.t("{color}色熒光筆", { color: name })) + (PR.keysOn ? PR.t("（{k}）", { k: i + 1 }) : "") + '"></button>').join("") + "</span>" +
+        '<button data-s="highlight" data-color="' + c + '" class="dot-' + c + '" title="' + (pen === "underline" ? PR.t("{color}色底線", { color: name }) : PR.t("{color}色螢光筆", { color: name })) + (PR.keysOn ? PR.t("（{k}）", { k: i + 1 }) : "") + '"></button>').join("") + "</span>" +
         '<button data-s="note" title="' + PR.t("寫筆記（N）") + '">' + PR.icon("note", "sm") + PR.t("筆記") + "</button>" +
         '<button data-s="paper-note" title="' + PR.t("引用到論文筆記") + '">' + PR.icon("note", "sm") + PR.t("論文筆記") + "</button>" +
         (pendingSel.target === "formula" ? "" : '<button data-s="question" title="' + PR.t("提問（Q）") + '">' + PR.icon("question", "sm") + PR.t("提問") + "</button>" +
@@ -425,7 +425,7 @@
       }
       PR.saveNote(note);
       PR.applyMarks(anchor);
-      if (kind === "highlight") PR.toast(PR.t("已標記公式　點公式可以寫筆記或改顏色"), { label: PR.t("撤銷"), fn: () => (PR.undoAnnotation ? PR.undoAnnotation(note.id) : (PR.commit({ op: "note_del", id: note.id }), PR.applyMarks(anchor))) }, 2600);
+      if (kind === "highlight") PR.toast(PR.t("已標記公式　點公式可以寫筆記或改顏色"), { label: PR.t("復原"), fn: () => (PR.undoAnnotation ? PR.undoAnnotation(note.id) : (PR.commit({ op: "note_del", id: note.id }), PR.applyMarks(anchor))) }, 2600);
       else PR.openNoteEditor(note.id);
       return;
     }
@@ -439,7 +439,7 @@
       Object.assign(note, { id: PR.uid("n"), body: "", created: PR.nowIso() });
       PR.saveNote(note);
       PR.markNote(note);
-      PR.toast(PR.t("已劃線　點劃線可以寫筆記或改顏色"), { label: PR.t("撤銷"), fn: () => (PR.undoAnnotation ? PR.undoAnnotation(note.id) : (PR.commit({ op: "note_del", id: note.id }), PR.markNote(note))) }, 2600);
+      PR.toast(PR.t("已劃線　點劃線可以寫筆記或改顏色"), { label: PR.t("復原"), fn: () => (PR.undoAnnotation ? PR.undoAnnotation(note.id) : (PR.commit({ op: "note_del", id: note.id }), PR.markNote(note))) }, 2600);
     } else PR.startNote(note);
   };
   selbar().addEventListener("mousedown", (e) => e.preventDefault()); // 點按鈕時別丟掉選區
@@ -478,7 +478,7 @@
   PR.noteMarkClick = function (m, n) {
     if (n.kind !== "highlight") { PR.openNoteEditor(n.id); return; }
     const ul = n.style === "underline";
-    PR.popover(m, '<div class="hd">' + PR.t("我的劃線") + '</div><div class="hl-edit"><span class="pens"><button data-hl-style="marker" class="' + (ul ? "" : "on") + '" title="' + PR.t("熒光筆") + '">' + PR.icon("marker", "sm") + '</button><button data-hl-style="underline" class="' + (ul ? "on" : "") + '" title="' + PR.t("下劃線") + '">' + PR.icon("underline", "sm") + "</button></span>" +
+    PR.popover(m, '<div class="hd">' + PR.t("我的劃線") + '</div><div class="hl-edit"><span class="pens"><button data-hl-style="marker" class="' + (ul ? "" : "on") + '" title="' + PR.t("螢光筆") + '">' + PR.icon("marker", "sm") + '</button><button data-hl-style="underline" class="' + (ul ? "on" : "") + '" title="' + PR.t("底線") + '">' + PR.icon("underline", "sm") + "</button></span>" +
       '<span class="dots pen-' + (ul ? "underline" : "marker") + '">' + PR.HL_COLORS.map(([c, name]) =>
       '<button data-hl-color="' + c + '" title="' + name + '" class="dot-' + c + ((n.color || "yellow") === c ? " on" : "") + '"></button>').join("") + "</span></div>" +
       '<div style="display:flex;gap:6px"><button class="btn sm line" data-hl="note">' + PR.t("寫筆記") + '</button><button class="btn sm line" data-hl="question">' + PR.t("提問") + '</button><button class="btn sm danger" data-hl="del">' + PR.t("刪除劃線") + '</button></div>', { sticky: true });

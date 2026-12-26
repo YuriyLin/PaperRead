@@ -1,6 +1,6 @@
-"""後臺翻譯：一批幾頁交給模型，校驗後並進 paper.json。每批落盤，中斷了下次接著譯。
+"""背景翻譯：一批幾頁交給模型，檢查後並進 paper.json。每批寫入磁碟，中斷了下次接著譯。
 
-一批失敗會重試；還是失敗就記下來跳過，接著譯後面的頁，最後在頁面上給“重試失敗的頁”。
+一批失敗會重試；還是失敗就記下來跳過，接著譯後面的頁，最後在頁面上給「重試失敗的頁」。
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ _REF_LINE = re.compile(r"^\s*(\d+\.?\s*)?(references|bibliography|參考文獻)\
 def prepare(ws: Workspace) -> None:
     pages = pdfwork.prepare(ws.root)
     extra = {}
-    try:  # 本地拖進來的 PDF：從第一頁的 arXiv 編號或 DOI 補上作者、年份、出處
+    try:  # 本機拖進來的 PDF：從第一頁的 arXiv 編號或 DOI 補上作者、年份、出處
         first = ws.root / "extract" / "page-001.txt"
         if first.exists():
             extra = sources.enrich(first.read_text(encoding="utf-8", errors="replace"), ws.load("paper").get("meta", {}))
@@ -108,7 +108,7 @@ def _printed_captions(extract_dir, pages: set[int]) -> dict[tuple[int, str], lis
 
 
 def _reconcile_float_numbers(blocks: list[dict], extract_dir) -> None:
-    """當模型把原頁裡的 Table 2 誤寫成 Table 3 時，對照抽取文字中的題注編號自動糾正 num 與中英文題注編號。"""
+    """當模型把原頁裡的 Table 2 誤寫成 Table 3 時，對照抽取文字中的圖說編號自動糾正 num 與中英文圖說編號。"""
     pages = {b.get("page") for b in blocks if b.get("type") in ("table", "figure") and b.get("page")}
     if not pages:
         return
@@ -205,7 +205,7 @@ def _problems(data: dict) -> list[str]:
 
 
 def journal(ws: Workspace, line: str) -> None:
-    """每篇論文自己的翻譯記錄 job.log，頁面上“檢視記錄”看的就是它。"""
+    """每篇論文自己的翻譯記錄 job.log，頁面上「檢視記錄」看的就是它。"""
     with open(ws.root / "job.log", "a", encoding="utf-8") as f:
         f.write(f"{now_iso()[:19].replace('T', ' ')}  {line}\n")
 
@@ -370,7 +370,7 @@ def _derive_cite_key(text: str) -> str:
 
 
 def _collect_reference_blocks(ws: Workspace, data: dict, batch: list[int]) -> None:
-    """將參考文獻頁裡被模型拆成獨立 para 塊的條目歸併進頂層 references 列表，確保按整段參考文獻區排版。"""
+    """將參考文獻頁裡被模型拆成獨立 para 塊的條目歸併進頂層 references 清單，確保按整段參考文獻區排版。"""
     ref_pg = references_page(ws)
     if not ref_pg or max(batch) < ref_pg:
         return
@@ -504,7 +504,7 @@ def _split_point(parts: list[str], start: int, end: int) -> int:
 def _structure_in_parts(ws: Workspace, cfg: dict, page_n: int, total_pages: int, cancel, say, meter,
                         skip_head: bool, peek, compact: bool) -> bool:
     """單頁整理原文也超出輸出上限：把這頁的文字對半切開，一份份整理後再一次併入同一頁（塊 id 由 _normalize 避開已用的）。
-    哪一份還超限就再對半切，切到只剩一段仍超限才放棄。這頁切不開（只有一段）返回 False，交回撥用方報錯。
+    哪一份還超限就再對半切，切到只剩一段仍超限才放棄。這頁切不開（只有一段）返回 False，交回呼用方報錯。
     只送文字片段，不附原頁圖及下一頁全文，避免把下一頁正文複製到本頁。"""
     parts = _page_parts(ws, page_n)
     if len(parts) < 2:
@@ -535,7 +535,7 @@ def _structure_in_parts(ws: Workspace, cfg: dict, page_n: int, total_pages: int,
         all_blocks.extend(data.get("blocks", []))
         all_refs.extend(data.get("references", []))
     if not all_blocks and not all_refs:
-        raise engines.EngineError(tr("模型沒有整理出任何內容"))
+        raise engines.EngineError(tr("模型沒有產生可用的整理內容。"))
     merged = {"blocks": all_blocks, "references": all_refs}
     with timing.merge_lock(meter, _merge_lock):
         merged = _normalize(merged, [page_n], _taken(ws, [page_n]), ws.root / "extract")
@@ -605,7 +605,7 @@ def _one_batch(ws: Workspace, cfg: dict, batch: list[int], total_pages: int, can
                    for b in data["blocks"] if b["type"] == "figure" and b.get("caption_en")}
         missing_figs = [f"p.{page} Fig. {num}" for page, num in listing_figures if (page, num) not in present]
         if missing_figs:
-            raise engines.EngineError(tr("模型遺漏了原頁圖塊：{ids}", ids=", ".join(missing_figs)))
+            raise engines.EngineError(tr("模型遺漏了原頁圖片區塊：{ids}", ids=", ".join(missing_figs)))
     if not data["blocks"] and not data.get("references"):  # 整批可能整頁都是上一頁那段的續文，確認屬實才算譯完
         with timing.merge_lock(meter, _merge_lock):
             if continuation.covered(ws, batch, read):
@@ -613,7 +613,7 @@ def _one_batch(ws: Workspace, cfg: dict, batch: list[int], total_pages: int, can
                 return
             if wait:
                 raise continuation.WaitPrev(batch, read, lambda: merge_blocks(ws, {"blocks": []}, done=batch, replace_pages=batch, en_only=read))
-        raise engines.EngineError(tr("模型沒有整理出任何內容") if read else tr("模型沒有譯出任何內容"))
+        raise engines.EngineError(tr("模型沒有產生可用的整理內容。") if read else tr("模型沒有產生任何譯文。"))
     with timing.merge_lock(meter, _merge_lock):
         data = _normalize(data, batch, _taken(ws, batch), ws.root / "extract")  # 併發時別的批可能剛佔用了同名 id
         _drop_premature_references(ws, data, batch)
@@ -643,7 +643,7 @@ def _one_batch(ws: Workspace, cfg: dict, batch: list[int], total_pages: int, can
 
 
 def _one_references(ws: Workspace, data: dict, batch: list[int]) -> list[str]:
-    """全文只留一個“參考文獻”塊（頁面上它會把整張參考文獻表畫出來，兩個就畫兩遍）。
+    """全文只留一個「參考文獻」塊（頁面上它會把整張參考文獻表畫出來，兩個就畫兩遍）。
     參考文獻跨了幾批（分段並行時可能兩段各起一個）時留頁碼最早的那個；這批的更早，就接過已有那塊的 id
     （掛在上面的筆記還掛得住），返回要在合併時一併刪掉的舊塊 id。在合併鎖裡調。"""
     mine = [b for b in data["blocks"] if b.get("type") == "references"]
@@ -668,7 +668,7 @@ def _unify_terms(ws: Workspace, data: dict, batch: list[int], en_of: dict | None
 
 
 def _save_checks(ws: Workspace, checks, batch: list[int]) -> None:
-    """模型發現的原文問題 → 頁邊的“原文核對提示”。重譯這幾頁時，先去掉上次翻譯留下的那幾條。"""
+    """模型發現的原文問題 → 頁邊的「原文核對提示」。重譯這幾頁時，先去掉上次翻譯留下的那幾條。"""
     pages = {b["id"]: b.get("page") for b in ws.load("paper").get("blocks", [])}
     old = [e["id"] for e in ws.load("discussion").get("entries", [])
            if e.get("kind") == "check" and e.get("by") == "translator" and pages.get(e.get("anchor")) in batch]
@@ -888,7 +888,7 @@ def translate_pages(ws: Workspace, cfg: dict, pages: list[int], cancel, report, 
             except engines.Cancelled:
                 raise
             except engines.OutputLimitReached as e:
-                err = (tr("模型輸出被截斷了（超過它的輸出長度上限）。在設定裡把“每次交給模型的頁數”調成 1 頁再試。")
+                err = (tr("模型輸出被截斷了（超過它的輸出長度上限）。在設定裡把「每次交給模型的頁數」調成 1 頁再試。")
                        if len(todo) > 1 else str(e))
                 journal(ws, f"{en_page_range(todo)} failed (attempt {attempt + 1}): {err[:500]}")
                 log.warning("翻譯失敗 %s %s: %s", ws.id, todo, err[:300])
@@ -967,7 +967,7 @@ def answer(ws: Workspace, cfg: dict, note_id: str, cancel) -> None:
         raise KeyError(note_id)
     text = engines.run(engines.for_translation(cfg), prompts.answer(ws, note), ws.root, None, cancel).strip()
     if not text:
-        raise engines.EngineError(tr("模型沒有給出回答"))
+        raise engines.EngineError(tr("模型沒有提供回答。"))
     add_discussion(ws, [{"reply_to": note_id, "kind": "reply", "body": text, "by": engines.who(cfg)}])
 
 
@@ -976,7 +976,7 @@ def retranslate(ws: Workspace, cfg: dict, key: str, hint: str, cancel) -> None:
     data = engines.parse_json(engines.run(engines.for_translation(cfg), prompt, ws.root, None, cancel))
     zh = (data or {}).get("zh", "").strip() if isinstance(data, dict) else ""
     if not zh:
-        raise engines.EngineError(tr("模型沒有給出新譯文"))
+        raise engines.EngineError(tr("模型沒有產生新的譯文。"))
     zh, sents = sentences.zh_sents(*en_ends, zh) if en_ends else (sentences.strip(zh), None)
     set_block_text(ws, key, zh, sents)
 

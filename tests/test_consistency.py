@@ -103,20 +103,20 @@ class ConsistencyTest(unittest.TestCase):
 
     def test_swap_only_when_counts_match(self):
         en = "The bias is small, but the standard deviation is large."
-        # bias 出現一次，“偏差”出現兩次（另一次在“標準偏差”裡）：不換
+        # bias 出現一次，「偏差」出現兩次（另一次在「標準偏差」裡）：不換
         self.assertIsNone(consistency.swap("估計量的偏差很小，但標準偏差很大。", en, "bias", "偏差", "偏置", []))
-        # 術語表裡有“標準偏差”就先護住，次數對上了：只換 bias 那一處
+        # 術語表裡有「標準偏差」就先護住，次數對上了：只換 bias 那一處
         self.assertEqual(consistency.swap("估計量的偏差很小，但標準偏差很大。", en, "bias", "偏差", "偏置", ["標準偏差"]),
                          "估計量的偏置很小，但標準偏差很大。")
-        # 定下的說法包含舊說法：已經是新說法的地方不算，次數對不上就不換（不會變成“標準誤差差”）
+        # 定下的說法包含舊說法：已經是新說法的地方不算，次數對不上就不換（不會變成「標準誤差差」）
         self.assertIsNone(consistency.swap("標準誤差和標準誤", "standard error and standard error", "standard error", "標準誤", "標準誤差", []))
         self.assertEqual(consistency.swap("一個標準誤", "one standard error", "standard error", "標準誤", "標準誤差", []), "一個標準誤差")
         self.assertIsNone(consistency.swap("$x$ 的標準誤", "standard error of $x$", "standard error", "x", "y", []))
-        # 換成縮寫後會變成“SFT（SFT）”：不換
+        # 換成縮寫後會變成「SFT（SFT）」：不換
         self.assertIsNone(consistency.swap("先做監督微調（SFT）。", "First, supervised fine-tuning (SFT).", "supervised fine-tuning", "監督微調", "SFT", []))
 
     def test_plain_footnote_is_not_previous_paragraph(self):
-        # DeepSeek 把腳註寫成 “3 That is, …”（不帶上標），不能拿它當上一批最後一段
+        # DeepSeek 把腳註寫成 「3 That is, …」（不帶上標），不能拿它當上一批最後一段
         self.assertTrue(prompts._is_note({"type": "para", "en": "3 That is, the sum of the per-timestep KL-divergences."}))
         self.assertTrue(prompts._is_note({"type": "para", "en": "7One volunteer was excluded."}))
         self.assertFalse(prompts._is_note({"type": "heading", "en": "3 Method"}))
@@ -158,7 +158,7 @@ class ConsistencyTest(unittest.TestCase):
                                                         {"key": "b", "term": "standard error", "from": "不存在的說法"},
                                                         {"key": "zzz", "term": "standard error", "from": "x"}]}, [1, 2, 3])
         self.assertEqual(n, 1)
-        self.assertEqual({b["id"]: b["zh"] for b in ws.load("paper")["blocks"]}, {"a": "標準誤差不小。", "b": "一個標準差。"})  # “不”還在
+        self.assertEqual({b["id"]: b["zh"] for b in ws.load("paper")["blocks"]}, {"a": "標準誤差不小。", "b": "一個標準差。"})  # 「不」還在
         self.assertTrue(any("標準誤 → 標準誤差" in s for s in lines))
         self.assertEqual(len(calls), 1)
 

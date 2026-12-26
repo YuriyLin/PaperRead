@@ -1,5 +1,5 @@
 /* 論文筆記的 AI 幫手：點評、幫我改、起草稿。結果流到筆記下方的小框裡，讀者決定替換、追加還是丟掉。
-   和“問 AI”分開（不佔右側面板、不進對話記錄）；服務端見 notehelp.py。 */
+   和「問 AI」分開（不佔右側面板、不進對話記錄）；服務端見 notehelp.py。 */
 (function (PR) {
   "use strict";
   const S = PR.state;
@@ -9,7 +9,7 @@
 
   PR.noteHelpOn = () => PR.store.mode === "server" && PR.feature("chat") && PR.canChat && PR.canChat();
 
-  /* 工具欄上的按鈕：筆記空著時只有“起草稿” */
+  /* 工具欄上的按鈕：筆記空著時只有「起草稿」 */
   PR.noteHelpButtons = function () {
     if (!PR.noteHelpOn()) return "";
     const empty = !noteNow().trim();
@@ -25,7 +25,7 @@
       : '<button class="btn sm accent" data-nh="replace">' + PR.t("替換我的筆記") + '</button><button class="btn sm" data-nh="append">' + PR.t("追加到末尾") + "</button>";
     const notice = ai.notice ? '<div class="np-ai-notice"><span class="np-ai-notice-icon">💡</span><span>' + PR.esc(ai.notice) + '</span></div>' : "";
     return '<div class="np-ai"><div class="np-ai-head"><b>' + NAMES[ai.mode] + "</b>" + (ai.model ? "<small>" + PR.esc(ai.model) + "</small>" : "") + '<span class="grow"></span>' +
-      (ai.streaming ? '<button class="btn sm" data-nh="stop">' + PR.t("停止") + "</button>" : '<button class="btn icon" data-nh="close" title="' + PR.t("丟掉") + '">×</button>') + "</div>" +
+      (ai.streaming ? '<button class="btn sm" data-nh="stop">' + PR.t("停止") + "</button>" : '<button class="btn icon" data-nh="close" title="' + PR.t("捨棄") + '">×</button>') + "</div>" +
       notice +
       '<div class="np-ai-body">' + (ai.text ? PR.mdBlocks(ai.text) : ai.streaming ? '<p class="hint"><span class="spin"></span> ' + PR.t("正在想…") + "</p>" : "") +
       (ai.error ? '<p class="err">' + PR.esc(ai.error) + "</p>" : "") + "</div>" +
@@ -62,7 +62,7 @@
       try {
         const paperTitle = (S.paper && S.paper.meta && (S.paper.meta.title_zh || S.paper.meta.title_en)) || "";
         const n = new Notification(title, {
-          body: paperTitle ? String(paperTitle).slice(0, 80) : PR.t("點選返回閱讀器檢視生成內容"),
+          body: paperTitle ? String(paperTitle).slice(0, 80) : PR.t("點選返回閱讀器查看產生內容"),
           icon: "/web/paperread-mark.png",
         });
         n.onclick = () => {
@@ -110,7 +110,7 @@
       }
     } catch (e) {
       if (e.name === "AbortError") aborted = true;
-      else ai.error = PR.t("沒能完成：{msg}", { msg: PR.errorText(e) });
+      else ai.error = PR.t("無法完成：{msg}", { msg: PR.errorText(e) });
     }
     ai.streaming = false; ai.ctrl = null;
     updateTopbarIndicator(false);
@@ -142,7 +142,7 @@
     if (act === "append") return setNote((cur.trim() ? cur.replace(/\s+$/, "") + "\n\n" : "") + (ai.mode === "review" ? "**" + PR.t("AI 點評") + "**\n\n" : "") + ai.text.trim());
     if (act === "replace") {
       setNote(ai.text.trim());
-      PR.toast(PR.t("已替換論文筆記"), { label: PR.t("撤銷"), fn: () => setNote(cur) });
+      PR.toast(PR.t("已替換論文筆記"), { label: PR.t("復原"), fn: () => setNote(cur) });
     }
   });
 })(window.PR);

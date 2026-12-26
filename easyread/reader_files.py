@@ -30,7 +30,7 @@ def warm(root: Path, gate=None) -> None:
             len(list((root / "pages" / f"w{pdfwork.PANEL_WIDTH}").glob("*.webp"))) >= len(list((root / "pages").glob("page-*.webp"))):
         return
     if gate:
-        gate.begin()  # 線上程啟動前登記，避免請求結束到後臺啟動之間的遷移空檔。
+        gate.begin()  # 線上程啟動前登記，避免請求結束到背景啟動之間的遷移空檔。
     _warming.add(str(root))
 
     def run():

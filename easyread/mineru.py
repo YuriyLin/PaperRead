@@ -138,7 +138,7 @@ def mode_label(cfg: dict) -> str:
 def _validate_url(url: str) -> None:
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise MinerUError(tr("MinerU 服務地址格式不對（需要 http:// 或 https://）"))
+        raise MinerUError(tr("MinerU 服務位址格式不對（需要 http:// 或 https://）"))
 
 
 def _compat_ssl_context() -> ssl.SSLContext:
@@ -314,7 +314,7 @@ def test_connection(mcfg: dict, smoke: bool = False) -> dict:
         return _smoke_parse(mc) if smoke else conn_res
 
     if not mc["base_url"]:
-        return {"ok": False, "message": tr("請先填寫本機 MinerU 服務地址")}
+        return {"ok": False, "message": tr("請先填寫本機 MinerU 服務位址")}
     try:
         _validate_url(mc["base_url"])
     except MinerUError as exc:
@@ -693,7 +693,7 @@ def _extract_zip_content_list(zip_bytes: bytes) -> list[dict]:
                     return _structured_content_to_content_list(payload)
                 if isinstance(payload, dict) and isinstance(payload.get("pdf_info"), list):
                     return _middle_json_to_content_list(payload)
-        raise MinerUError(tr("MinerU 壓縮包內找不到 content_list.json"))
+        raise MinerUError(tr("MinerU 壓縮檔內找不到 content_list.json"))
 
 
 def _parse_cloud(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> list[dict]:
@@ -728,7 +728,7 @@ def _parse_cloud(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> list[dict
     batch_id = data.get("batch_id")
     file_urls = data.get("file_urls") or []
     if not batch_id or not file_urls:
-        raise MinerUError(tr("MinerU 未返回上傳連結"))
+        raise MinerUError(tr("MinerU 未回傳上傳連結"))
 
     # Pre-signed OSS URL must NOT receive extra Content-Type or Authorization headers (otherwise 403).
     _put_presigned(file_urls[0], pdf_bytes, timeout=max(60, mc["timeout"] // 2))
@@ -765,7 +765,7 @@ def _parse_cloud(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> list[dict
                     raise MinerUQuotaError(err)
                 raise MinerUError(err)
         time.sleep(_POLL_INTERVAL)
-    raise MinerUError(tr("MinerU 雲端解析超時"))
+    raise MinerUError(tr("MinerU 雲端解析逾時"))
 
 
 def _encode_multipart(fields: dict[str, str], files: list[tuple[str, str, bytes, str]]) -> tuple[bytes, str]:
@@ -934,7 +934,7 @@ def _extract_local_content_list(resp: object) -> list[dict]:
     if isinstance(resp, list):
         return resp
     if not isinstance(resp, dict):
-        raise MinerUError(tr("本機 MinerU 返回格式異常"))
+        raise MinerUError(tr("本機 MinerU 回傳的格式異常"))
     if isinstance(resp.get("pages"), list):
         return _structured_content_to_content_list(resp)
     if isinstance(resp.get("pdf_info"), list):
@@ -956,7 +956,7 @@ def _extract_local_content_list(resp: object) -> list[dict]:
                 return item_cl
             if isinstance(val.get("middle_json"), dict) and isinstance(val["middle_json"].get("pdf_info"), list):
                 return _middle_json_to_content_list(val["middle_json"])
-    raise MinerUError(tr("本機 MinerU 返回中找不到 content_list"))
+    raise MinerUError(tr("本機 MinerU 的回傳結果中找不到 content_list"))
 
 
 def _local_api_flavor(base_url: str, headers: dict[str, str]) -> str:
@@ -991,11 +991,11 @@ def _parse_local_v1_tasks(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> 
     task_id = created.get("task_id")
     files = created.get("files") or []
     if not task_id or not files:
-        raise MinerUError(tr("本機 MinerU 未返回任務或上傳資訊"))
+        raise MinerUError(tr("本機 MinerU 未回傳任務或上傳資訊"))
     up = files[0].get("upload") or {}
     up_url = urllib.parse.urljoin(mc["base_url"] + "/", str(up.get("url") or ""))
     if not up_url:
-        raise MinerUError(tr("本機 MinerU 未返回上傳連結"))
+        raise MinerUError(tr("本機 MinerU 未回傳上傳連結"))
     up_headers = dict(up.get("headers") or {"Content-Type": "application/octet-stream"})
     if mc["token"]:
         up_headers.setdefault("Authorization", f"Bearer {mc['token']}")
@@ -1028,7 +1028,7 @@ def _parse_local_v1_tasks(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> 
                 raise MinerUQuotaError(msg)
             raise MinerUError(msg)
         time.sleep(_POLL_INTERVAL)
-    raise MinerUError(tr("本機 MinerU 解析超時"))
+    raise MinerUError(tr("本機 MinerU 解析逾時"))
 
 
 def _parse_local(pdf_bytes: bytes, pdf_name: str, mc: dict, cancel) -> list[dict]:

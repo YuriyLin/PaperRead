@@ -55,7 +55,7 @@
       if (!chars.length) root.parentElement.title = PR.t("這一頁沒有可選文字，可能是掃描頁");
     } catch (error) {
       root.style.pointerEvents = "none";
-      root.parentElement.title = PR.t("這一頁的文字暫未提取，可先閱讀原圖");
+      root.parentElement.title = PR.t("這一頁的文字暫未擷取，可先閱讀原圖");
     } finally { state.loading = false; }
   }
   const observer = new IntersectionObserver(entries => entries.forEach(({target, isIntersecting}) => {

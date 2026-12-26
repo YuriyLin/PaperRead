@@ -4,7 +4,7 @@ const { URL } = require("url");
 
 const SCHEME = "easyread";
 
-// 只放行 open 和已知引數，別的連結一律忽略，不把任意內容帶進後端地址
+// 只放行 open 和已知參數，別的連結一律忽略，不把任意內容帶進後端位址
 function openPath(link) {
   let url;
   try { url = new URL(link); } catch { return null; }
@@ -17,7 +17,7 @@ function openPath(link) {
   return query.has("sha256") || query.has("id") ? `/open?${query}` : null;
 }
 
-// Windows / Linux 把連結放在命令列引數裡（首次啟動和 second-instance 都是）
+// Windows / Linux 把連結放在命令列參數裡（首次啟動和 second-instance 都是）
 function fromArgv(argv) {
   const link = (argv || []).find(arg => typeof arg === "string" && /^(easyread|paperread):/i.test(arg));
   return link ? openPath(link) : null;

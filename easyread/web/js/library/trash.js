@@ -1,4 +1,4 @@
-/* 回收站：側欄最下面的“回收站”（有東西時才出現），點開列出刪掉的論文，可以恢復、徹底刪除、清空。 */
+/* 回收桶：側欄最下面的「回收桶」（有東西時才出現），點開列出刪掉的論文，可以還原、永久刪除、清空。 */
 (function (PR) {
   "use strict";
   const L = PR.lib;
@@ -17,28 +17,28 @@
       const sub = summary ? [t.paper?.authors, t.paper?.year, t.paper?.venue, PR.t("已整理摘要")].filter(Boolean).join(" · ") : PR.titles(t).sub;
       return '<div class="trash-row"><div class="trash-t"><b>' + (PR.titleHtml ? PR.titleHtml(title) : PR.esc(title)) + "</b>" +
         "<small>" + PR.esc([sub, PR.t("刪除於 {t}", { t: PR.shortTime(t.deleted) })].filter(Boolean).join(" · ")) + "</small></div>" +
-        '<button class="btn sm" data-tr="restore" data-type="' + (summary ? "summary" : "paper") + '" data-name="' + PR.esc(t.name) + '">' + PR.t("恢復") + "</button>" +
-        '<button class="btn sm danger" data-tr="purge" data-type="' + (summary ? "summary" : "paper") + '" data-name="' + PR.esc(t.name) + '">' + PR.t("徹底刪除") + "</button></div>";
+        '<button class="btn sm" data-tr="restore" data-type="' + (summary ? "summary" : "paper") + '" data-name="' + PR.esc(t.name) + '">' + PR.t("還原") + "</button>" +
+        '<button class="btn sm danger" data-tr="purge" data-type="' + (summary ? "summary" : "paper") + '" data-name="' + PR.esc(t.name) + '">' + PR.t("永久刪除") + "</button></div>";
     }).join("");
-    dlg().querySelector(".dialog").innerHTML = "<h2>" + PR.t("回收站") + "</h2>" +
-      (items.length ? '<div class="trash-list">' + rows + "</div>" : '<p class="hint">' + PR.t("回收站是空的。") + "</p>") +
-      '<div class="actions">' + (items.length ? '<button class="btn danger" data-tr="empty">' + PR.t("清空回收站") + "</button>" : "") +
+    dlg().querySelector(".dialog").innerHTML = "<h2>" + PR.t("回收桶") + "</h2>" +
+      (items.length ? '<div class="trash-list">' + rows + "</div>" : '<p class="hint">' + PR.t("回收桶是空的。") + "</p>") +
+      '<div class="actions">' + (items.length ? '<button class="btn danger" data-tr="empty">' + PR.t("清空回收桶") + "</button>" : "") +
       '<span class="grow"></span><button class="btn" data-tr="close">' + PR.t("關閉") + "</button></div>";
   }
 
   async function act(action, name, at, type = "paper") {
     if (action === "purge") {
       const summary = type === "summary";
-      if (!(await PR.confirm({ title: summary ? PR.t("徹底刪除這份摘要？") : PR.t("徹底刪除這篇？"), body: summary ? PR.t("這份摘要會從回收站永久刪除，無法恢復。") : PR.t("論文、譯文、筆記都會刪掉，不能恢復。"), ok: PR.t("徹底刪除"), danger: true, at }))) return;
+      if (!(await PR.confirm({ title: summary ? PR.t("永久刪除這份摘要？") : PR.t("永久刪除這篇？"), body: summary ? PR.t("這份摘要會從回收桶永久刪除，無法復原。") : PR.t("論文、譯文與筆記都會刪除，無法復原。"), ok: PR.t("永久刪除"), danger: true, at }))) return;
     }
-    if (action === "empty" && !(await PR.confirm({ title: PR.t("清空回收站？"), body: PR.t("{n} 個專案會被永久刪除，無法恢復。", { n: items.length }), ok: PR.t("清空"), danger: true, at }))) return;
+    if (action === "empty" && !(await PR.confirm({ title: PR.t("清空回收桶？"), body: PR.t("{n} 個項目會被永久刪除，無法復原。", { n: items.length }), ok: PR.t("清空"), danger: true, at }))) return;
     try {
       await PR.api("/api/trash", { method: "POST", body: { action, name, type } });
     } catch (e) { return PR.toast(PR.esc(e.message)); }
     items = action === "empty" ? [] : items.filter((t) => t.name !== name);
     render();
     await L.load();
-    if (action === "restore") PR.toast(type === "summary" ? PR.t("已還原摘要") : PR.t("已恢復"));
+    if (action === "restore") PR.toast(type === "summary" ? PR.t("已還原摘要") : PR.t("已還原"));
   }
   PR.restoreTrash = (name) => act("restore", name);
 

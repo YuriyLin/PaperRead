@@ -1,10 +1,10 @@
 /* 文獻庫左側欄，學 Claude / ChatGPT 的側欄：
    - 置頂：單篇論文和分類都能置頂，放最上面。
-   - 分類：“全部”固定；在讀 / 未讀 / 已讀 / 星標是內建分類，可以隱藏；自己建的分類可以改名、刪除，可以建子分類、移到別的分類下、摺疊。
+   - 分類：「全部」固定；在讀 / 未讀 / 已讀 / 星標是內建分類，可以隱藏；自己建的分類可以改名、刪除，可以建子分類、移到別的分類下、摺疊。
      分類的增刪改在 categories.js，層級的規則在 cat-tree.js；分類樹（展開後列出裡面的論文）在 sidebar-tree.js。
-     點“＋”新建；右鍵或“⋯”開啟選單；把論文拖到分類上就放進去（拖到在讀 / 未讀 / 已讀是改狀態，拖到星標是加星標）。一篇論文可以在好幾個分類裡（存在論文的 tags 裡）。
-   - 最近閱讀：預設 5 篇，展開最多 10 篇；顯示短標題。置頂了的論文、分類只出現在“置頂”裡，不在下面重複。
-   - 側欄右邊緣可以拖動調寬度。
+     點「＋」新增；右鍵或「⋯」開啟選單；把論文拖到分類上就放進去（拖到在讀 / 未讀 / 已讀是改狀態，拖到星標是加星標）。一篇論文可以在好幾個分類裡（存在論文的 tags 裡）。
+   - 最近閱讀：預設 5 篇，展開最多 10 篇；顯示短標題。置頂了的論文、分類只出現在「置頂」裡，不在下面重複。
+   - 側欄右邊緣可以拖曳調寬度。
    側欄的設定（自建分類的順序、隱藏、置頂）存在 prefs.json 的 library 裡。 */
 (function (PR) {
   "use strict";
@@ -46,7 +46,7 @@
   /* ---------- 畫面 ---------- */
   const count = (fn) => L.items.filter(fn).length;
   const more = '<span class="more" data-more title="' + PR.t("更多") + '">' + PR.icon("more", "sm") + "</span>";
-  /* “分類”這一組的行（內建分類和自建分類樹）左邊都留箭頭槽，圖示對齊；置頂、最近閱讀不留 */
+  /* 「分類」這一組的行（內建分類和自建分類樹）左邊都留箭頭槽，圖示對齊；置頂、最近閱讀不留 */
   function viewRow(v, pinnedRow) {
     const [k, label, icon, fn] = v;
     const statusAttr = (L.statuses || []).some((s) => s.id === k) ? " data-status-view" : "";
@@ -62,7 +62,7 @@
       '<span class="t">' + PR.esc(pinnedRow ? T.label(c) : T.leaf(c)) + '</span><span class="n">' + count((i) => !i.archived && L.inCat(i, c)) + "</span>" + more + "</div>";
   }
   const addRow = (d) => '<div class="srow tree editing"' + lvl(d) + ">" + foldSlot(false) + PR.icon("folder", "sm") + '<input class="side-input" data-new placeholder="' + (ui.addUnder ? PR.t("子分類名稱，按 Enter") : PR.t("分類名稱，按 Enter")) + '" maxlength="' + T.MAX_PATH + '"></div>';
-  /* 自建分類的樹（sidebar-tree.js）：隱藏的分類連同子分類都不畫；置頂的只出現在“置頂”裡 */
+  /* 自建分類的樹（sidebar-tree.js）：隱藏的分類連同子分類都不畫；置頂的只出現在「置頂」裡 */
   const catTree = (cats) => PR.sideTreeHtml ? PR.sideTreeHtml(cats, {
     catRow: (c, kids, open) => catRow(c, false, kids, open), addRow,
     skip: (c) => isPinned("c:" + c) || ((L.side && L.side.hidden) ? L.side.hidden : []).includes("c:" + c),
@@ -92,21 +92,21 @@
     }).join("");
     const hiddenList = (L.side && L.side.hidden) ? L.side.hidden : [];
     let h = pinned ? '<h3>' + PR.t("置頂") + '</h3><div class="sgroup">' + pinned + "</div>" : "";
-    h += '<h3>' + PR.t("分類") + '<button class="h-add" data-add title="' + PR.t("新建分類") + '">' + PR.icon("plus", "sm") + "</button></h3><div class=\"sgroup\" data-drop-zone>" +
+    h += '<h3>' + PR.t("分類") + '<button class="h-add" data-add title="' + PR.t("新增分類") + '">' + PR.icon("plus", "sm") + "</button></h3><div class=\"sgroup\" data-drop-zone>" +
       BUILTIN.filter(([k]) => k === "all" || (!hiddenList.includes(k) && !isPinned("v:" + k))).map((v) => viewRow(v)).join("") +
       AUTO.filter(([k, , , fn]) => count(fn) && !hiddenList.includes(k)).map((v) => viewRow(v)).join("") +
       catTree(cats) +
       (ui.adding && !ui.addUnder ? addRow(0) : "") +
-      (!ui.adding ? '<button class="srow tree hint-row" data-add>' + foldSlot(false) + PR.icon("plus", "sm") + '<span class="t">' + (cats.length ? PR.t("新建分類") : PR.t("新建分類，把論文拖進來")) + "</span></button>" : "") + "</div>";
+      (!ui.adding ? '<button class="srow tree hint-row" data-add>' + foldSlot(false) + PR.icon("plus", "sm") + '<span class="t">' + (cats.length ? PR.t("新增分類") : PR.t("新增分類，把論文拖進來")) + "</span></button>" : "") + "</div>";
     const recent = L.items.filter((i) => !i.archived && i.last_opened && !isPinned("p:" + i.id)).sort((a, b) => String(b.last_opened).localeCompare(String(a.last_opened)));
     if (recent.length) {
       const shown = recent.slice(0, ui.recentOpen ? RECENT_MAX : RECENT_SHORT);
       h += '<h3>' + PR.t("最近閱讀") + '</h3><div class="sgroup">' + shown.map((i) => paperRow(i)).join("") +
-        (recent.length > RECENT_SHORT ? '<button class="srow toggle-more" data-recent>' + (ui.recentOpen ? PR.t("收起") : PR.t("展開更多（{n}）", { n: Math.min(recent.length, RECENT_MAX) - RECENT_SHORT })) + "</button>" : "") + "</div>";
+        (recent.length > RECENT_SHORT ? '<button class="srow toggle-more" data-recent>' + (ui.recentOpen ? PR.t("收合") : PR.t("展開更多（{n}）", { n: Math.min(recent.length, RECENT_MAX) - RECENT_SHORT })) + "</button>" : "") + "</div>";
     }
     h += '<div class="sgroup side-archive"><div class="srow' + (L.view === "archived" && !L.tag ? " on" : "") + '" data-view="archived">' + PR.icon("archive", "sm") +
       '<span class="t">' + PR.t("已封存") + '</span><span class="n">' + count((i) => i.archived) + "</span>" + more + "</div></div>";
-    if (L.trashCount) h += '<div class="sgroup side-trash"><button class="srow" data-trash>' + PR.icon("trash", "sm") + '<span class="t">' + PR.t("回收站") + '</span><span class="n">' + L.trashCount + "</span></button></div>";
+    if (L.trashCount) h += '<div class="sgroup side-trash"><button class="srow" data-trash>' + PR.icon("trash", "sm") + '<span class="t">' + PR.t("回收桶") + '</span><span class="n">' + L.trashCount + "</span></button></div>";
     box.innerHTML = h;
     const inp = PR.$(".side-input", box);
     if (inp) { inp.focus(); inp.select(); }
@@ -117,14 +117,14 @@
   /* 移到…：放到哪個分類下面（不能是自己或自己的子分類，也不用是現在的父分類），或者移到最外層 */
   const moveTargets = (c) => (typeof L.cats === "function" ? L.cats() : (L.side && L.side.cats ? L.side.cats : [])).filter((x) => !T.under(x, c) && x !== T.parent(c));
   function moveMenu(c, where) {
-    PR.menu(where, (T.parent(c) ? [{ label: PR.t("移到最外層"), icon: "folder", fn: () => L.moveCatTo(c, "") }, "-"] : [])
+    PR.menu(where, (T.parent(c) ? [{ label: PR.t("移至最外層"), icon: "folder", fn: () => L.moveCatTo(c, "") }, "-"] : [])
       .concat(moveTargets(c).map((x) => ({ label: "　".repeat(T.depth(x)) + T.leaf(x), icon: "folder", fn: () => L.moveCatTo(c, x) }))));
   }
   function rowMenu(row, where) {
     if (row.dataset.view) {
       const k = row.dataset.view, key = "v:" + k;
       const items = [{ label: isPinned(key) ? PR.t("取消置頂") : PR.t("置頂"), icon: "pin", fn: () => L.togglePin(key) }];
-      if (k !== "all" && k !== "archived") items.push({ label: PR.t("在側欄隱藏"), icon: "x", fn: () => { L.setHidden(k, true); PR.toast(PR.t("已隱藏“{name}”，可以在 設定 → 側邊欄 裡再開啟", { name: row.textContent.trim().replace(/\d+$/, "") })); } });
+      if (k !== "all" && k !== "archived") items.push({ label: PR.t("在側欄隱藏"), icon: "x", fn: () => { L.setHidden(k, true); PR.toast(PR.t("已隱藏「{name}」，可以在 設定 → 側欄 裡再開啟", { name: row.textContent.trim().replace(/\d+$/, "") })); } });
       return PR.menu(where, items);
     }
     if (row.dataset.cat) {
@@ -132,12 +132,12 @@
       const sibs = T.children(L.cats(), T.parent(c)), i = sibs.indexOf(c);
       return PR.menu(where, [
         { label: isPinned(key) ? PR.t("取消置頂") : PR.t("置頂"), icon: "pin", fn: () => L.togglePin(key) },
-        { label: PR.t("新建子分類"), icon: "plus", fn: () => startAdd(c) },
+        { label: PR.t("新增子分類"), icon: "plus", fn: () => startAdd(c) },
         { label: PR.t("改名"), icon: "edit", fn: () => { ui.renaming = c; L.render(); } },
-        { label: PR.t("移到…"), icon: "folder", disabled: !T.parent(c) && !moveTargets(c).length, fn: () => moveMenu(c, where) },
+        { label: PR.t("移至…"), icon: "folder", disabled: !T.parent(c) && !moveTargets(c).length, fn: () => moveMenu(c, where) },
         { label: PR.t("上移"), disabled: i <= 0, fn: () => L.moveCat(c, -1) },
         { label: PR.t("下移"), disabled: i < 0 || i >= sibs.length - 1, fn: () => L.moveCat(c, 1) },
-        { label: PR.t("在側欄隱藏"), icon: "x", fn: () => { L.setHidden("c:" + c, true); PR.toast(PR.t("已隱藏“{name}”，可以在 設定 → 側邊欄 裡再開啟", { name: PR.esc(T.label(c)) })); } },
+        { label: PR.t("在側欄隱藏"), icon: "x", fn: () => { L.setHidden("c:" + c, true); PR.toast(PR.t("已隱藏「{name}」，可以在 設定 → 側欄 裡再開啟", { name: PR.esc(T.label(c)) })); } },
         "-",
         { label: PR.t("批次操作這個分類的論文"), icon: "check", fn: () => { L.tag = c; L.view = "all"; L.startPick(L.filtered().map((paper) => paper.id)); } },
         { label: PR.t("匯出這個分類的引用"), icon: "copy", fn: () => PR.openCiteExport(L.items.filter((paper) => !paper.archived && L.inCat(paper, c)), T.leaf(c)) },
@@ -153,11 +153,11 @@
       ]);
     }
   }
-  /* 論文行（列表裡、詳情裡）用的“放進分類”選單項：子分類縮排 */
+  /* 論文行（清單裡、詳情裡）用的「放進分類」選單項：子分類縮排 */
   L.catMenuItems = function (id) {
     const it = L.byId(id);
     return L.cats().map((c) => ({ label: ((it.tags || []).includes(c) ? "✓ " : "　 ") + "　".repeat(T.depth(c)) + T.leaf(c), icon: "folder", fn: () => L.toggleInCat(id, c) }))
-      .concat({ label: PR.t("新建分類並放進去…"), icon: "plus", fn: () => startAdd("", id) });
+      .concat({ label: PR.t("新增分類並放進去…"), icon: "plus", fn: () => startAdd("", id) });
   };
 
   /* ---------- 事件 ---------- */
@@ -166,7 +166,7 @@
     if (e.target.closest(".side-input")) return;
     const m = e.target.closest("[data-more]");
     const row = e.target.closest(".srow");
-    if (row && (row.dataset.leaf || row.dataset.allIn)) return;  // 樹裡的論文行、“還有 N 篇”歸 sidebar-tree.js
+    if (row && (row.dataset.leaf || row.dataset.allIn)) return;  // 樹裡的論文行、「還有 N 篇」歸 sidebar-tree.js
     if (m && row) { e.preventDefault(); e.stopPropagation(); return rowMenu(row, m); }
     if (e.target.closest("[data-fold]") && row) return L.toggleFold(row.dataset.cat);
     if (e.target.closest("[data-add]")) return startAdd("");
@@ -175,7 +175,7 @@
     if (row.dataset.view) { L.view = row.dataset.view; L.tag = null; L.render(); }
     else if (row.dataset.cat) {
       L.tag = L.tag === row.dataset.cat ? null : row.dataset.cat; L.view = "all";
-      // 雙擊（第二下）：篩選回到雙擊前，切換摺疊。第一下已經重畫了側欄，dblclick 落不到原來的行上，所以按 click 的 detail 認
+      // 按兩下（第二下）：篩選回到按兩下前，切換摺疊。第一下已經重畫了側欄，dblclick 落不到原來的行上，所以按 click 的 detail 認
       if (e.detail === 2 && row.querySelector("[data-fold]")) return L.toggleFold(row.dataset.cat);
       L.render();
     }
@@ -209,11 +209,11 @@
   });
   side.addEventListener("focusout", (e) => { const inp = e.target.closest(".side-input"); if (inp && inp.isConnected) setTimeout(() => inp.isConnected && commitInput(inp), 0); });
 
-  /* 側欄寬度：右邊緣拖動，記在本機 */
+  /* 側欄寬度：右邊緣拖曳，記在本機 */
   const lib = PR.$(".lib");
   const setW = (w) => lib.style.setProperty("--side-w", Math.max(180, Math.min(420, w)) + "px");
   setW(PR.ls.get("easyread-side-w", 248));
-  const grip = PR.el("div", { class: "side-grip", title: PR.t("拖動調整側欄寬度（雙擊恢復）") });
+  const grip = PR.el("div", { class: "side-grip", title: PR.t("拖曳調整側欄寬度（按兩下還原）") });
   lib.appendChild(grip);
   grip.addEventListener("mousedown", (e) => {
     e.preventDefault();
@@ -224,11 +224,11 @@
   });
   grip.addEventListener("dblclick", () => { setW(248); PR.ls.set("easyread-side-w", 248); });
 
-  /* 把論文從列表拖到側欄的分類上 */
+  /* 把論文從清單拖到側欄的分類上 */
   let dragId = null;
   document.addEventListener("dragstart", (e) => { const r = e.target.closest && e.target.closest(".row[data-id], .srow[data-leaf]"); if (r) { dragId = r.dataset.id || r.dataset.leaf; e.dataTransfer.setData("text/plain", dragId); e.dataTransfer.effectAllowed = "copy"; side.classList.add("dragging"); } });
   document.addEventListener("dragend", () => { dragId = null; side.classList.remove("dragging"); PR.$$(".srow.drop", side).forEach((x) => x.classList.remove("drop")); });
-  /* 能放的地方：自建分類、在讀 / 未讀 / 已讀（改狀態）、星標、已封存、“新建分類” */
+  /* 能放的地方：自建分類、在讀 / 未讀 / 已讀（改狀態）、星標、已封存、「新增分類」 */
   const STATUS = statusMap;
   const dropTarget = (e) => dragId && e.target.closest(".srow[data-cat], .srow[data-view='starred'], .srow[data-status-view], .srow[data-view='archived'], .srow[data-add]");
   side.addEventListener("dragover", (e) => {
@@ -241,7 +241,7 @@
     const row = dropTarget(e);
     if (!row) return;
     e.preventDefault();
-    if (row.dataset.add !== undefined) { side.classList.remove("dragging"); return startAdd("", L.picking && L.picked.has(dragId) ? Array.from(L.picked) : dragId); }  // 拖到“新建分類”：建一個，把這篇放進去
+    if (row.dataset.add !== undefined) { side.classList.remove("dragging"); return startAdd("", L.picking && L.picked.has(dragId) ? Array.from(L.picked) : dragId); }  // 拖到「新增分類」：建一個，把這篇放進去
     side.classList.remove("dragging"); row.classList.remove("drop");
     // 多選時拖的是勾著的一篇，就把勾著的全部一起放過去
     const its = (L.picking && L.picked.has(dragId) ? Array.from(L.picked) : [dragId]).map(L.byId).filter(Boolean);
@@ -260,8 +260,8 @@
     else {
       const add = its.filter((i) => !(i.tags || []).includes(c));
       const name = PR.esc(T.label(c));
-      if (add.length) { L.patchMany(add.map((i) => [i.id, { tags: (i.tags || []).concat(c), archived: false }])); PR.toast(n > 1 ? PR.t("已把 {n} 篇放進“{name}”", { n, name }) : PR.t("已放進“{name}”", { name })); }
-      else PR.toast(PR.t("已經在“{name}”裡了", { name }));
+      if (add.length) { L.patchMany(add.map((i) => [i.id, { tags: (i.tags || []).concat(c), archived: false }])); PR.toast(n > 1 ? PR.t("已把 {n} 篇放進「{name}」", { n, name }) : PR.t("已放進「{name}」", { name })); }
+      else PR.toast(PR.t("已經在「{name}」裡了", { name }));
     }
   });
 })(window.PR);

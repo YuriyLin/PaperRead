@@ -19,7 +19,7 @@ window.PR = window.PR || {};
     return e;
   };
 
-  /* 譯文語言的名字跟著介面語言寫：中文介面“日語”，英文介面“Japanese” */
+  /* 譯文語言的名字跟著介面語言寫：中文介面「日語」，英文介面「Japanese」 */
   PR.TARGETS = [["zh-TW", PR.t("繁體中文（臺灣）")], ["zh", PR.t("簡體中文")], ["ja", PR.t("日語")], ["ko", PR.t("韓語")], ["es", PR.t("西班牙語")], ["fr", PR.t("法語")], ["de", PR.t("德語")]];
   PR.targetName = (code) => (PR.TARGETS.find(([k]) => k === code) || PR.TARGETS[0])[1];
 
@@ -103,7 +103,7 @@ window.PR = window.PR || {};
     if (s < 3600) return PR.t("{n} 分鐘前", { n: Math.floor(s / 60) });
     if (s < 86400) return PR.t("{n} 小時前", { n: Math.floor(s / 3600) });
     if (s < 86400 * 30) return PR.t("{n} 天前", { n: Math.floor(s / 86400) });
-    return new Date(iso).toLocaleDateString(PR.lang === "en" ? "en-US" : PR.lang === "zh-TW" ? "zh-TW" : "zh-CN");
+    return new Date(iso).toLocaleDateString(PR.lang === "en" ? "en-US" : "zh-TW");
   };
 
   PR.uid = (p) => (p || "n") + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -219,7 +219,9 @@ window.PR = window.PR || {};
     lens: "M14.5 6V4H5l5.5 6L5 16h9.5v-2",
   };
   PR.HL_COLORS = [["yellow", PR.t("黃")], ["green", PR.t("綠")], ["blue", PR.t("藍")], ["pink", PR.t("紅")]];  // pink 歷史上叫粉，現在畫成紅
-  PR.logo = (cls) => '<img class="mark' + (cls ? " " + cls : "") + '" src="/web/paperread-mark.png" width="26" height="26" alt="">';
+  // The page icon is the same picture; an exported page has it embedded, where /web/ does not exist
+  const markSrc = () => { const icon = document.querySelector('link[rel="icon"]'); return (icon && icon.getAttribute && icon.getAttribute("href")) || "/web/paperread-mark.png"; };
+  PR.logo = (cls) => '<img class="mark' + (cls ? " " + cls : "") + '" src="' + markSrc() + '" width="26" height="26" alt="">';
   PR.icon = (name, cls) => '<svg class="i' + (cls ? " " + cls : "") + '" viewBox="0 0 20 20" aria-hidden="true"><path d="' + (P[name] || "") + '"/></svg>';
   PR.icons = { menu: PR.icon("menu"), edit: PR.icon("edit", "sm"), note: PR.icon("note", "sm") };
 
@@ -289,7 +291,7 @@ window.PR = window.PR || {};
   PR.errorText = function (error) {
     const message = error && error.message != null ? String(error.message) : String(error || "");
     if (error instanceof TypeError && /^(failed to fetch|networkerror when attempting to fetch resource\.?|load failed|network request failed)$/i.test(message.trim()))
-      return PR.t("無法連線到 PaperRead 本地服務。請確認 PaperRead 正在執行後重試。");
+      return PR.t("無法連線至 PaperRead 本機服務。請確認 PaperRead 仍在執行，再重試。");
     return message;
   };
 
@@ -314,7 +316,7 @@ window.PR = window.PR || {};
           }
         } catch (_) {}
       }
-      throw new Error(data.error || PR.t("請求失敗 {status}", { status: r.status }));
+      throw new Error(data.error || PR.t("請求失敗（HTTP {status}）。", { status: r.status }));
     }
     return data;
   };

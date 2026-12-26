@@ -42,7 +42,7 @@ class MissingPagesTest(unittest.TestCase):
 
 
 class RepairOldPapersTest(unittest.TestCase):
-    """舊版本按批記完成，漏掉的頁也在 done_pages 裡：文獻庫列表裡查一次，改回沒譯。"""
+    """舊版本按批記完成，漏掉的頁也在 done_pages 裡：文獻庫清單裡查一次，改回沒譯。"""
 
     def setUp(self):
         self.ws = make_ws(3)

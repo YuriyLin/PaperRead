@@ -108,8 +108,8 @@ export const HeadingDropdownMenu = React.forwardRef<
                     <HeadingButton
                       editor={editor}
                       level={level}
-                      text={window.PR.t("标题 {n}", { n: level })}
-                      aria-label={window.PR.t("标题 {n}", { n: level })}
+                      text={window.PR.t("標題 {n}", { n: level })}
+                      aria-label={window.PR.t("標題 {n}", { n: level })}
                       showTooltip={false}
                     />
                   </DropdownMenuItem>

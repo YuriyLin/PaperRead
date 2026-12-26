@@ -33,10 +33,10 @@ function MoreTools({ editor, onMath }) {
       <PopoverContent align="end" aria-label={PR.t('更多工具')} onCloseAutoFocus={event => event.preventDefault()} onEscapeKeyDown={event => { event.stopPropagation(); editor.view.focus(); }}>
         {link ? <LinkContent editor={editor} onSetLink={close} /> : (
           <Card><CardBody><ButtonGroup orientation="vertical">
-            <BlockquoteButton editor={editor} text={PR.t('引用块')} aria-label={PR.t('引用块')} showTooltip={false} onClick={close} />
-            <MarkButton editor={editor} type="strike" text={PR.t('删除线')} aria-label={PR.t('删除线')} showTooltip={false} onClick={close} />
-            <LinkButton aria-label={PR.t('链接')} showTooltip={false} onClick={() => setLink(true)}>
-              <LinkIcon className="tiptap-button-icon" /><span className="tiptap-button-text">{PR.t('链接')}</span>
+            <BlockquoteButton editor={editor} text={PR.t('引用區塊')} aria-label={PR.t('引用區塊')} showTooltip={false} onClick={close} />
+            <MarkButton editor={editor} type="strike" text={PR.t('刪除線')} aria-label={PR.t('刪除線')} showTooltip={false} onClick={close} />
+            <LinkButton aria-label={PR.t('連結')} showTooltip={false} onClick={() => setLink(true)}>
+              <LinkIcon className="tiptap-button-icon" /><span className="tiptap-button-text">{PR.t('連結')}</span>
             </LinkButton>
             <Button type="button" data-style="ghost" aria-label={PR.t('插入公式')} onClick={() => { close(); onMath(); }}>
               <SuperscriptIcon className="tiptap-button-icon" /><span className="tiptap-button-text">{PR.t('插入公式')}</span>
@@ -44,7 +44,7 @@ function MoreTools({ editor, onMath }) {
             {/* <Button type="button" data-style="ghost" aria-label={PR.t('插入表格')} onClick={() => { editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); close(); }}>
               <span className="tiptap-button-text">{PR.t('插入表格')}</span>
             </Button> */}
-            <CodeBlockButton editor={editor} text={PR.t('代码块')} aria-label={PR.t('代码块')} showTooltip={false} onClick={close} />
+            <CodeBlockButton editor={editor} text={PR.t('程式碼區塊')} aria-label={PR.t('程式碼區塊')} showTooltip={false} onClick={close} />
           </ButtonGroup></CardBody></Card>
         )}
       </PopoverContent>
@@ -58,25 +58,25 @@ export function mountNoteToolbar(element, editor, onMath) {
     <EditorContext.Provider value={{ editor }}>
       <Toolbar aria-label={PR.t('文字格式')}>
         <ToolbarGroup>
-          <UndoRedoButton action="undo" aria-label={PR.t('撤销')} tooltip={PR.t('撤销')} />
+          <UndoRedoButton action="undo" aria-label={PR.t('復原')} tooltip={PR.t('復原')} />
           <UndoRedoButton action="redo" aria-label={PR.t('重做')} tooltip={PR.t('重做')} />
         </ToolbarGroup>
         <ToolbarSeparator />
         <ToolbarGroup>
           <HeadingDropdownMenu portal levels={[1, 2, 3, 4, 5, 6]} aria-label={PR.t('段落格式')} tooltip={PR.t('段落格式')} />
-          <ListDropdownMenu portal types={['bulletList', 'orderedList', 'taskList']} aria-label={PR.t('列表')} tooltip={PR.t('列表')} />
+          <ListDropdownMenu portal types={['bulletList', 'orderedList', 'taskList']} aria-label={PR.t('清單')} tooltip={PR.t('清單')} />
         </ToolbarGroup>
         <ToolbarSeparator />
         <ToolbarGroup>
-          <MarkButton type="bold" aria-label={PR.t('粗体')} tooltip={PR.t('粗体')} />
-          <MarkButton type="italic" aria-label={PR.t('斜体')} tooltip={PR.t('斜体')} />
-          <MarkButton type="underline" aria-label={PR.t('下划线')} tooltip={PR.t('下划线')} />
-          <ColorHighlightPopover aria-label={PR.t('高亮')} tooltip={PR.t('高亮')} colors={[
-            { label: PR.t('绿色高亮'), value: 'var(--tt-color-highlight-green)', border: 'var(--tt-color-highlight-green-contrast)' },
-            { label: PR.t('蓝色高亮'), value: 'var(--tt-color-highlight-blue)', border: 'var(--tt-color-highlight-blue-contrast)' },
-            { label: PR.t('红色高亮'), value: 'var(--tt-color-highlight-red)', border: 'var(--tt-color-highlight-red-contrast)' },
-            { label: PR.t('紫色高亮'), value: 'var(--tt-color-highlight-purple)', border: 'var(--tt-color-highlight-purple-contrast)' },
-            { label: PR.t('黄色高亮'), value: 'var(--tt-color-highlight-yellow)', border: 'var(--tt-color-highlight-yellow-contrast)' },
+          <MarkButton type="bold" aria-label={PR.t('粗體')} tooltip={PR.t('粗體')} />
+          <MarkButton type="italic" aria-label={PR.t('斜體')} tooltip={PR.t('斜體')} />
+          <MarkButton type="underline" aria-label={PR.t('底線')} tooltip={PR.t('底線')} />
+          <ColorHighlightPopover aria-label={PR.t('醒目提示')} tooltip={PR.t('醒目提示')} colors={[
+            { label: PR.t('綠色醒目提示'), value: 'var(--tt-color-highlight-green)', border: 'var(--tt-color-highlight-green-contrast)' },
+            { label: PR.t('藍色醒目提示'), value: 'var(--tt-color-highlight-blue)', border: 'var(--tt-color-highlight-blue-contrast)' },
+            { label: PR.t('紅色醒目提示'), value: 'var(--tt-color-highlight-red)', border: 'var(--tt-color-highlight-red-contrast)' },
+            { label: PR.t('紫色醒目提示'), value: 'var(--tt-color-highlight-purple)', border: 'var(--tt-color-highlight-purple-contrast)' },
+            { label: PR.t('黃色醒目提示'), value: 'var(--tt-color-highlight-yellow)', border: 'var(--tt-color-highlight-yellow-contrast)' },
           ]} />
         </ToolbarGroup>
         <ToolbarSeparator />

@@ -14,8 +14,8 @@ _WHITE = 245  # 三個通道都不低於這個值就算頁面底色
 
 
 def visible_mask(pdf: Path, page_index: int, erase: list[list[float]]):
-    """渲染一頁，返回兩張“非底色”畫素的黑白圖（255 為有內容）：(圖形, 全部)。
-    圖形那張抹掉 erase 裡的框（PDF 文字、頁首分隔線）：文字由題注、標籤那套規則單獨處理，
+    """渲染一頁，返回兩張「非底色」畫素的黑白圖（255 為有內容）：(圖形, 全部)。
+    圖形那張抹掉 erase 裡的框（PDF 文字、頁首分隔線）：文字由圖說、標籤那套規則單獨處理，
     不能讓正文或頁首線把圖形範圍撐開。全部那張用來確認文字本身看得見（被裁掉的文字不算標籤）。"""
     from PIL import ImageChops, ImageDraw, ImageFilter
 

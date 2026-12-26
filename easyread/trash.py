@@ -1,4 +1,4 @@
-"""回收站：刪掉的論文整個資料夾挪到 文獻庫/.trash/<id>-<時間>，可以恢復、徹底刪除、清空。"""
+"""回收桶：刪掉的論文整個資料夾挪到 文獻庫/.trash/<id>-<時間>，可以還原、永久刪除、清空。"""
 from __future__ import annotations
 
 import json
@@ -39,10 +39,10 @@ def _dir(root: Path) -> Path:
 
 def _entry(root: Path, name: str) -> Path:
     if not _NAME.match(name or ""):
-        raise ValueError(tr("回收站裡沒有這一項"))
+        raise ValueError(tr("回收桶裡沒有這一項"))
     p = _dir(root) / name
     if not p.is_dir():
-        raise ValueError(tr("回收站裡沒有這一項"))
+        raise ValueError(tr("回收桶裡沒有這一項"))
     return p
 
 
@@ -73,13 +73,13 @@ def restore(root: Path, name: str) -> str:
 
 
 def purge(root: Path, name: str) -> int:
-    """徹底刪掉回收站裡的一篇。"""
+    """徹底刪掉回收桶裡的一篇。"""
     _rmtree(_entry(root, name))
     return 1
 
 
 def empty(root: Path) -> int:
-    """清空回收站，返回刪掉了幾篇。"""
+    """清空回收桶，返回刪掉了幾篇。"""
     targets = [p for p in _dir(root).glob("*") if p.is_dir() and _NAME.match(p.name)] if _dir(root).is_dir() else []
     for p in targets:
         _rmtree(p)

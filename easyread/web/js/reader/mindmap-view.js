@@ -191,7 +191,7 @@
     }
 
     if (showDirBtn) {
-      tbHtml += '<button type="button" class="btn sm mm-btn-dir" data-mm-act="toggle-dir" title="' + PR.t("切換佈局方向（向右／雙側）") + '">' + (direction === 2 ? PR.t("雙側") : PR.t("向右")) + '</button>';
+      tbHtml += '<button type="button" class="btn sm mm-btn-dir" data-mm-act="toggle-dir" title="' + PR.t("切換展開方向（向右／雙側）") + '">' + (direction === 2 ? PR.t("雙側") : PR.t("向右")) + '</button>';
       tbHtml += '<span class="mm-tb-sep"></span>';
     }
 
@@ -351,7 +351,7 @@
     };
   }
 
-  /* 側邊欄內嵌入心智圖（預設單側收合狀態） */
+  /* 側欄內嵌入心智圖（預設單側收合狀態） */
   function renderPanel(container, generated, options = {}) {
     const rawMermaid = generated?.mermaid || "";
     const title = options.title || PR.t("論文心智圖");
@@ -363,7 +363,7 @@
 
     const ctrl = mount(container, {
       data: mindData,
-      direction: 1, // 側邊欄空間較窄，預設向右單向展開（單側收合狀態）
+      direction: 1, // 側欄空間較窄，預設向右單向展開（單側收合狀態）
       compact: true,
       onOpenModal,
       showModalBtn: options.showModalBtn !== false,
@@ -415,7 +415,7 @@
     const stage = dialog.querySelector("#mmModalStage");
     const ctrl = mount(stage, {
       data: modalData,
-      direction: 2, // 大視窗預設使用視野開闊的雙側放射佈局（雙欄收合狀態）
+      direction: 2, // 大視窗預設使用視野開闊的雙側放射版面（雙欄收合狀態）
       compact: false,
       showModalBtn: false,
       showDirBtn: true,
@@ -475,7 +475,7 @@
       throw new Error("Invalid mindmap data");
     }
 
-    // 完整展開所有分支以產出完整影象
+    // 完整展開所有分支以產出完整影像
     function expandAll(node) {
       if (!node) return;
       node.expanded = true;

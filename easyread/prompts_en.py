@@ -1,4 +1,4 @@
-"""“只讀原文”的兩段提示詞：
+"""「只讀原文」的兩段提示詞：
 - structure：不翻譯，只把原頁整理成和譯文一樣的塊（段落、標題、公式、表格），文字都放 en；
 - fill：之後想看中文了，給已經整理好的塊就地補上 zh，塊 id 不變，筆記、劃線都還掛得住。"""
 from __future__ import annotations
@@ -71,7 +71,7 @@ def structure(ws: Workspace, pages: list[int], engine: str, next_head: str, skip
 
 
 def todo(blocks: list[dict]) -> dict[str, object]:
-    """這些塊裡還沒有中文的地方：{鍵: 英文}。鍵同頁面：塊 id、id#caption、id#序號（表格僅翻譯題注，表頭與單元格保留原文）。"""
+    """這些塊裡還沒有中文的地方：{鍵: 英文}。鍵同頁面：塊 id、id#caption、id#序號（表格僅翻譯圖說，表頭與單元格保留原文）。"""
     out: dict[str, object] = {}
     for b in blocks:
         t = b.get("type")

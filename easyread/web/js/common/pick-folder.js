@@ -7,6 +7,6 @@
     if (desktop && desktop.pickFolder) return (await desktop.pickFolder()) || null;
     const r = await PR.api("/api/library/pick-folder", { method: "POST", body: { title: o.title || "" } }).catch(() => ({ supported: false }));
     if (r.supported) return r.path || null;
-    return PR.promptText({ title: o.title || "", body: o.body || PR.t("填寫資料夾的完整路徑。"), max: 4096, center: true });
+    return PR.promptText({ title: o.title || "", body: o.body || PR.t("請輸入資料夾的完整路徑。"), max: 4096, center: true });
   };
 })(window.PR);

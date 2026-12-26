@@ -241,7 +241,7 @@ test("mount initializes MindElixir, uses PR.md for rich math/formatting, and han
   });
   assert.equal(scaledVal, 1.15);
 
-  // 模擬切換佈局按鈕
+  // 模擬切換版面按鈕
   toolbar.onclick({
     target: { closest: () => ({ dataset: { mmAct: "toggle-dir" } }) },
   });
@@ -295,7 +295,7 @@ test("openModal opens fullscreen dialog, supports theme toggling and closes via 
 
   assert.ok(backdrop.classList.contains("open"));
   assert.ok(modalMounted);
-  // 大視窗預設雙側放射佈局 (direction === 2)
+  // 大視窗預設雙側放射版面 (direction === 2)
   assert.equal(modalDir, 2);
   assert.match(dialog.innerHTML, /大視窗論文心智圖/);
   // 檢查包含主題切換按鈕

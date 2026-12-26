@@ -1,4 +1,4 @@
-/* 右側筆記面板：全部批註按原文順序排好（可篩選、可就地編輯），以及整篇的“論文筆記”。 */
+/* 右側筆記面板：全部批註按原文順序排好（可篩選、可就地編輯），以及整篇的「論文筆記」。 */
 (function (PR) {
   "use strict";
   const S = PR.state;
@@ -95,7 +95,7 @@
       ["pink", PR.t("研究限制"), PR.t("標記研究限制、瓶頸、缺陷與待解問題")],
     ];
     const underlines = [
-      ["yellow", PR.t("關鍵詞"), PR.t("標記核心概念、專有名詞與新術語")],
+      ["yellow", PR.t("關鍵字"), PR.t("標記核心概念、專有名詞與新術語")],
       ["green", PR.t("資料指標"), PR.t("標記數值、統計指標、百分比與實驗資料")],
       ["blue", PR.t("引用來源"), PR.t("標記作者、理論名稱、基準模型與文獻")],
       ["pink", PR.t("疑點與風險"), PR.t("標記不確定性、矛盾語句與潛在風險")],
@@ -191,7 +191,7 @@
           '</div>' +
           '<dl class="smart-mode-dl">' +
             '<dt>' + PR.t("AI 自動標註") + '</dt>' +
-            '<dd>' + PR.t("由 AI 全面均衡分析全文，自動發掘最重要的核心主張、方法、關鍵詞與資料指標。") + '</dd>' +
+            '<dd>' + PR.t("由 AI 全面均衡分析全文，自動發掘最重要的核心主張、方法、關鍵字與資料指標。") + '</dd>' +
             '<dt>' + PR.t("AI 建議標註") + '</dt>' +
             '<dd>' + PR.t("側重標註研究方法、架構設計、實驗結果與文獻引用，適合深化技術細節。") + '</dd>' +
             '<dt>' + PR.t("依研究目的標註") + '</dt>' +
@@ -256,11 +256,11 @@
     const label = isUnderline ? PR.t("底線") : PR.t("螢光筆");
     const color = a.color === "pink" ? PR.t("紅") : (PR.HL_COLORS.find(([key]) => key === a.color) || ["", a.color || PR.t("黃")])[1];
     const semanticRole = isUnderline ? ({
-      yellow: PR.t("關鍵詞"),
+      yellow: PR.t("關鍵字"),
       green: PR.t("資料指標"),
       blue: PR.t("引用來源"),
       pink: PR.t("疑點與風險"),
-    }[a.color] || PR.t("關鍵詞")) : ({
+    }[a.color] || PR.t("關鍵字")) : ({
       yellow: PR.t("核心主張"),
       green: PR.t("方法與證據"),
       blue: PR.t("背景知識"),
@@ -287,7 +287,7 @@
 
     return '<article class="smart-card' + (a.locatable ? "" : " smart-unlocatable") + (a.manual_overlap ? " smart-overlap" : "") + '" data-smart-id="' + PR.esc(a.annotation_id) + '" data-anchor="' + PR.esc(a.anchor || "") + '">' +
       '<div class="smart-card-head"><span class="smart-tag smart-tag-' + PR.esc(a.color) + (isUnderline ? ' is-underline' : '') + '">' + PR.esc(semanticRole) + '</span>' + overlapBadge + '<span class="grow"></span><span class="smart-meta">' + PR.esc(color) + " · " + PR.esc(label) + " · " + PR.esc(location) + '</span></div>' +
-      (a.manual_overlap ? '<div class="smart-overlap-hint">' + PR.esc(PR.t("偵測到此處已存在手動劃記：「{quote}」。AI 不會覆蓋您的劃記，您可以決定是否保留此重疊建議。", { quote: a.overlap_quote || "" })) + '</div>' : '') +
+      (a.manual_overlap ? '<div class="smart-overlap-hint">' + PR.esc(PR.t("偵測到此處已存在手動劃記：「{quote}」。AI 不會覆蓋你的劃記，你可以決定是否保留此重疊建議。", { quote: a.overlap_quote || "" })) + '</div>' : '') +
       '<blockquote class="smart-quote' + (isUnderline ? ' smart-quote-underline' : '') + '">' + PR.md(a.quote || PR.t("沒有可顯示的原文"), { cite: false, xref: false }) + '</blockquote>' +
       (a.note ? '<p class="smart-note"><b>' + PR.t("AI 註記") + '</b> ' + PR.mdBlocks(a.note) + '</p>' : '') +
       (a.reason ? '<p class="smart-reason"><b>' + PR.t("標註原因") + '</b> ' + PR.esc(a.reason) + '</p>' : '') +
@@ -303,7 +303,7 @@
     const progressText = running
       ? (smartJob.total > 0
           ? PR.t("正在分析論文（第 {done} / {total} 批）…", { done: Math.min((smartJob.done || 0) + 1, smartJob.total), total: smartJob.total })
-          : PR.t("正在分析論文，完成後會顯示待確認專案…"))
+          : PR.t("正在分析論文，完成後會顯示待確認項目…"))
       : "";
 
     let batchButtons = '';
@@ -366,10 +366,10 @@
       '<span class="grow"></span><button class="btn sm" data-np-act="md" title="' + PR.t("匯出 Markdown") + '">' + PR.t("匯出") + '</button><button class="btn icon" data-np-act="close" title="' + PR.t("關閉（M）") + '">×</button></div>';
     if (tab === "paper") {
       const body = (S.reader.paper_note || {}).body || "";
-      const tools = '<span class="hint">' + PR.t("整篇的感悟、總結、待辦。自動儲存。") + '</span><span class="grow"></span>' + PR.noteHelpButtons();
+      const tools = '<span class="hint">' + PR.t("整篇的心得、總結與待辦。自動儲存。") + '</span><span class="grow"></span>' + PR.noteHelpButtons();
       const helper = PR.noteHelpBox();
       if (el.querySelector(".pn-workspace") && PR.paperNoteEditor.getBody() === body) {
-        // 儲存或 AI 狀態重新整理時保留編輯器例項、選擇位置和撤銷記錄。
+        // 儲存或 AI 狀態重新整理時保留編輯器例項、選擇位置和復原記錄。
         el.querySelector(".np-head").outerHTML = h;
         el.querySelector(".np-tools").innerHTML = tools;
         const old = el.querySelector(".np-ai");
@@ -382,14 +382,14 @@
       const chips = [["all", PR.t("全部")], ["mine", PR.t("我的筆記")], ["hl", PR.t("劃線")], ["agent", "AI"], ["open", PR.t("待回答")]]
         .map(([k, l]) => '<button data-nf="' + k + '" class="' + (filter === k ? "on" : "") + '">' + l + "</button>").join("");
       const checkCount = (S.discussion.entries || []).filter((entry) => entry.kind === "check").length;
-      h += '<div class="np-filters">' + chips + '</div><div class="np-add"><button class="btn sm line" data-np-act="add">' + PR.icon("plus", "sm") + PR.t("給當前段寫筆記") + '</button><button class="btn sm line" data-np-act="smart">' + PR.icon("sparkle", "sm") + PR.t("智慧標註") + '</button><button class="btn sm line np-clear-checks" data-np-act="clear-checks" title="' + PR.t("清除 AI 原文核對提示") + '"' + (checkCount ? "" : " disabled") + '>' + PR.t("清除核對提示") + (checkCount ? " · " + checkCount : "") + "</button></div>" + smartHtml() + '<div class="np-list">';
+      h += '<div class="np-filters">' + chips + '</div><div class="np-add"><button class="btn sm line" data-np-act="add">' + PR.icon("plus", "sm") + PR.t("給目前段寫筆記") + '</button><button class="btn sm line" data-np-act="smart">' + PR.icon("sparkle", "sm") + PR.t("智慧標註") + '</button><button class="btn sm line np-clear-checks" data-np-act="clear-checks" title="' + PR.t("清除 AI 原文核對提示") + '"' + (checkCount ? "" : " disabled") + '>' + PR.t("清除核對提示") + (checkCount ? " · " + checkCount : "") + "</button></div>" + smartHtml() + '<div class="np-list">';
       let lastSec = null;
       for (const it of list) {
-        const sec = it.anchor === "head" ? PR.t("論文開頭") : PR.t("第 {page} 頁", { page: (PR.blockById[it.anchor] || {}).page }) + " · " + sectionOf(it.anchor);
+        const sec = it.anchor === "head" ? PR.t("論文開頭") : [(PR.blockById[it.anchor] || {}).page && PR.t("第 {page} 頁", { page: PR.blockById[it.anchor].page }), sectionOf(it.anchor)].filter(Boolean).join(" · ");
         if (sec !== lastSec) { h += '<div class="np-sec">' + PR.esc(sec) + "</div>"; lastSec = sec; }
         h += PR.cardHtml(it, editing);
       }
-      if (!list.length) h += '<p class="hint np-empty">' + (filter === "all" ? PR.t("還沒有批註。選中正文文字可以劃線、寫筆記、提問；點一下段落也能加筆記。") : PR.t("這個分類下沒有內容。")) + "</p>";
+      if (!list.length) h += '<p class="hint np-empty">' + (filter === "all" ? PR.t("還沒有批註。選取正文文字可以劃線、寫筆記、提問；點一下段落也能加筆記。") : PR.t("這個分類下沒有內容。")) + "</p>";
       h += "</div>";
     }
     PR.paperNoteEditor?.destroy();
@@ -428,7 +428,7 @@
     if (e.target.id === "paperNote") {
       savePaperNote();
       PR.paperNoteEditor.update();
-      const btns = PR.$("#notespanel .nh-btns");  // 筆記從空變成有內容（或反過來）：“起草稿”換成“點評 / 幫我改”
+      const btns = PR.$("#notespanel .nh-btns");  // 筆記從空變成有內容（或反過來）：「起草稿」換成「點評 / 幫我改」
       if (btns && (btns.querySelector('[data-nh="draft"]') ? 1 : 0) !== (e.target.value.trim() ? 0 : 1)) btns.outerHTML = PR.noteHelpButtons();
     }
     else if (e.target.matches(".card textarea")) { PR.autosize(e.target); saveEditing(); }
@@ -712,7 +712,7 @@
   function mineAnnotationLines(item, pick) {
     const d = item.data || {};
     const quote = exportQuoteDetails(item, pick);
-    const noteLabel = d.kind === "question" ? PR.t("我的問題") : PR.t("我的注記");
+    const noteLabel = d.kind === "question" ? PR.t("我的問題") : PR.t("我的註記");
     const lines = [];
     if (quote.formula) {
       lines.push("- **" + quote.label + "**");

@@ -1,7 +1,7 @@
-/* 文獻庫批次操作：勾幾篇論文，一次放進分類、移出當前分類、切換在讀 / 未讀 / 已讀、翻譯、匯出引用、移到回收站。
-   進入：點表頭“批次操作”，或點縮圖左上角的小方框，或 Ctrl/⌘ + 點論文，或 Ctrl/⌘ + A 全選。
-   多選時：點論文 = 勾上 / 取消；Shift + 點 = 連選一段；Esc 或“完成”退出；勾著的論文可以一起拖到側欄分類上。
-   換分類、搜尋時已勾的都留著；表頭的全選框只管當前列表裡看得見的。 */
+/* 文獻庫批次操作：勾幾篇論文，一次放進分類、移出目前分類、切換在讀 / 未讀 / 已讀、翻譯、匯出引用、移到回收桶。
+   進入：點表頭「批次操作」，或點縮圖左上角的小方框，或 Ctrl/⌘ + 點論文，或 Ctrl/⌘ + A 全選。
+   多選時：點論文 = 勾上 / 取消；Shift + 點 = 連選一段；Esc 或「完成」退出；勾著的論文可以一起拖到側欄分類上。
+   換分類、搜尋時已勾的都留著；表頭的全選框只管目前清單裡看得見的。 */
 (function (PR) {
   "use strict";
   const L = PR.lib;
@@ -41,19 +41,19 @@
     pickBtn.disabled = !list.length;
     if (!L.picking) { bar.innerHTML = ""; return; }
     const n = L.picked.size, shown = list.filter((i) => L.picked.has(i.id)).length, hiddenN = n - shown;
-    bar.innerHTML = '<label class="pick-all" title="' + PR.t("全選 / 取消全選當前列表（Ctrl/⌘ + A）") + '"><input type="checkbox" data-b="all"' + (list.length && shown === list.length ? " checked" : "") + ">" +
+    bar.innerHTML = '<label class="pick-all" title="' + PR.t("全選 / 取消全選目前清單（Ctrl/⌘ + A）") + '"><input type="checkbox" data-b="all"' + (list.length && shown === list.length ? " checked" : "") + ">" +
       "<span>" + (n ? PR.t("已選 {n} 篇", { n }) : PR.t("全選")) + "</span></label>" +
-      (hiddenN ? '<span class="pick-hidden" title="' + PR.t("在別的分類或搜尋結果裡勾的，也會一起處理") + '">' + PR.t("（{n} 篇不在當前列表）", { n: hiddenN }) + "</span>" : "") +
+      (hiddenN ? '<span class="pick-hidden" title="' + PR.t("在別的分類或搜尋結果裡勾的，也會一起處理") + '">' + PR.t("（{n} 篇不在目前清單）", { n: hiddenN }) + "</span>" : "") +
       '<span class="grow"></span><div class="batch-tools"' + (n ? "" : " data-empty") + ">" +
       tool("cat", PR.t("加入分類"), "folder") +
-      (L.tag || L.view === "starred" ? tool("uncat", PR.t("移出“{name}”", { name: L.tag ? PR.catTree.leaf(L.tag) : PR.t("星標") }), "x") : "") +
+      (L.tag || L.view === "starred" ? tool("uncat", PR.t("移出「{name}」", { name: L.tag ? PR.catTree.leaf(L.tag) : PR.t("星標") }), "x") : "") +
       (L.view === "archived" ? tool("unarchive", PR.t("移出封存"), "archive") : tool("archive", PR.t("封存"), "archive")) +
       tool("status", PR.t("切換狀態"), "book") +
       tool("translate", PR.t("翻譯"), "sparkle") +
       (pickedItems().some(L.modelBusy) ? tool("stop", PR.t("停止翻譯"), "stop") : "") +
       tool("compare", PR.t("建立文獻矩陣"), "table", PR.t("用選取的論文建立文獻矩陣，逐篇抽取原文證據")) +
       tool("cite", PR.t("匯出引用"), "copy") +
-      tool("trash", "", "trash", PR.t("移到回收站")) + "</div>" +
+      tool("trash", "", "trash", PR.t("移到回收桶")) + "</div>" +
       '<button class="btn sm accent" data-b="done">' + PR.t("完成") + "</button>";
     PR.$$(".batch-tools button", bar).forEach((b) => (b.disabled = !n));
     const all = PR.$('[data-b="all"]', bar);
@@ -69,15 +69,15 @@
   function addTo(name) {
     const n = setTags((tags) => (tags.includes(name) ? tags : tags.concat(name)));
     const label = PR.esc(PR.catTree.label(name));
-    PR.toast(n ? PR.t("已把 {n} 篇放進“{name}”", { n, name: label }) : PR.t("都已經在“{name}”裡了", { name: label }));
+    PR.toast(n ? PR.t("已把 {n} 篇放進「{name}」", { n, name: label }) : PR.t("都已經在「{name}」裡了", { name: label }));
   }
   function removeFrom(name) {
     const n = setTags((tags) => tags.filter((t) => !PR.catTree.under(t, name)));  // 連同它的子分類
-    PR.toast(PR.t("已把 {n} 篇移出“{name}”", { n, name: PR.esc(PR.catTree.label(name)) }));
-    if (name === L.tag) L.endPick();  // 勾著的都不在當前列表了，留著勾選只會讓人找不著
+    PR.toast(PR.t("已把 {n} 篇移出「{name}」", { n, name: PR.esc(PR.catTree.label(name)) }));
+    if (name === L.tag) L.endPick();  // 勾著的都不在目前清單了，留著勾選只會讓人找不著
   }
   async function newCat(then) {
-    const name = ((await PR.promptText({ title: PR.t("新建分類"), placeholder: PR.t("分類名稱"), ok: PR.t("建好放進去"), max: 30 })) || "").trim().slice(0, 30);
+    const name = ((await PR.promptText({ title: PR.t("新增分類"), placeholder: PR.t("分類名稱"), ok: PR.t("建好放進去"), max: 30 })) || "").trim().slice(0, 30);
     if (!name) return;
     L.addCat(name);
     then(name);
@@ -88,7 +88,7 @@
     PR.toast(msg);
   };
   /* 加入分類：星標 + 自建分類，只往裡放；已經全在裡面的右邊打 ✓。
-     移出只在開啟某個分類（或星標）時出現在表頭，“全部”裡沒有移出。 */
+     移出只在開啟某個分類（或星標）時出現在表頭，「全部」裡沒有移出。 */
   function catMenu(at) {
     const its = pickedItems(), total = its.length;
     const entry = (label, icon, has, add) => ({ label, icon, kbd: its.every(has) ? "✓" : "", fn: add });
@@ -96,7 +96,7 @@
       entry(PR.t("星標"), "star", (i) => i.starred, setFields({ starred: true }, PR.t("{n} 篇已加星標", { n: total }))),
       "-",
       ...L.cats().map((c) => entry("　".repeat(PR.catTree.depth(c)) + PR.catTree.leaf(c), "folder", (i) => (i.tags || []).includes(c), () => addTo(c))),
-      { label: PR.t("新建分類並放進去…"), icon: "plus", fn: () => newCat(addTo) },
+      { label: PR.t("新增分類並放進去…"), icon: "plus", fn: () => newCat(addTo) },
     ]);
   }
   function removeCurrent() {
@@ -111,23 +111,23 @@
     PR.menu(at, (L.statuses || [{ id: "unread", label: PR.t("待閱讀") }, { id: "reading", label: PR.t("閱讀中") }, { id: "organizing", label: PR.t("待整理") }, { id: "done", label: PR.t("已完成") }]).filter((s) => s.id !== "paused").map((s) => status(s.id, PR.t(s.label), s.id === "done" ? "check" : "book")));
   }
   async function translateAll(at) {
-    if (L.engine === "none") return PR.toast(PR.t("當前沒有開啟翻譯引擎，去設定裡選一個。"));
+    if (L.engine === "none") return PR.toast(PR.t("目前未啟用翻譯模型，請至「設定」選擇一個模型。"));
     const its = pickedItems();
     const todo = its.filter((i) => !busy(i) && (i.en_pages || !(i.pages && i.done_pages >= i.pages)));
     const skip = its.length - todo.length;
-    if (!todo.length) return PR.toast(PR.t("選中的論文都已譯完或正在翻譯"));
-    if (!(await PR.confirm({ title: PR.t("翻譯這 {n} 篇？", { n: todo.length }), body: PR.t("會按順序排隊，只譯還沒譯的頁，消耗模型額度。") + (skip ? PR.t("另有 {n} 篇已譯完或正在翻譯，跳過。", { n: skip }) : ""), ok: PR.t("開始翻譯"), at }))) return;
+    if (!todo.length) return PR.toast(PR.t("所選的論文都已譯完或正在翻譯"));
+    if (!(await PR.confirm({ title: PR.t("翻譯這 {n} 篇？", { n: todo.length }), body: PR.t("會按順序排隊，只譯還沒譯的頁，消耗模型額度。") + (skip ? PR.t("另有 {n} 篇已譯完或正在翻譯，略過。", { n: skip }) : ""), ok: PR.t("開始翻譯"), at }))) return;
     let failed = 0;
     for (const i of todo) {
       await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: i.en_pages ? { en: true } : {} }).catch(() => failed++);
     }
-    PR.toast(failed ? PR.t("{ok} 篇已排隊，{n} 篇沒排上（可能已有任務）", { ok: todo.length - failed, n: failed }) : PR.t("{n} 篇已排隊翻譯", { n: todo.length }));
+    PR.toast(failed ? PR.t("{ok} 篇已排隊，{n} 篇未能排入（可能已有任務）", { ok: todo.length - failed, n: failed }) : PR.t("{n} 篇已排隊翻譯", { n: todo.length }));
     L.load();
   }
 
   async function trashAll(at) {
     const its = pickedItems();
-    if (!(await PR.confirm({ title: PR.t("把 {n} 篇移到回收站？", { n: its.length }), body: PR.t("隨時可以在左側“回收站”裡恢復。"), ok: PR.t("移到回收站"), danger: true, at }))) return;
+    if (!(await PR.confirm({ title: PR.t("把 {n} 篇移到回收桶？", { n: its.length }), body: PR.t("隨時可以在左側「回收桶」裡還原。"), ok: PR.t("移到回收桶"), danger: true, at }))) return;
     const names = [];
     let failed = 0;
     for (const i of its) {
@@ -137,9 +137,9 @@
     L.endPick(); await L.load();
     const undo = async () => {
       for (const name of names) await PR.api("/api/trash", { method: "POST", body: { action: "restore", name } }).catch(() => {});
-      await L.load(); PR.toast(PR.t("已恢復 {n} 篇", { n: names.length }));
+      await L.load(); PR.toast(PR.t("已還原 {n} 篇", { n: names.length }));
     };
-    PR.toast(PR.t("已把 {n} 篇移到回收站", { n: its.length - failed }) + (failed ? PR.t("，{n} 篇沒刪成", { n: failed }) : ""), names.length ? { label: PR.t("撤銷"), fn: undo } : null);
+    PR.toast(PR.t("已把 {n} 篇移到回收桶", { n: its.length - failed }) + (failed ? PR.t("，{n} 篇無法刪除", { n: failed }) : ""), names.length ? { label: PR.t("復原"), fn: undo } : null);
   }
 
   async function compareAll(at) {
@@ -164,7 +164,7 @@
     const toRestore = its.filter((i) => i.archived);
     if (!toRestore.length) return PR.toast(PR.t("所選論文未在封存區"));
     L.patchMany(toRestore.map((i) => [i.id, { archived: false }]));
-    PR.toast(PR.t("已解除封存 {n} 篇，恢復當時狀態", { n: toRestore.length }));
+    PR.toast(PR.t("已解除封存 {n} 篇，還原當時狀態", { n: toRestore.length }));
     L.endPick();
   }
 
@@ -217,14 +217,14 @@
     const at = { x: e.clientX, y: e.clientY };
     PR.menu(at, [
       { label: PR.t("加入分類…"), icon: "folder", fn: () => catMenu(at) },
-      ...(L.tag || L.view === "starred" ? [{ label: PR.t("移出“{name}”", { name: L.tag ? PR.catTree.leaf(L.tag) : PR.t("星標") }), icon: "x", fn: removeCurrent }] : []),
-      ...(L.view === "archived" ? [{ label: PR.t("移出封存（恢復）"), icon: "archive", fn: unarchiveAll }] : [{ label: PR.t("封存論文"), icon: "archive", fn: archiveAll }]),
+      ...(L.tag || L.view === "starred" ? [{ label: PR.t("移出「{name}」", { name: L.tag ? PR.catTree.leaf(L.tag) : PR.t("星標") }), icon: "x", fn: removeCurrent }] : []),
+      ...(L.view === "archived" ? [{ label: PR.t("移出封存（還原）"), icon: "archive", fn: unarchiveAll }] : [{ label: PR.t("封存論文"), icon: "archive", fn: archiveAll }]),
       { label: PR.t("切換狀態…"), icon: "book", fn: () => statusMenu(at) },
       { label: PR.t("翻譯"), icon: "sparkle", fn: () => translateAll(at) },
       ...(pickedItems().some(L.modelBusy) ? [{ label: PR.t("停止翻譯"), icon: "stop", fn: () => PR.stopJobs(pickedItems(), at) }] : []),
       { label: PR.t("匯出引用"), icon: "copy", fn: () => run("cite") },
       "-",
-      { label: PR.t("移到回收站"), icon: "trash", fn: () => trashAll(at) },
+      { label: PR.t("移到回收桶"), icon: "trash", fn: () => trashAll(at) },
     ]);
   }, true);
 

@@ -1,6 +1,6 @@
-"""“問 AI”用哪些模型：設定裡一張短名單（預設 Claude Opus 5.5、Claude Sonnet 5.5、GPT），可以增刪改。
+"""「問 AI」用哪些模型：設定裡一張短名單（預設 Claude Opus 5.5、Claude Sonnet 5.5、GPT），可以增刪改。
 
-每一項：{"id", "name", "engine": "claude" | "codex" | "openai", "model", "preset"（API 服務商）, "base_url"（自定義地址時）,
+每一項：{"id", "name", "engine": "claude" | "codex" | "openai", "model", "preset"（API 服務商）, "base_url"（自訂位址時）,
          "api"（chat | responses，不填跟服務商預設）}
 API 的 Key 用翻譯引擎那邊按服務商存的同一份（openai.keys），不用填兩次。
 """
@@ -55,7 +55,7 @@ def actual_of(alias: str) -> str:
 
 
 def codex_default_model() -> str:
-    """Codex CLI 沒指定模型時用它自己配置裡的（~/.codex/config.toml 的 model）。"""
+    """Codex CLI 沒指定模型時用它自己設定裡的（~/.codex/config.toml 的 model）。"""
     return codex_config_value("model")
 
 
@@ -90,7 +90,7 @@ def _key(cfg: dict, preset: str) -> str:
 
 
 def engine_cfg(cfg: dict, mid: str | None) -> tuple[dict, dict]:
-    """名單裡的一項 → (engines 認的配置, 這一項)。"""
+    """名單裡的一項 → (engines 認的設定, 這一項)。"""
     m = find(cfg, mid)
     out = copy.deepcopy(cfg)
     out["engine"] = m["engine"]
@@ -107,12 +107,12 @@ def engine_cfg(cfg: dict, mid: str | None) -> tuple[dict, dict]:
                          "reasoning_effort": m.get("reasoning_effort") or "", "service_tier": m.get("service_tier") or ""}
     else:
         from .engines import EngineError
-        raise EngineError(tr("不認識的模型來源：{engine}", engine=m.get("engine")))
+        raise EngineError(tr("未知的模型來源：{engine}", engine=m.get("engine")))
     return out, m
 
 
 def translation_id(cfg: dict) -> str:
-    """名單裡哪一張就是翻譯用的那個模型（設定裡標著“翻譯”的卡片）；對不上返回空。"""
+    """名單裡哪一張就是翻譯用的那個模型（設定裡標著「翻譯」的卡片）；對不上返回空。"""
     e = cfg.get("engine")
     for m in models(cfg):
         if m.get("engine") != e:
@@ -155,11 +155,11 @@ def listing(cfg: dict) -> dict:
         if e in ("claude", "codex", "antigravity"):
             ready = bool(found.get(e, {}).get("found"))
             source = "Claude Code" if e == "claude" else ("Codex CLI" if e == "codex" else "Antigravity CLI")
-            hint = "" if ready else tr("本機沒找到 {source}", source=source)
+            hint = "" if ready else tr("本機找不到 {source}", source=source)
         else:
             p = next((x for x in PRESETS if x["id"] == m.get("preset")), None)
             ready = bool(_key(cfg, m.get("preset") or "")) or not needs_key({"preset": m.get("preset"), "base_url": m.get("base_url", "")})
-            source = p["name"] if p else tr("自定義地址")
+            source = p["name"] if p else tr("自訂 API")
             hint = "" if ready else tr("還沒填 {source} 的 Key（設定 → 模型 → 點這張卡片 → 修改）", source=source)
         out.append({**m, "label": label(m), "source": source, "ready": ready, "hint": hint,
                     "detail": (actual_of(m.get("model", "")) or m.get("model") or _claude_default()) if e == "claude"
@@ -189,7 +189,7 @@ def sanitize(items: list[dict]) -> list[dict]:
 
 
 def _claude_default() -> str:
-    """“跟隨 Claude Code 預設”的卡片下面寫出實際是哪個：跟隨預設（Claude Opus 5.5）"""
+    """「跟隨 Claude Code 預設」的卡片下面寫出實際是哪個：跟隨預設（Claude Opus 5.5）"""
     from .cli_models import claude_default  # cli_models 引用了本檔案，放這裡免得迴圈匯入
     d = claude_default()
     return tr("跟隨預設（{model}）", model=d) if d else tr("跟隨預設")

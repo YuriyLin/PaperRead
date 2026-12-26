@@ -232,7 +232,7 @@ class ResearchV2Test(unittest.TestCase):
         planning_store.candidate_summary_status(self.root, key, "running")
         self.assertEqual(planning_store.recover_candidate_summaries(self.root), 1)
         self.assertEqual(planning_store.candidates(self.root)[0]["summary_status"], "queued")
-        with self.assertRaisesRegex(ValueError, "不支援的搜尋型別"):
+        with self.assertRaisesRegex(ValueError, "不支援的搜尋類型"):
             research_v2.get(self.app, research_v2.PREFIX + "/search?kind=semantic&q=test")
 
     def test_mindmap_cache_lookup_uses_same_evidence_hash_as_generation(self):
@@ -852,7 +852,7 @@ class ResearchV2Test(unittest.TestCase):
 
         model_output = json.dumps([
             {"id": "W101", "role": "基礎背景", "reason": "先讀參考文獻", "priority": 1},
-            {"id": "W100", "role": "起點核心", "reason": "當前論文", "priority": 2},
+            {"id": "W100", "role": "起點核心", "reason": "目前論文", "priority": 2},
             {"id": "W102", "role": "延伸探索", "reason": "後續延伸", "priority": 3},
         ], ensure_ascii=False)
 

@@ -122,7 +122,7 @@ def schema(target: str = "zh") -> str:
 
 
 _NOTE = re.compile(r"^\s*(\$\^|[¹²³⁴⁵⁶⁷⁸⁹*†‡]|\d{1,2}\s*https?:)|^\S*https?://\S*\s*$")
-# 不帶上標、直接寫成 “3 That is, …” 的腳註（DeepSeek 常這麼寫）：開頭 1–2 位數字接大寫單詞，塊又很短
+# 不帶上標、直接寫成 「3 That is, …」 的腳註（DeepSeek 常這麼寫）：開頭 1–2 位數字接大寫單詞，塊又很短
 _NOTE_PLAIN = re.compile(r"^\s*\d{1,2}\s?[A-Z][a-z]")
 
 
@@ -195,17 +195,17 @@ def _context(ws: Workspace, pages: list[int], new_blocks: bool = True, skip_head
                      "頁首的獨立正文、標題、圖表和腳註仍歸本頁。看不清句界時保留有疑問的原文及對應內容。")
         return "\n".join(lines)
     # 只看緊挨著的前兩頁：再往前的段落不可能續到本批（分段並行時更早的頁可能是別的段譯的）
-    # 腳註不算：模型常把腳註排在頁的最後一塊，拿它當“上一段”會讓下一批誤把頁首正文當續文跳過
+    # 腳註不算：模型常把腳註排在頁的最後一塊，拿它當「上一段」會讓下一批誤把頁首正文當續文跳過
     near = [b for b in blocks if pages[0] - 2 <= (b.get("page") or 0) < pages[0] and not _is_note(b)]
     prev = next((b for b in reversed(near) if b.get("en") and b.get("type") != "references"), None)
     if prev:
         end = prev["en"].rstrip()
         lines.append(f"上一批最後一段（{prev['id']}，第 {prev['page']} 頁）的英文結尾：……{end[-300:]}")
         # 只有最後一塊就是這個段落、而且停在半句時才算沒補完；後面跟著標題的，那段已經結束了
-        tail = end[:-1].rstrip() if end.endswith("$") and end.count("$") % 2 == 0 else end  # “…$x=1.$”看公式裡面的句號
+        tail = end[:-1].rstrip() if end.endswith("$") and end.count("$") % 2 == 0 else end  # 「…$x=1.$」看公式裡面的句號
         last = near[-1]
         if last is not prev and last.get("type") in ("math", "table", "figure"):
-            # 上一頁以公式、表、圖結尾：本頁開頭常是公式後面接著的半句（where …、“… independent questions.”），
+            # 上一頁以公式、表、圖結尾：本頁開頭常是公式後面接著的半句（where …、「… independent questions.」），
             # 它不是上一段的續文，上一批也不會譯它
             lines.append(f"上一頁最後是{'公式' if last.get('type') == 'math' else '圖表'}（{last['id']}）。本批第一頁開頭如果是接在它後面的文字"
                          "（比如公式後的 where …，或者公式前那句話的後半句），要譯出來：單獨成一段，緊接公式的加 \"cont\": true。")
@@ -342,7 +342,7 @@ def answer(ws: Workspace, note: dict) -> str:
 
 
 def retranslate(ws: Workspace, key: str, hint: str) -> tuple[str, tuple | None]:
-    """返回（提示詞，段落和列表項的（英文, 句尾）或 None）：英文按句插好 ‖，新譯文照著插，重譯後句子還對得上。"""
+    """返回（提示詞，段落和清單項的（英文, 句尾）或 None）：英文按句插好 ‖，新譯文照著插，重譯後句子還對得上。"""
     links.refresh(ws)
     paper = ws.load("paper")
     bid, _, field = key.partition("#")

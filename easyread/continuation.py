@@ -23,12 +23,12 @@ _BREAK = re.compile(
 
 
 def _text(text: str) -> str:
-    """只統一空白和 PDF 連字，保留大小寫、詞間邊界、連字號及上下標。"""
+    """只統一空白和 PDF 連字，保留大小寫、詞間邊界、連字級及上下標。"""
     return re.sub(r"\s+", " ", unicodedata.normalize("NFC", text).translate(_LIGATURES)).strip()
 
 
 def _pattern(text: str) -> str:
-    """僅原頁明確的斷詞位置允許有/無連字號，不刪除普通詞中或公式裡的減號。"""
+    """僅原頁明確的斷詞位置允許有/無連字級，不刪除普通詞中或公式裡的減號。"""
     text = unicodedata.normalize("NFC", text).translate(_LIGATURES).strip()
     return "[-\u00ad\ufffe]?".join(re.escape(_text(part)) for part in _BREAK.split(text))
 
@@ -149,7 +149,7 @@ def fill_empty(ws: Workspace, empty: list[int], wait: bool) -> None:
     if left and wait:
         raise WaitPrev(left, False, lambda: fill_zh(ws, {}, left, set()))
     if left:
-        raise engines.EngineError(tr("模型沒有譯出任何內容"))
+        raise engines.EngineError(tr("模型沒有產生任何譯文。"))
 
 
 def settle(ws: Workspace, later: WaitPrev, lock, retry=None, note=lambda m: None) -> str:
@@ -160,7 +160,7 @@ def settle(ws: Workspace, later: WaitPrev, lock, retry=None, note=lambda m: None
             later.finish()
             note(tr("整頁是上一段的續文"))
             return ""
-    err = tr("模型沒有整理出任何內容") if later.read else tr("模型沒有譯出任何內容")
+    err = tr("模型沒有產生可用的整理內容。") if later.read else tr("模型沒有產生任何譯文。")
     if not retry:
         return err
     note(tr("核對不是上一段的續文，再譯一次"))

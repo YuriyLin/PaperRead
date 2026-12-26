@@ -14,7 +14,7 @@ from unittest import mock
 
 import numpy as np
 
-from easyread import config, engines, library_search, prefs, usage
+from easyread import config, library_search, prefs, usage
 from easyread.library import Library
 from easyread.research import index, tasks
 from easyread.research.markdown import snippet, split_text
@@ -445,19 +445,19 @@ class HybridSearchTest(unittest.TestCase):
         with mock.patch("fastembed.TextEmbedding", fake_te), \
              mock.patch("huggingface_hub.hf_hub_download", side_effect=fake_download), \
              mock.patch.object(tasks, "submit", side_effect=run_sync):
-            out = index.enable_semantic(self.lib, hf_endpoint="https://hf-mirror.com/")
+            out = index.enable_semantic(self.lib, hf_endpoint="https://models.example.com/")
 
         self.assertTrue(out["semantic_enabled"])
-        self.assertEqual(out["hf_endpoint"], "https://hf-mirror.com")
+        self.assertEqual(out["hf_endpoint"], "https://models.example.com")
         self.assertEqual(len(downloads), len(index.MODEL_FILES))
-        self.assertTrue(all(call["endpoint"] == "https://hf-mirror.com" for call in downloads))
+        self.assertTrue(all(call["endpoint"] == "https://models.example.com" for call in downloads))
         self.assertTrue(index.semantic_enabled())
 
         disabled = index.disable_semantic()
         self.assertFalse(disabled["semantic_enabled"])
         self.assertFalse(index.semantic_enabled())
 
-    def test_library_search_retrieve_hybrid_fallback_and_compact_history(self):
+    def test_library_search_retrieve_hybrid_fallback(self):
         self._add_paper(
             "p1",
             "Sparse Attention Paper",
@@ -487,38 +487,6 @@ class HybridSearchTest(unittest.TestCase):
         self.assertIn("block", found["sources"][0])
         self.assertIn("page", found["sources"][0])
         self.assertIn("kind", found["sources"][0])
-
-        # Build 8 rounds of history with fake stale source excerpts that must NOT leak into the prompt
-        history = []
-        for idx in range(8):
-            history.append({"role": "user", "content": f"old-question-{idx}", "sources": [{"excerpt": f"STALE_EXCERPT_{idx}"}]})
-            history.append({"role": "assistant", "content": f"old-answer-{idx}", "sources": [{"excerpt": f"STALE_EXCERPT_{idx}"}]})
-
-        captured_prompts: list[str] = []
-
-        def fake_run(cfg, prompt_text, cwd, **kwargs):
-            captured_prompts.append(prompt_text)
-            return "HBM 瓶頸來自記憶體頻寬 [1]。"
-
-        with mock.patch.object(engines, "run", side_effect=fake_run):
-            ans = library_search.answer(
-                self.lib,
-                self.lib.passage_index,
-                {"query": "HBM 瓶頸是什麼？", "scope": {"category": "nlp"}, "history": history},
-            )
-
-        self.assertIn("HBM 瓶頸來自記憶體頻寬", ans["answer"])
-        self.assertGreaterEqual(len(ans["sources"]), 1)
-        src = ans["sources"][0]
-        for key in ("paper_id", "title", "block_id", "page", "kind", "excerpt"):
-            self.assertIn(key, src)
-
-        prompt_sent = captured_prompts[-1]
-        self.assertNotIn("STALE_EXCERPT_", prompt_sent)
-        self.assertNotIn("old-question-0", prompt_sent)
-        self.assertNotIn("old-question-1", prompt_sent)
-        self.assertIn("old-question-2", prompt_sent)
-        self.assertIn("old-answer-7", prompt_sent)
 
     def test_search_is_nonblocking_and_schedule_sync_debounces(self):
         self._add_paper(

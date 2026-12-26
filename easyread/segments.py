@@ -1,7 +1,7 @@
 """分段並行：把要譯的頁切成幾段連續的頁，各段同時開譯，段內一批接一批按順序譯。
 
 段內和逐批序列一樣：後一批能看到前一批並進去的術語表、章節和上一段結尾。
-段與段的交界只有 段數-1 處，切口儘量挑在“上一頁句子寫完了、下一頁從新段落或標題開始”的地方；
+段與段的交界只有 段數-1 處，切口儘量挑在「上一頁句子寫完了、下一頁從新段落或標題開始」的地方；
 交界處跨頁的那一段由前一段的最後一批補完整（它本來就看下一頁開頭），後一段第一批跳過頁首那半段。
 """
 from __future__ import annotations
@@ -10,15 +10,15 @@ import math
 import re
 from pathlib import Path
 
-AUTO_MAX = 4      # “自動”最多同時幾段（手動最多 8 段）
-LANE_BATCHES = 2  # “自動”時每段大約幾批：段數 = 總批數 / 2 向上取整（每批 2 頁時每段 4 頁），最多 AUTO_MAX
+AUTO_MAX = 4      # 「自動」最多同時幾段（手動最多 8 段）
+LANE_BATCHES = 2  # 「自動」時每段大約幾批：段數 = 總批數 / 2 向上取整（每批 2 頁時每段 4 頁），最多 AUTO_MAX
 
 _NOISE = re.compile(r"^\s*(\d{1,4}|[ivxl]{1,5}|(?i:page \d+.*|arxiv:.*))\s*$")  # i18n-ok 頁碼、arXiv 水印這類
 _HEADING = re.compile(r"^\s*((\d+(\.\d+)*\.?|[A-Z]\.?)\s+[A-Z][a-z]|\[\d+\]\s|(?i:appendix|references|abstract|acknowledg)\b)")  # i18n-ok 章節標題、新的參考文獻條目
 
 
 def workers(setting, n_batches: int) -> int:
-    """最多同時幾段。setting 是設定裡的“同時幾段”：0 或空是自動，按篇幅每段大約 2 批，最多 4 段；手動最多 8 段。"""
+    """最多同時幾段。setting 是設定裡的「同時幾段」：0 或空是自動，按篇幅每段大約 2 批，最多 4 段；手動最多 8 段。"""
     try:
         cap = int(setting or 0)
     except (TypeError, ValueError):
@@ -50,7 +50,7 @@ def seam_cost(root: Path, prev: int, nxt: int) -> float:
     """在 prev 頁和 nxt 頁之間切開的代價：0 乾淨（新章節開頭），1 句子寫完了，2 看不出來，3 明顯斷在句子中間。"""
     if nxt != prev + 1:
         return 0.0  # 中間隔著沒要譯的頁，本來就接不上
-    # 只看正文行：腳註、網址、表格裡的數字、圖表題注都不算（腳註末尾的句號騙不了人，頁首先排的表格也不算開頭）
+    # 只看正文行：腳註、網址、表格裡的數字、圖表圖說都不算（腳註末尾的句號騙不了人，頁首先排的表格也不算開頭）
     tail = [s for s in _lines(root, prev) if _body(s)]
     head = [s for s in _lines(root, nxt) if (_HEADING.match(s) and len(s) < 80) or (_body(s) and not _CAPTION.match(s))]
     if not tail or not head:

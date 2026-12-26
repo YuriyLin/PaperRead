@@ -337,7 +337,7 @@ test("PRMatrix supports >5 papers, sorted page citations, passage/page footer, b
   assert.ok(host.innerHTML.includes("User manual text with semicolon。；"), "preserves user-edited cell text verbatim");
   assert.ok(host.innerHTML.includes("rw-matrix-summary"), "renders status summary strip");
   assert.ok(host.innerHTML.includes("rw-m-export-menu"), "consolidates export options into dropdown menu");
-  assert.ok(host.innerHTML.includes("生成綜述報告") && !host.innerHTML.includes("一鍵生成綜述報告"), "report button uses the short label");
+  assert.ok(host.innerHTML.includes("產生綜述報告") && !host.innerHTML.includes("一鍵產生綜述報告"), "report button uses the short label");
   assert.ok(!host.innerHTML.includes('data-format="latex"'), "no LaTeX export");
   assert.ok(!host.innerHTML.includes("傳統報告精靈"), "no legacy report wizard");
 

@@ -332,7 +332,7 @@ def start_deep_analysis_task(app, pid: str, model: str = "", focus: str = "") ->
         answer = engines.run(engines.for_translation(model_cfg), prompt, app.lib.root, [], cancel, meter).strip()
 
         _safe_report(report, "save", 3, 4, tr("正在儲存深度剖析報告…"),
-                     stage_label=tr("生成剖析報告"),
+                     stage_label=tr("產生剖析報告"),
                      data_scope=data_scope,
                      preserved_previous=previous_report)
 

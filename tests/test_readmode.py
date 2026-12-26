@@ -24,7 +24,7 @@ def structure_engine(calls: list):
 
 
 def fill_engine(calls: list, skip: set = frozenset()):
-    """補譯文：把要譯的鍵都譯成“中文 鍵”，skip 裡的鍵故意漏掉。"""
+    """補譯文：把要譯的鍵都譯成「中文 鍵」，skip 裡的鍵故意漏掉。"""
     def run(cfg, prompt, cwd, images=None, cancel=None, meter=None, json_mode=False):
         assert any(mark in prompt for mark in ("這次只翻譯第", "這次只翻譯第"))
         marker = next(m for m in ("要翻譯的內容（鍵 → 英文）：\n", "要翻譯的內容（鍵 → 英文）：\n") if m in prompt)

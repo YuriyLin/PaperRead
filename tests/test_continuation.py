@@ -1,5 +1,5 @@
-"""跨页续文核对（continuation.py）：整批都是上一段的续文时，模型返回空也算译完。测试来自 NGman-s 的 PR #30，
-另加分段并行交界的情况。  python -m unittest tests.translate.test_continuation"""
+"""跨頁續文核對（continuation.py）：整批都是上一段的續文時，模型返回空也算譯完。測試來自 NGman-s 的 PR #30，
+另加分段並行交界的情況。  python -m unittest tests.translate.test_continuation"""
 import json
 import shutil
 import threading
@@ -106,20 +106,20 @@ class ContinuationPageTest(unittest.TestCase):
                 self.page.write_text(text, encoding="utf-8")
                 before = self.ws.load("paper")
                 failed, calls = self.run_empty()
-                self.assertEqual(failed, {2: "模型沒有譯出任何內容"})
+                self.assertEqual(failed, {2: "模型沒有產生任何譯文。"})
                 self.assertEqual(calls, 2)
                 self.assertEqual(self.ws.load("paper"), before)
 
     def test_missing_extraction_is_not_accepted(self):
         self.page.unlink()
         failed, calls = self.run_empty()
-        self.assertEqual(failed, {2: "模型沒有譯出任何內容"})
+        self.assertEqual(failed, {2: "模型沒有產生任何譯文。"})
         self.assertEqual(calls, 2)
 
     def test_untranslated_previous_paragraph_does_not_complete_translation(self):
         self.ws.update("paper", lambda p: p["blocks"][0].pop("zh"))
         failed, calls = self.run_empty()
-        self.assertEqual(failed, {2: "模型沒有譯出任何內容"})
+        self.assertEqual(failed, {2: "模型沒有產生任何譯文。"})
         self.assertEqual(calls, 2)
 
     def test_incomplete_previous_page_does_not_complete_continuation(self):
@@ -298,14 +298,14 @@ class ContinuationPageTest(unittest.TestCase):
         self.assertEqual(sorted(failed), [2, 3])
 
     def test_parallel_seam_waits_for_previous_lane(self):
-        """分段并行：第 2 页在另一段，模型返回空时第 1 页还没译完，等全部译完再核对。"""
+        """分段並行：第 2 頁在另一段，模型返回空時第 1 頁還沒譯完，等全部譯完再核對。"""
         self.ws.update("paper", lambda p: p.update(blocks=[], translation={"done_pages": []}))
         self.cfg["concurrency"] = 2
         first = {**self.previous, "zh": self.previous["zh"]}
 
         def run(cfg, prompt, cwd, images=None, cancel=None, meter=None, **kwargs):
             if "這次只處理第 1 " in prompt:
-                time.sleep(0.3)  # 第 1 页那段后译完
+                time.sleep(0.3)  # 第 1 頁那段後譯完
                 return json.dumps({"blocks": [first]})
             return '{"blocks": []}'
         with mock.patch.object(engines, "run", side_effect=run):
@@ -326,11 +326,11 @@ class ContinuationPageTest(unittest.TestCase):
         with mock.patch.object(engines, "run", side_effect=run):
             failed = translate.translate_pages(self.ws, self.cfg, [1, 2], threading.Event(), lambda *a: None)
         self.assertEqual(sorted(failed), [1, 2])
-        self.assertEqual(failed[2], "模型沒有譯出任何內容")
+        self.assertEqual(failed[2], "模型沒有產生任何譯文。")
 
 
     def test_parallel_seam_retries_at_the_end_when_not_a_continuation(self):
-        """交界处返回空、最后核对又不是续文：等上一页译完后再译一次（原来的立即重试挪到最后）。"""
+        """交界處返回空、最後核對又不是續文：等上一頁譯完後再譯一次（原來的立即重試挪到最後）。"""
         self.ws.update("paper", lambda p: p.update(blocks=[], translation={"done_pages": []}))
         self.cfg["concurrency"] = 2
         calls = []

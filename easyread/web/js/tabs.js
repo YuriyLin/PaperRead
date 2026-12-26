@@ -333,7 +333,7 @@
       const badge = document.createElement("span");
       badge.className = "tab-sleep-badge";
       badge.textContent = "☾";
-      badge.title = t("此分頁已休眠以節省記憶體，點選即可恢復");
+      badge.title = t("此分頁已休眠以節省記憶體，點選即可還原");
       tab.button.prepend(badge);
     }
   }
@@ -494,7 +494,7 @@
         window.close();
       }
     } catch (_) {
-      notify(t("尚未儲存成功，請保持標籤開啟，稍後重試"));
+      notify(t("尚未儲存成功，請保持分頁開啟，稍後重試"));
     } finally {
       tab.closing = false;
     }
@@ -1035,7 +1035,7 @@
       subTitle.innerHTML = `<span>${t("加入分頁群組")}</span><span class="menu-arrow">▸</span>`; // i18n-ok: translated with t()
       const submenu = document.createElement("div");
       submenu.className = "tab-menu-submenu";
-      addItem("new-group", "+ " + t("新建群組"), submenu);
+      addItem("new-group", "+ " + t("新增群組"), submenu);
       if (groups.size > 0) addSep(submenu);
       groups.forEach(g => {
         const it = document.createElement("div");
@@ -1065,7 +1065,7 @@
       addItem("close-others", t("關閉其他分頁"));
     }
     addSep();
-    addItem("toggle-autohide", isAutoHide ? t("✓ 自動隱藏標籤列") : t("自動隱藏標籤列"));
+    addItem("toggle-autohide", isAutoHide ? t("✓ 自動隱藏分頁列") : t("自動隱藏分頁列"));
     contextMenu.hidden = false;
 
     const x = Math.min(e.clientX, window.innerWidth - 200);

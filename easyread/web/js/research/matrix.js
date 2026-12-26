@@ -171,7 +171,7 @@
         : "[#" + g.firstBid + "]";
       const href = "/read/" + encodeURIComponent(pid) + "#b-" + encodeURIComponent(g.firstBid);
       const head = (g.page ? "p." + g.page + " · " : "") + g.bids.join(", ");
-      const quoteText = g.quotes.slice(0, 2).join(" / ") || PR.t("點擊跳轉至原文段落位置");
+      const quoteText = g.quotes.slice(0, 2).join(" / ") || PR.t("點選前往原文段落");
       return '<a class="rw-m-cite" href="' + escAttr(href) + '">' + esc(label) +
         '<span class="rw-m-cite-tip" role="tooltip"><strong>' + esc(head) + "</strong><span>" + esc(quoteText) + "</span></span></a>";
     }).join("") + "</span>";
@@ -616,7 +616,7 @@
           return '<td class="rw-m-cell is-editing" data-paper-id="' + escAttr(pid) + '" data-col-id="' + escAttr(cid) + '">' +
             '<div class="rw-m-editor">' +
             '<textarea data-matrix-cell-input maxlength="' + MAX_CELL_CHARS + '" aria-label="' + escAttr(PR.t("編輯「{paper}」的「{dim}」", { paper: title, dim: PR.t(col.name) })) + '" aria-describedby="rw-m-editor-hint">' + esc(MS.editingCell.draft) + "</textarea>" +
-            '<p class="rw-m-editor-hint" id="rw-m-editor-hint">' + PR.t("Ctrl/⌘ + Enter 儲存，Esc 取消；清空後儲存會恢復成空白格。") + "</p>" +
+            '<p class="rw-m-editor-hint" id="rw-m-editor-hint">' + PR.t("Ctrl/⌘ + Enter 儲存，Esc 取消；清空後儲存會還原成空白格。") + "</p>" +
             '<div class="rw-m-editor-acts">' +
             (cell.edited_by_user ? '<button type="button" class="btn sm line" data-action="matrix-cell-unlock" data-paper-id="' + escAttr(pid) + '" data-col-id="' + escAttr(cid) + '">' + PR.t("解除鎖定") + "</button>" : "") +
             '<button type="button" class="btn sm line" data-action="matrix-cell-cancel">' + PR.t("取消") + "</button>" +
@@ -667,12 +667,12 @@
 
         let footStatus = '<span class="rw-m-foot-st"></span>';
         if (cell.edited_by_user) {
-          footStatus = '<span class="rw-m-foot-st is-locked" title="' + escAttr(PR.t("已手編鎖定，背景補格不會覆寫")) + '">' + mxIcon("lock") + "<span>" + PR.t("手動編修 · 已鎖定") + "</span></span>";
+          footStatus = '<span class="rw-m-foot-st is-locked" title="' + escAttr(PR.t("已手動編輯鎖定，背景補格不會覆寫")) + '">' + mxIcon("lock") + "<span>" + PR.t("手動編修 · 已鎖定") + "</span></span>";
         } else if (status === "filled" && evList.length > 0) {
           const uniquePages = new Set(evList.map((e) => (e && e.page != null && e.page !== "" ? String(e.page).trim() : "")).filter(Boolean));
           const evLabel = uniquePages.size > 0 && uniquePages.size !== evList.length
             ? PR.t("{n} 處段落 · {pages} 頁", { n: evList.length, pages: uniquePages.size })
-            : PR.t("{n} 處證據已校驗", { n: evList.length });
+            : PR.t("{n} 處證據已核對", { n: evList.length });
           footStatus = '<span class="rw-m-foot-st is-verified">' + mxIcon("check") + "<span>" + evLabel + "</span></span>";
         } else if (status === "filled") {
           footStatus = '<span class="rw-m-foot-st">' + PR.t("尚未附證據") + "</span>";
@@ -685,7 +685,7 @@
         }
 
         const reExtractTip = PR.t("重新抽取此格");
-        const editTip = PR.t("編輯此格（手編後將鎖定）");
+        const editTip = PR.t("編輯此格（手動編輯後將鎖定）");
         const reExtractBtn = !missing && !cell.edited_by_user && status !== "running" && !isCellEmpty(cell)
           ? '<button type="button" class="rw-m-cellbtn" data-action="matrix-fill-cell" data-paper-id="' + escAttr(pid) + '" data-col-id="' + escAttr(cid) + '" data-force="1" data-tip="' + escAttr(reExtractTip) + '" aria-label="' + escAttr(reExtractTip) + '">' + mxIcon("refresh") + "</button>"
           : "";
@@ -707,7 +707,7 @@
         '<div class="rw-m-paper-card">' +
         '<div class="rw-m-paper-top">' + (missing
           ? '<span class="rw-m-paper-title">' + esc(title) + "</span>"
-          : '<a class="rw-m-paper-title" href="/read/' + encodeURIComponent(pid) + '" title="' + escAttr(PR.t("點擊於閱讀器開啟：{title}", { title })) + '">' + titleHtml(title) + "</a>") +
+          : '<a class="rw-m-paper-title" href="/read/' + encodeURIComponent(pid) + '" title="' + escAttr(PR.t("點選以在閱讀器開啟：{title}", { title })) + '">' + titleHtml(title) + "</a>") +
         '<button type="button" class="rw-m-paper-rm" data-action="matrix-remove-paper" data-paper-id="' + escAttr(pid) + '" title="' + escAttr(PR.t("從矩陣移除這篇論文")) + '" aria-label="' + escAttr(PR.t("從矩陣移除這篇論文")) + '">' + mxIcon("close") + "</button>" +
         "</div>" +
         (missing ? '<div class="rw-m-paper-meta">' + PR.t("已填內容仍保留，可移除此列。") + "</div>" : "") +
@@ -746,7 +746,7 @@
       if (MS.loading) return renderSkeleton();
       if (MS.error) return ""; // the banner above explains and offers a retry
       return '<div class="rw-empty rw-m-blank">' +
-        "<p>" + PR.t("尚未建立文獻矩陣。支援任意篇數論文對照、即時抽取原文證據與手編鎖定。") + "</p>" +
+        "<p>" + PR.t("尚未建立文獻矩陣。支援任意篇數論文對照、即時抽取原文證據與手動編輯鎖定。") + "</p>" +
         '<p><button type="button" class="btn accent" data-action="matrix-open-picker">' + PR.t("建立第一個文獻矩陣") + "</button></p>" +
         "</div>";
     }
@@ -787,7 +787,7 @@
     const verifiedLabel = stats.filledEditable === 0 && stats.emptyCount === stats.totalCells
       ? PR.t("尚未開始抽取")
       : stats.unverifiedCount === 0
-        ? PR.t("證據均已校驗")
+        ? PR.t("證據均已核對")
         : PR.t("待補充證據 {n} 格", { n: stats.unverifiedCount });
 
     const summaryStrip = '<div class="rw-matrix-summary">' +
@@ -805,7 +805,7 @@
       fillBtn +
       '<button type="button" class="btn sm line" data-action="matrix-add-papers">' + PR.t("加入論文") + "</button>" +
       '<button type="button" class="btn sm line" data-action="matrix-add-column">' + PR.t("新增維度") + "</button>" +
-      '<button type="button" class="btn sm line" data-action="matrix-generate-report">' + PR.t("生成綜述報告") + "</button>" +
+      '<button type="button" class="btn sm line" data-action="matrix-generate-report">' + PR.t("產生綜述報告") + "</button>" +
       "</div>" +
       '<div class="rw-matrix-bar-group">' +
       '<details class="rw-m-menu rw-m-export-menu" data-menu="export">' +
@@ -876,7 +876,7 @@
     if (!host) return;
     const isMatrix = MS.viewMode === "matrix";
     const switchHtml = '<div class="rw-cmp-switch" role="tablist" aria-label="' + escAttr(PR.t("檢視模式")) + '">' +
-      viewTab("matrix", PR.t("矩陣視圖")) + viewTab("report", PR.t("報告視圖")) +
+      viewTab("matrix", PR.t("矩陣檢視")) + viewTab("report", PR.t("報告檢視")) +
       "</div>";
 
     const menuItem = (action, icon, label, attrs) => '<button type="button" class="btn sm line' + (action === "matrix-delete" ? " rw-m-danger" : "") + '" data-action="' + action + '"' + (attrs || "") + ">" + mxIcon(icon) + "<span>" + label + "</span></button>";
@@ -889,14 +889,14 @@
           (MS.activeMatrix ? menuItem("matrix-edit-info", "edit", PR.t("編輯名稱與研究焦點")) : "") +
           menuItem("matrix-refresh", "refresh", PR.t("重新整理")) +
           (MS.activeMatrix ? "<hr>" + menuItem("matrix-delete", "trash", PR.t("刪除矩陣")) : "")
-        : menuItem("cmp-view-mode", "plus", PR.t("回到矩陣生成報告"), ' data-mode="matrix"') +
+        : menuItem("cmp-view-mode", "plus", PR.t("回到矩陣產生報告"), ' data-mode="matrix"') +
           menuItem("reports-refresh", "refresh", PR.t("重新整理"))) +
       "</div></details>";
 
     const head = '<div class="rw-section-head"><div><h2>' + PR.t("文獻矩陣") + "</h2><p>" +
       (isMatrix
-        ? PR.t("逐篇抽取原文證據填入矩陣，可手編定稿鎖定，再生成綜述報告。")
-        : PR.t("檢視並匯出由文獻矩陣生成的綜述報告。")) +
+        ? PR.t("逐篇抽取原文證據填入矩陣，可手動編輯並鎖定，再產生綜述報告。")
+        : PR.t("檢視並匯出由文獻矩陣產生的綜述報告。")) +
       '</p></div><div class="actions">' + switchHtml + (vaultBtnHtml || "") + moreMenu + "</div></div>";
 
     const errBanner = isMatrix && MS.error
@@ -999,7 +999,7 @@
   async function submitReport(matrixId, replaceReportId) {
     const res = await post(matrixUrl(matrixId, "/report"), replaceReportId ? { replace_report_id: replaceReportId } : {});
     if (res.task) PR.researchTaskMonitor?.track(res.task, true);
-    toast(PR.t("已排入背景生成綜述報告，完成後可至「報告視圖」查看"));
+    toast(PR.t("已排入背景產生綜述報告，完成後可至「報告檢視」查看"));
     if (ctx && ctx.refreshReports) ctx.refreshReports();
   }
 
@@ -1007,23 +1007,23 @@
     const id = MS.activeId, mat = MS.activeMatrix;
     if (!id || !mat) return;
     const stats = computeMatrixStats(mat);
-    if ((mat.paper_ids || []).filter((pid) => !isPaperMissing(pid)).length < 2) { toast(PR.t("至少需要 2 篇仍在文獻庫的論文，才能生成跨論文綜述。")); return; }
-    if (!stats.colCount || stats.emptyCount >= stats.totalCells) { toast(PR.t("矩陣還沒有內容，請先補齊資料格再生成綜述報告。")); return; }
+    if ((mat.paper_ids || []).filter((pid) => !isPaperMissing(pid)).length < 2) { toast(PR.t("至少需要 2 篇仍在文獻庫的論文，才能產生跨論文綜述。")); return; }
+    if (!stats.colCount || stats.emptyCount >= stats.totalCells) { toast(PR.t("矩陣還沒有內容，請先補齊資料格再產生綜述報告。")); return; }
     const blank = stats.emptyCount ? PR.t("還有 {n} 個空白格，報告會略過這些內容。", { n: stats.emptyCount }) : "";
     const latest = (ctx?.getReports ? ctx.getReports() : []).find((r) => r && r.matrix_id === id);
     if (latest && ctx?.openModal) {
       const option = (value, label, checked) => '<label class="rw-check"><input type="radio" name="rw-m-rep-mode" value="' + value + '"' + (checked ? " checked" : "") + "><span>" + esc(label) + "</span></label>";
-      ctx.openModal(PR.t("生成綜述報告"), '<div class="rw-m-form">' +
+      ctx.openModal(PR.t("產生綜述報告"), '<div class="rw-m-form">' +
         (blank ? '<p class="rw-m-note">' + esc(blank) + "</p>" : "") +
         "<p>" + esc(PR.t("此矩陣已有對應的綜述報告，請選擇建立方式：")) + "</p>" +
         option("replace", PR.t("覆蓋更新現有報告：「{title}」", { title: latest.title || PR.t("文獻綜述報告") }), true) +
         option("new", PR.t("另存為新報告（自動加上時間區分）")) + "</div>", async (modal) => {
         const mode = modal.querySelector('input[name="rw-m-rep-mode"]:checked')?.value || "replace";
         await submitReport(id, mode === "replace" ? latest.id : "");
-      }, PR.t("開始生成"), { headerClose: true });
+      }, PR.t("開始產生"), { headerClose: true });
       return;
     }
-    if (blank && !(await ask({ title: PR.t("仍要生成綜述報告？"), body: blank, ok: PR.t("仍要生成"), at: button }))) return;
+    if (blank && !(await ask({ title: PR.t("仍要產生綜述報告？"), body: blank, ok: PR.t("仍要產生"), at: button }))) return;
     await once("report:" + id, button, () => submitReport(id, ""));
   }
 
@@ -1140,7 +1140,7 @@
       applyMatrix(res.matrix);
       rerender();
       focusCell(edit.paperId, edit.columnId);
-      toast(PR.t("已解除手編鎖定"));
+      toast(PR.t("已解除手動編輯鎖定"));
     });
   }
 
@@ -1334,7 +1334,7 @@
       case "matrix-delete": {
         if (!id) return true;
         const name = MS.activeMatrix?.title || PR.t("文獻矩陣");
-        if (!(await ask({ title: PR.t("刪除矩陣「{title}」？", { title: name }), body: PR.t("矩陣與所有資料格會永久刪除；已生成的綜述報告會保留。"), ok: PR.t("刪除"), danger: true }))) return true;
+        if (!(await ask({ title: PR.t("刪除矩陣「{title}」？", { title: name }), body: PR.t("矩陣與所有資料格會永久刪除；已產生的綜述報告會保留。"), ok: PR.t("刪除"), danger: true }))) return true;
         await once("delete:" + id, b, async () => {
           await post(matrixUrl(id, "/delete"));
           stopPolling();

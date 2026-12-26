@@ -1,8 +1,8 @@
-/* 設定 → 模型：翻譯和“問 AI”合在一頁。
-   上面一排卡片是你能用的模型（Claude Code / Codex / 各家 API），每張卡片可以標“翻譯”和“問 AI 預設”；
-   點卡片彈出選單：設為翻譯、設為問 AI、改 Key 和地址（只有 API 卡片）、刪除；拖動卡片排序。新增時下面出現來源卡片和模型選擇，API 的表單見 settings-api.js。
+/* 設定 → 模型：翻譯和「問 AI」合在一頁。
+   上面一排卡片是你能用的模型（Claude Code / Codex / 各家 API），每張卡片可以標「翻譯」和「問 AI 預設」；
+   點卡片彈出選單：設為翻譯、設為問 AI、改 Key 和位址（只有 API 卡片）、刪除；拖曳卡片排序。新增時下面出現來源卡片和模型選擇，API 的表單見 settings-api.js。
    下面是翻譯自己的設定（每批幾頁、同時譯幾段、匯入後自動翻譯、試譯一句）。
-   存的時候：翻譯用的那張卡片寫進 config 的 engine / claude / codex / openai（後臺翻譯讀這些），整份名單寫進 chat.models。
+   存的時候：翻譯用的那張卡片寫進 config 的 engine / claude / codex / openai（背景翻譯讀這些），整份名單寫進 chat.models。
    API 的 Key 每家只存一份，翻譯和問 AI 共用。 */
 (function (PR) {
   "use strict";
@@ -24,7 +24,7 @@
   }
   const transIndex = (s) => s.chat.models.findIndex((m) => sameAsTranslation(s, m));
 
-  /* 以前的“跟隨預設”卡片（模型空著）釘到具體模型；釘完和別的卡片一樣的就合成一張 */
+  /* 以前的「跟隨預設」卡片（模型空著）釘到具體模型；釘完和別的卡片一樣的就合成一張 */
   function pinDefaults(s) {
     if (s.pinned || !s.models || !s.chat) return;
     s.pinned = true;
@@ -50,7 +50,7 @@
   function ensureTranslationCard(s) {
     if (s.transChecked || !s.chat) return;
     s.transChecked = true;
-    if (s.cfg.engine === "none") { s.cfg.engine = "claude"; s.cfg.auto_translate = false; }  // 舊的“不翻譯”= 關掉自動翻譯
+    if (s.cfg.engine === "none") { s.cfg.engine = "claude"; s.cfg.auto_translate = false; }  // 舊的「不翻譯」= 關掉自動翻譯
     if (transIndex(s) >= 0) return;
     const c = s.cfg, e = c.engine, o = c.openai, p = preset(s, o.preset);
     const f = e === "openai" ? { kind: "api", preset: o.preset || "", model: o.model || "", base_url: o.base_url || "", api: o.api || "chat" }
@@ -83,7 +83,7 @@
       const def = s.chat.default === m.id, tr = i === ti;
       const tags = (tr ? '<span class="badge ok">' + PR.t("翻譯") + "</span>" : "") + (def ? '<span class="badge ok">' + PR.t("問 AI 預設") + "</span>" : "");
       const bad = m.ready === false ? '<span class="badge bad" title="' + PR.esc(m.hint || "") + '">' + PR.esc(m.hint || PR.t("還不能用")) + "</span>" : "";
-      return '<div class="mc' + (tr || def ? " on" : "") + (s.editing === m.id ? " editing" : "") + (m.ready === false ? " off" : "") + '" data-cm="more" data-i="' + i + '" draggable="true" role="button" tabindex="0" title="' + PR.t("點一下設定，拖動排序") + '">' +
+      return '<div class="mc' + (tr || def ? " on" : "") + (s.editing === m.id ? " editing" : "") + (m.ready === false ? " off" : "") + '" data-cm="more" data-i="' + i + '" draggable="true" role="button" tabindex="0" title="' + PR.t("點一下設定，拖曳排序") + '">' +
         '<span class="mc-more">' + PR.icon("more", "sm") + "</span>" +
         "<b>" + PR.esc(m.label || m.name) + "</b>" + PR.esc(m.source || "") +
         (tags || bad ? '<span class="mc-tags">' + tags + bad + "</span>" : "") + "</div>";
@@ -100,7 +100,7 @@
     if (f.kind === "claude" || f.kind === "codex" || f.kind === "antigravity") {
       const found = (s.found || {})[f.kind];
       h += '<label class="field"><span>' + PR.t("模型") + "</span>" + PR.cliModelSelect(s, f.kind, f.model, 'id="cmModel"') + "</label>" +
-        (found && !found.found ? '<p class="hint">' + PR.t("本機沒找到 {name}", { name: f.kind === "claude" ? '<a href="https://docs.claude.com/en/docs/claude-code/setup" target="_blank" rel="noopener">Claude Code</a>' : (f.kind === "codex" ? "Codex CLI" : "Antigravity CLI") }) + "</p>" : "");
+        (found && !found.found ? '<p class="hint">' + PR.t("本機找不到 {name}", { name: f.kind === "claude" ? '<a href="https://docs.claude.com/en/docs/claude-code/setup" target="_blank" rel="noopener">Claude Code</a>' : (f.kind === "codex" ? "Codex CLI" : "Antigravity CLI") }) + "</p>" : "");
     } else {
       h += PR.apiForm.html(s, f, { keyProp: "key", vision: false });
     }
@@ -121,7 +121,7 @@
     const api = isApi(f.kind), name = autoName(s, f);
     return { engine: api ? "openai" : f.kind, preset: api ? f.preset : "",
       base_url: api && (!p || f.base_url !== p.base_url) ? f.base_url : "", api: api && (!p || f.api !== (p.api || "chat")) ? f.api : "", model: f.model, name, label: name,
-      source: api ? (p ? p.name : "自定義地址") :  // i18n-ok 存進模型名單的來源名
+      source: api ? (p ? p.name : "自訂 API") :  // i18n-ok 存進模型名單的來源名
       f.kind === "claude" ? "Claude Code" : (f.kind === "codex" ? "Codex CLI" : "Antigravity CLI"),
       reasoning_effort: f.reasoning_effort || "", service_tier: (f.kind === "claude" || f.kind === "antigravity") ? "" : f.service_tier || "",
       detail: f.model, ready: true };
@@ -154,7 +154,7 @@
     let h = '<h4 class="set-h">' + (m ? PR.t("翻譯：{name}", { name: PR.esc(m.label || m.name) }) : PR.t("翻譯")) + "</h4>";
     if (m) h += '<p class="hint">' + PR.t("推理強度") + ': ' + PR.esc(m.reasoning_effort || PR.modelDefaultLabel(s, { kind: kindOf(m), model: m.model }, "reasoning_effort")) +
       ((e === "claude" || e === "antigravity") ? "" : ' · Fast: ' + PR.esc(m.service_tier || PR.modelDefaultLabel(s, { kind: kindOf(m), model: m.model }, "service_tier"))) + '</p>';
-    if (e === "openai") h += '<label class="check" style="margin:0 0 10px"><input type="checkbox" data-k="openai.vision"' + (c.openai.vision ? " checked" : "") + ">" + PR.t("模型能看圖") + "</label>";
+    if (e === "openai") h += '<label class="check" style="margin:0 0 10px"><input type="checkbox" data-k="openai.vision"' + (c.openai.vision ? " checked" : "") + ">" + PR.t("模型支援圖片輸入") + "</label>";
     h += '<div class="grid2 translation-limits">' +
       '<label class="field"><span>' + PR.t("每批頁數") + '</span><select class="input" data-k="batch_pages">' + PR.opt([[1, PR.t("1 頁")], [2, PR.t("2 頁")], [3, PR.t("3 頁")], [4, PR.t("4 頁")]], c.batch_pages) + "</select></label>" +
       '<label class="field" title="' + PR.t("把全文切成幾段同時譯，段內按順序譯；自動按篇幅每段約 2 批、最多 4 段；手動最多 8 段") + '"><span>' + PR.t("同時譯幾段") + '</span><select class="input" data-k="concurrency">' + PR.opt([[0, PR.t("自動")], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"], [7, "7"], [8, "8"]], c.concurrency || 0) + "</select></label>" +
@@ -188,7 +188,7 @@
   function mineruModeNotesHtml() {
     return '<div class="mineru-mode-notes">' +
       "<div>" + PR.t("• 雲端模式：免本機算力與環境設定，但檔案將加密傳輸至第三方雲端伺服器（位於中國大陸）進行解析且受網路傳輸與排隊影響，建議勿上傳機密或敏感檔案。") + "</div>" +
-      "<div>" + PR.t("• 本地模式：所有解析皆於本機（或指定內網）完成，省去檔案上傳與 API 等待時間（搭配 GPU 速度最快）、資料不外流，適合重視效率與機密的檔案。") + "</div>" +
+      "<div>" + PR.t("• 本機模式：所有解析皆於本機（或指定內網）完成，省去檔案上傳與 API 等待時間（搭配 GPU 速度最快）、資料不外流，適合重視效率與機密的檔案。") + "</div>" +
       "</div>";
   }
 
@@ -215,7 +215,7 @@
       '<figure class="mg-figure" style="margin-bottom:0"><div class="mg-img-wrap"><img src="/web/img/mineru-api-token.png" alt="' + PR.esc(PR.t("MinerU API Management 建立 Token 示意圖")) + '"></div>' +
       '<figcaption class="mg-img-cap">' + PR.t("操作位置示意：登入後點選上方「API」→ 左側「API Management」→ 右側「+ Create Token」。") + "</figcaption></figure>" +
       "</div></details>" +
-      '<details class="mg-step"><summary>' + PR.t("方式二：本地自架 MinerU API（閱讀 GitHub README 或交給 Agent 安裝）") + "</summary><div class=\"mg-step-in\">" +
+      '<details class="mg-step"><summary>' + PR.t("方式二：本機自架 MinerU API（閱讀 GitHub README 或交給 Agent 安裝）") + "</summary><div class=\"mg-step-in\">" +
       '<ol class="mg-steps" style="margin-bottom:8px">' +
       "<li>" + PR.t("手動部署：前往 {link} 依 README 說明啟動本機 API 服務。", { link: '<a href="https://github.com/opendatalab/mineru"' + ext + ">GitHub (opendatalab/mineru)</a>" }) + "</li>" +
       "<li>" + PR.t("啟動後將本設定頁的解析方式改為「本機 / 自架 API」，並填入位址（如 http://127.0.0.1:8000）。") + "</li>" +
@@ -262,7 +262,7 @@
     let h = '<div class="settings-sec"><h4 class="set-h set-h-row"><span>' + PR.t("PDF 結構解析（MinerU，選配）") + '</span>' +
       '<button type="button" class="help-ico" id="mineruHelpBtn" title="' + PR.esc(PR.t("檢視 MinerU 說明與設定教學")) + '" aria-label="' + PR.esc(PR.t("檢視 MinerU 說明與設定教學")) + '">' + PR.icon("question", "sm") + '</button></h4>' +
       '<label class="check" style="margin:0 0 6px"><input type="checkbox" data-k="mineru.enabled"' + (mu.enabled ? " checked" : "") + ">" + PR.t("使用 MinerU 解析 PDF 結構後再由模型翻譯") + "</label>" +
-      '<p class="hint" style="margin:0 0 8px">' + PR.t("先擷取公式、三線表與圖片座標再純文字翻譯；若連不上或超額會自動回退至內建流程。") + "</p>";
+      '<p class="hint" style="margin:0 0 8px">' + PR.t("先擷取公式、三線表與圖片座標再純文字翻譯；若無法連線或超出額度，會自動改用內建流程。") + "</p>";
     if (!mu.enabled) return h + "</div>";
     const modeField = '<label class="field"><span>' + PR.t("解析方式") + '</span><select class="input" data-k="mineru.mode">' + PR.opt([["cloud", PR.t("MinerU Cloud（mineru.net）")], ["local", PR.t("本機 / 自架 API")]], mu.mode) + "</select></label>";
     const tokLabel = mu.mode === "local" ? PR.t("存取權杖（選填）") : PR.t("MinerU API Token");
@@ -292,10 +292,10 @@
   function commitForm(s) {
     const list = s.chat.models;
     const f = s.form, api = isApi(f.kind), p = preset(s, f.preset);
-    if (api && !p && !f.base_url) { PR.toast(PR.t("填介面地址")); return false; }
-    if (api && !f.model) { PR.toast(PR.t("填一個模型名")); return false; }
+    if (api && !p && !f.base_url) { PR.toast(PR.t("填寫 API 位址")); return false; }
+    if (api && !f.model) { PR.toast(PR.t("請輸入模型名稱")); return false; }
     const typed = f.key && !f.key.startsWith("••••") ? f.key : "";
-    if (api && p && p.key && !PR.apiHasKey(s, f.preset) && !typed) { PR.toast(PR.t("這家要填 API Key")); return false; }
+    if (api && p && p.key && !PR.apiHasKey(s, f.preset) && !typed) { PR.toast(PR.t("此服務需要填寫 API Key")); return false; }
     if (api && typed) (s.chatKeys = s.chatKeys || {})[f.preset] = typed;
     const m = toModel(s, f, p);
     if (s.editing === "new") {
@@ -318,7 +318,7 @@
 
   T.chat = {
     render(s) {
-      if (!s.chat) return '<p class="hint">' + PR.t("讀不到模型名單。") + "</p>";
+      if (!s.chat) return '<p class="hint">' + PR.t("無法載入模型清單。") + "</p>";
       pinDefaults(s);
       ensureTranslationCard(s);
       return cardsHtml(s) + (s.editing ? formHtml(s) : "") +
@@ -424,7 +424,7 @@
           "-",
           { label: PR.t("刪除"), icon: "trash", disabled: tr, fn: async () => {
             if (list.length <= 1) return PR.toast(PR.t("至少留一個模型"));
-            if (!(await PR.confirm({ title: PR.t("刪除“{name}”？", { name: m.label || m.name }), body: PR.t("已有的對話不受影響。"), ok: PR.t("刪除"), danger: true }))) return;
+            if (!(await PR.confirm({ title: PR.t("刪除「{name}」？", { name: m.label || m.name }), body: PR.t("已有的對話不受影響。"), ok: PR.t("刪除"), danger: true }))) return;
             const at = list.indexOf(m); if (at >= 0) list.splice(at, 1);
             if (s.chat.default === m.id) s.chat.default = list[0].id;
             if (s.editing === m.id) { s.editing = null; s.form = null; }
@@ -463,7 +463,7 @@
     },
   };
 
-  /* 拖動卡片排序 */
+  /* 拖曳卡片排序 */
   let from = -1;
   const cardAt = (e) => e.target.closest && e.target.closest(".mc-cards .mc[data-i]");
   const clear = () => PR.$$(".mc-cards .mc", root()).forEach((c) => c.classList.remove("dragging", "drop-before", "drop-after"));

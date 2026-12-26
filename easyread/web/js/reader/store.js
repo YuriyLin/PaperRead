@@ -1,6 +1,6 @@
 /* 閱讀頁的資料與儲存。
    - paper / discussion / layout / job 來自翻譯方，只讀；
-   - reader（我的修改、筆記、手寫、論文筆記、進度）只透過“操作”改：先進瀏覽器裡的待存佇列，再發給本地服務，
+   - reader（我的修改、筆記、手寫、論文筆記、進度）只透過「操作」改：先進瀏覽器裡的待存佇列，再發給本機服務，
      服務確認寫進 reader.json 後才從佇列刪。斷網、服務沒開、頁面崩了，佇列都還在，下次自動補發。
    - 離線版（匯出的單檔案）沒有服務，佇列本身就是儲存，可匯出後並回。 */
 (function (PR) {
@@ -80,10 +80,10 @@
   }
 
   function rebuildReader() { S.reader = applyOps(JSON.parse(JSON.stringify(serverReader || {})), outbox); }
-  function saveOutbox() { if (!PR.ls.set(outboxKey, outbox)) setStatus("error", PR.t("瀏覽器儲存已滿，修改只在記憶體裡，請儘快匯出")); }
+  function saveOutbox() { if (!PR.ls.set(outboxKey, outbox)) setStatus("error", PR.t("瀏覽器儲存空間已滿，修改只暫存在記憶體中，請儘快匯出")); }
   function setStatus(s, text) { PR.store.status = s; PR.emit("status", { s, text, pending: outbox.length }); }
   function statusIdle() {
-    if (mode === "static") setStatus("local", outbox.length ? PR.t("存在本瀏覽器") : PR.t("離線版"));
+    if (mode === "static") setStatus("local", outbox.length ? PR.t("儲存在此瀏覽器") : PR.t("離線版"));
     else setStatus("saved", PR.t("已儲存"));
   }
 
@@ -137,7 +137,7 @@
       if (r.status === 403) { await reloadToken(); throw new Error("token"); }
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
       const res = await r.json();
-      outbox = outbox.filter((o) => !batch.includes(o));   // 已落盤的刪掉，期間新加的保留
+      outbox = outbox.filter((o) => !batch.includes(o));   // 已寫入磁碟的刪掉，期間新加的保留
       saveOutbox();
       serverReader = applyOps(JSON.parse(JSON.stringify(serverReader || {})), batch);
       serverReader.rev = res.rev;
@@ -148,7 +148,7 @@
       if (outbox.length) scheduleFlush(50); else statusIdle();
       return true;
     } catch (e) {
-      setStatus("offline", PR.t("未連上本地服務，{n} 條修改暫存在瀏覽器", { n: outbox.length }));
+      setStatus("offline", PR.t("未連上本機服務，{n} 筆修改暫存在瀏覽器", { n: outbox.length }));
       clearTimeout(retryT);
       retryT = setTimeout(flush, retryMs);
       retryMs = Math.min(retryMs * 2, 15000);
@@ -190,9 +190,9 @@
       serverReader = d.reader || {};
       PR.pid = PR.pid || (S.paper.meta.source_sha256 || "paper").slice(0, 12);
     } else {
-      if (!PR.pid) throw new Error(PR.t("地址裡沒有論文 id"));
+      if (!PR.pid) throw new Error(PR.t("網址中缺少論文 ID"));
       const r = await fetch(base() + "/state", { cache: "no-store" });
-      if (!r.ok) throw new Error(r.status === 404 ? PR.t("文獻庫裡沒有這篇論文") : PR.t("讀取資料失敗：{status}", { status: r.status }));
+      if (!r.ok) throw new Error(r.status === 404 ? PR.t("文獻庫裡沒有這篇論文") : PR.t("讀取資料失敗（HTTP {status}）。", { status: r.status }));
       const d = await r.json();
       PR.token = d.token;
       Object.assign(S, { paper: d.paper, discussion: d.discussion, layout: d.layout || {}, item: d.item || {}, job: d.job || {}, symbols: d.symbols || {}, versions: d.versions, engine: d.engine });
@@ -207,7 +207,7 @@
     PR.paperKey = PR.pid;
     outbox = PR.ls.get(outboxKey, []);
     rebuildReader();
-    if (mode === "server" && outbox.length) { setStatus("saving", PR.t("補存上次未儲存的 {n} 條修改", { n: outbox.length })); scheduleFlush(300); }
+    if (mode === "server" && outbox.length) { setStatus("saving", PR.t("補存上次未儲存的 {n} 筆修改", { n: outbox.length })); scheduleFlush(300); }
     else statusIdle();
   };
 
@@ -215,7 +215,7 @@
   PR.pdfUrl = (page) => (mode === "static" ? "" : "/p/" + PR.pid + "/source.pdf#page=" + page);
   PR.canAsk = () => mode === "server" && S.engine && S.engine !== "none";
 
-  /* ---------- 輪詢：翻譯方追加討論/譯文、後臺翻譯進度、另一個標籤頁改了筆記 ---------- */
+  /* ---------- 輪詢：翻譯方追加討論/譯文、背景翻譯進度、另一個分頁改了筆記 ---------- */
   async function poll() {
     if (mode !== "server" || document.hidden) return;
     let v;
@@ -223,7 +223,7 @@
       v = await (await fetch(base() + "/versions", { cache: "no-store" })).json();
       if (PR.store.status === "offline") flush();
     } catch (e) {
-      if (!outbox.length) setStatus("offline", PR.t("未連上本地服務（只讀）"));
+      if (!outbox.length) setStatus("offline", PR.t("未連上本機服務（唯讀）"));
       return;
     }
     const candidates = [];
@@ -288,7 +288,7 @@
       if (j && !["done", "error", "cancelled"].includes(j.state)) { PR.emit("job-progress", j); setTimeout(check, 2000); return; }
       await poll().catch(() => {});
       // Small jobs live in the service's memory: gone means it was restarted before the job ended
-      PR.emit("job-finished", j || { ...job, state: "error", message: PR.t("本地服務重新啟動過，這個任務沒有做完，請再試一次") });
+      PR.emit("job-finished", j || { ...job, state: "error", message: PR.t("本機服務重新啟動過，這個任務沒有做完，請再試一次") });
     };
     setTimeout(check, 2000);
   };

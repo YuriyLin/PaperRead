@@ -1,7 +1,7 @@
 """找 Zotero 的資料目錄（放 zotero.sqlite 和 storage/ 的地方）。
 
-預設在 ~/Zotero；使用者在 Zotero 設定裡改過的話，寫在 Zotero 配置目錄的 prefs.js 裡（extensions.zotero.dataDir）。
-“連結到檔案”的附件可能存成相對路徑 attachments:xxx，相對的是 prefs.js 裡的 extensions.zotero.baseAttachmentPath。"""
+預設在 ~/Zotero；使用者在 Zotero 設定裡改過的話，寫在 Zotero 設定目錄的 prefs.js 裡（extensions.zotero.dataDir）。
+「連結到檔案」的附件可能存成相對路徑 attachments:xxx，相對的是 prefs.js 裡的 extensions.zotero.baseAttachmentPath。"""
 from __future__ import annotations
 
 import os
@@ -30,7 +30,7 @@ def _pref(text: str, name: str) -> str:
 
 
 def _prefs() -> list[dict]:
-    """每個 Zotero 配置裡寫的 dataDir 和 baseAttachmentPath。"""
+    """每個 Zotero 設定裡寫的 dataDir 和 baseAttachmentPath。"""
     out = []
     for root in _profile_roots():
         for prefs in root.glob("*/prefs.js") if root.is_dir() else []:

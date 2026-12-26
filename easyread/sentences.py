@@ -182,7 +182,7 @@ def zh_sents(en: str, en_ends: list[int], zh_marked: str):
 
 
 def mark_items(blocks: list[dict], items: dict) -> tuple[dict, dict]:
-    """補譯前給段落和列表項的英文插 ‖：返回（發給模型的 {鍵: 英文}，{鍵: (英文, 句尾)}）。只有一句的不插。"""
+    """補譯前給段落和清單項的英文插 ‖：返回（發給模型的 {鍵: 英文}，{鍵: (英文, 句尾)}）。只有一句的不插。"""
     by_id = {b.get("id"): b for b in blocks}
     out, ends = dict(items), {}
     for key, en in items.items():

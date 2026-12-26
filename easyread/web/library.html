@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-TW">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,7 +33,7 @@
   <a class="btn line" href="/research">研究探索</a>
   <button class="engine-chip" id="engineChip"></button>
   <button class="btn accent" id="importBtn"></button>
-  <button class="btn icon" id="helpBtn" title="幫助與快捷鍵（?）"></button>
+  <button class="btn icon" id="helpBtn" title="說明與快捷鍵（?）"></button>
   <button class="btn icon lang-btn" id="langBtn"></button>
   <button class="btn icon" id="settingsBtn" title="設定"></button>
 </header>
@@ -63,12 +63,12 @@
   <aside class="detail" id="detail"></aside>
 </div>
 
-<div class="drop-overlay" id="dropOverlay"><div><div class="big">鬆手匯入</div><div class="hint">可以一次拖多個 PDF</div></div></div>
+<div class="drop-overlay" id="dropOverlay"><div><div class="big">放開以匯入</div><div class="hint">可以一次拖多個 PDF</div></div></div>
 
 <div class="dialog-backdrop" id="importDlg"><div class="dialog" role="dialog" aria-label="匯入論文"></div></div>
-<div class="dialog-backdrop" id="bulkDlg"><div class="dialog" role="dialog" aria-label="成批匯入"></div></div>
+<div class="dialog-backdrop" id="bulkDlg"><div class="dialog" role="dialog" aria-label="批次匯入"></div></div>
 <div class="dialog-backdrop" id="settingsDlg"><div class="dialog wide" role="dialog" aria-label="設定"></div></div>
-<div class="dialog-backdrop" id="trashDlg"><div class="dialog wide" role="dialog" aria-label="回收站"></div></div>
+<div class="dialog-backdrop" id="trashDlg"><div class="dialog wide" role="dialog" aria-label="回收桶"></div></div>
 <div class="dialog-backdrop" id="textDlg"><div class="dialog wide" role="dialog"></div></div>
 <div class="dialog-backdrop" id="citeExportDlg"><div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="citeExportTitle"></div></div>
 <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple hidden>

@@ -1,8 +1,8 @@
 """讀 Zotero 的資料庫：先複製一份再讀，不碰 Zotero 自己的檔案，Zotero 開著也能讀。
 
-讀出來的是一條條“條目”（論文、書、報告……，或者沒有父條目、單獨放著的 PDF），每條帶：
-後設資料、所在分類的路徑、手動加的標籤、要匯入的 PDF 檔案。回收站裡的不算。
-分類路徑用“/”連起來（和 EasyRead 的分類層級一樣）；群組文獻庫的分類放在群組名下面。"""
+讀出來的是一條條「條目」（論文、書、報告……，或者沒有父條目、單獨放著的 PDF），每條帶：
+後設資料、所在分類的路徑、手動加的標籤、要匯入的 PDF 檔案。回收桶裡的不算。
+分類路徑用「/」連起來（和 EasyRead 的分類層級一樣）；群組文獻庫的分類放在群組名下面。"""
 from __future__ import annotations
 
 import re
@@ -28,7 +28,7 @@ class Entry:
     cats: list[str] = field(default_factory=list)            # 分類路徑
     tags: list[str] = field(default_factory=list)            # 手動標籤
     pdf: Path | None = None
-    missing: str = ""                                        # 沒有 PDF 的原因：“無 PDF 附件”或找不到的檔案路徑
+    missing: str = ""                                        # 沒有 PDF 的原因：「無 PDF 附件」或找不到的檔案路徑
 
 
 @dataclass
@@ -39,7 +39,7 @@ class Snapshot:
 
 
 def _copy(data_dir: Path, tmp: Path) -> tuple[Path, bool]:
-    """複製資料庫到臨時目錄。複製失敗或副本打不開（Zotero 正在寫）就退到 zotero.sqlite.bak。"""
+    """複製資料庫到暫存目錄。複製失敗或副本打不開（Zotero 正在寫）就退到 zotero.sqlite.bak。"""
     for name, backup in ((locate.DB, False), (locate.DB + ".bak", True)):
         src = data_dir / name
         if not src.is_file():
@@ -53,11 +53,11 @@ def _copy(data_dir: Path, tmp: Path) -> tuple[Path, bool]:
             return dst, backup
         except (OSError, sqlite3.Error):
             continue
-    raise ValueError(tr("讀不了 Zotero 的資料庫。請先關掉 Zotero 再試。"))
+    raise ValueError(tr("無法讀取 Zotero 的資料庫。請先關閉 Zotero 再試。"))
 
 
 def _date(raw: str) -> tuple[str, str]:
-    """Zotero 存成“2021-06-00 June 2021”：前半是規範日期（不知道的部分是 00）。返回 (日期, 年份)。"""
+    """Zotero 存成「2021-06-00 June 2021」：前半是規範日期（不知道的部分是 00）。返回 (日期, 年份)。"""
     m = re.match(r"(\d{4})-(\d{2})-(\d{2})", raw or "")
     if not m:
         y = re.search(r"(1[89]|20)\d{2}", raw or "")
@@ -89,7 +89,7 @@ def _meta(fields: dict, authors: list[str], type_name: str) -> dict:
 
 
 def _iso(stamp: str) -> str:
-    """Zotero 的 dateAdded 是 UTC 的“2023-01-02 03:04:05”。"""
+    """Zotero 的 dateAdded 是 UTC 的「2023-01-02 03:04:05」。"""
     return stamp.replace(" ", "T") + "+00:00" if re.match(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$", stamp or "") else ""
 
 
@@ -98,7 +98,7 @@ def _pdf_path(data_dir: Path, base: str, att_key: str, link_mode: int, path: str
         return None
     if path.startswith("storage:"):  # 匯入到 Zotero 裡的檔案
         return data_dir / "storage" / att_key / path[len("storage:"):]
-    if path.startswith("attachments:"):  # 連結的檔案，相對“連結附件根目錄”
+    if path.startswith("attachments:"):  # 連結的檔案，相對「連結附件根目錄」
         return Path(base) / path[len("attachments:"):] if base else None
     return Path(path) if link_mode == 2 else None
 
@@ -125,7 +125,7 @@ def _read(con: sqlite3.Connection, data_dir: Path, base: str, backup: bool) -> S
     fields_table = "fieldsCombined" if _has(con, "fieldsCombined") else "fields"
     groups = {lib: name for lib, name in q("SELECT libraryID, name FROM groups")} if _has(con, "groups") else {}
 
-    # 分類：拼出完整路徑；群組庫的放在群組名下面。名字裡的“/”換成全形，免得被當成層級
+    # 分類：拼出完整路徑；群組庫的放在群組名下面。名字裡的「/」換成全形，免得被當成層級
     cols = {cid: (name, parent, lib) for cid, name, parent, lib in q("SELECT collectionID, collectionName, parentCollectionID, libraryID FROM collections")}
     paths: dict[int, str] = {}
 

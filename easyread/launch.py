@@ -1,4 +1,4 @@
-"""啟動本地服務：只監聽 127.0.0.1，記下地址給命令列復用；start.cmd / start.sh 啟動時頁面都關了就退出。"""
+"""啟動本機服務：只監聽 127.0.0.1，記下位址給命令列復用；start.cmd / start.sh 啟動時頁面都關了就退出。"""
 from __future__ import annotations
 
 import os
@@ -19,13 +19,13 @@ from .store import now_iso, read_json, write_json_atomic
 class _Server(ThreadingHTTPServer):
     # 頁面併發載入指令碼和樣式時至少留 64 個連線位置，保留 Python 已有的更大預設值。
     request_queue_size = max(64, ThreadingHTTPServer.request_queue_size)
-    # Windows 上 SO_REUSEADDR 會讓兩個程序同時佔住 8765，瀏覽器隨機連到其中一個（比如舊版本）
+    # Windows 上 SO_REUSEADDR 會讓兩個行程同時佔住 8765，瀏覽器隨機連到其中一個（比如舊版本）
     allow_reuse_address = os.name != "nt"
 
 
 def serve(port: int | None = None, open_browser: bool = False, path: str = "/", exit_on_close: bool = False,
           host: str | None = None):
-    """exit_on_close：start.cmd / start.sh 啟動時為真，頁面都關了、後臺任務也做完了就退出。"""
+    """exit_on_close：start.cmd / start.sh 啟動時為真，頁面都關了、背景任務也做完了就退出。"""
     setup_log(config.LOG_PATH)
     started = time.monotonic()
     cfg = config.load()

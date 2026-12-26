@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-TW">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -57,7 +57,7 @@
   <button class="btn" title="研究（R）" data-act="research"></button>
 
 
-  <button class="btn" data-act="settings" title="字號、版心、字型（=、- 調字號）">Aa</button>
+  <button class="btn" data-act="settings" title="字級、內文寬度、字型（=、- 調字級）">Aa</button>
   <button class="save-state" data-act="about" title="儲存狀態"><i></i><span>…</span></button>
 </header>
 
@@ -76,7 +76,7 @@
 
 <main id="stage">
   <aside id="margin-left" aria-label="我的註記"></aside>
-  <article id="paper" lang="zh-CN"></article>
+  <article id="paper" lang="zh-TW"></article>
   <aside id="margin" aria-label="討論與筆記"></aside>
   <svg id="inkLayer" aria-label="手寫註記畫布"></svg>
 </main>
@@ -119,7 +119,7 @@
     <button class="btn icon" data-pv-zoom="out" title="縮小 PDF">−</button>
     <span class="pv-zoom-value" aria-live="polite">100%</span>
     <button class="btn icon" data-pv-zoom="in" title="放大 PDF">+</button>
-    <button class="btn sm" data-pv-zoom="fit" title="恢復適合寬度">適合寬度</button>
+    <button class="btn sm" data-pv-zoom="fit" title="還原為適合寬度">適合寬度</button>
   </div>
   <div class="pv-scroll"><div class="pv-page"><img alt=""><div class="pv-hl"></div></div></div>
 </section>
@@ -153,12 +153,12 @@
 <dialog id="chatSources" aria-labelledby="chatSourcesTitle">
   <header><h2 id="chatSourcesTitle">參考範圍</h2><button type="button" class="btn sm" data-cancel>取消</button></header>
   <div class="source-modes" role="radiogroup" aria-labelledby="chatSourcesTitle">
-    <label><input type="radio" name="source-mode" value="paper" checked>當前論文</label>
+    <label><input type="radio" name="source-mode" value="paper" checked>目前論文</label>
     <label><input type="radio" name="source-mode" value="manual">手動選擇</label>
   </div>
   <section data-picker hidden>
     <input class="input" data-search type="search" aria-label="搜尋分類或論文標題" placeholder="搜尋分類或論文標題">
-    <label class="source-all"><input type="checkbox" data-all>全選當前列表</label>
+    <label class="source-all"><input type="checkbox" data-all>全選目前清單</label>
     <div class="source-list"></div>
     <span class="hint" data-count></span>
   </section>
@@ -220,7 +220,7 @@
 <script src="/web/js/reader/mindmap-view.js"></script>
 <script src="/web/js/reader/planner.js"></script>
 <script src="/web/js/reader/side-resize.js"></script>
-<script src="/web/vendor/note-libraries.js"></script>
+<script src="/web/vendor/note-libraries.js?v=2"></script>
 <script src="/web/js/reader/paper-note-editor.js"></script>
 <script src="/web/js/reader/dock-resources.js"></script>
 <script src="/web/js/reader/paper-note-sources.js"></script>

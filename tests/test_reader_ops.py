@@ -109,7 +109,7 @@ class ReaderOpsTest(unittest.TestCase):
             # 更早的位置晚到，不覆蓋
             ws.apply_reader_ops([{"op": "progress", "block": "p1", "off": 0.9, "ratio": 0.1, "at": "2026-10-01T00:00:00Z"}])
             self.assertEqual(ws.load("reader")["progress"]["block"], "p2")
-            # 1.4.2 及以前的操作只帶 ratio，照舊能落盤
+            # 1.4.2 及以前的操作只帶 ratio，照舊能寫入磁碟
             ws.apply_reader_ops([{"op": "progress", "block": "p5", "ratio": 0.6, "at": "2026-10-01T00:02:00Z"}])
             self.assertEqual(ws.load("reader")["progress"]["ratio"], 0.6)
             self.assertNotIn("off", ws.load("reader")["progress"])

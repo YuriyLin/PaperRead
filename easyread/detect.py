@@ -22,7 +22,7 @@ def _ollama() -> dict:
 
 
 def detect(cfg: dict, fresh: bool = False) -> dict:
-    """查一次要 1–2 秒（要跑 claude --version）。有快取就直接給，過期了在後臺重新整理，頁面不用等。"""
+    """查一次要 1–2 秒（要跑 claude --version）。有快取就直接給，過期了在背景重新整理，頁面不用等。"""
     with _lock:
         cached = _cache.get("data")
         if cached and not fresh:
@@ -34,7 +34,7 @@ def detect(cfg: dict, fresh: bool = False) -> dict:
 
 
 def warm(cfg: dict) -> None:
-    """服務啟動時先在後臺查一遍，第一次開啟設定就不用等。"""
+    """服務啟動時先在背景查一遍，第一次開啟設定就不用等。"""
     threading.Thread(target=_refresh, args=(cfg,), daemon=True).start()
 
 
@@ -70,7 +70,7 @@ def needs_key(o: dict) -> bool:
 
 
 def ready(cfg: dict, found: dict) -> bool:
-    """當前選的引擎看起來能用嗎（首次引導據此提示）。"""
+    """目前選的引擎看起來能用嗎（首次引導據此提示）。"""
     e = cfg.get("engine")
     if e in ("claude", "codex", "antigravity"):
         return bool(found.get(e, {}).get("found"))

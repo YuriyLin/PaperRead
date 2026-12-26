@@ -1,7 +1,7 @@
-"""檢查新版本：問 GitHub 最新的 Release，比當前版本新就告訴頁面（文獻庫頂欄顯示“有新版本”）。
+"""檢查新版本：問 GitHub 最新的 Release，比目前版本新就告訴頁面（文獻庫頂欄顯示「有新版本」）。
 
 一天最多問一次，結果記在資料目錄的 update.json；沒網、GitHub 連不上就當沒有新版本，不報錯。
-幫助裡關掉“自動檢查新版本”後，只有點“檢查更新”時才聯網。
+幫助裡關掉「自動檢查新版本」後，只有點「檢查更新」時才聯網。
 """
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def _fetch() -> dict:
 
 
 def check(force: bool = False) -> dict:
-    """{"current", "latest", "newer", "url", "notes", "published", "enabled"}。force：手動點“檢查更新”，關掉自動檢查也照樣問。"""
+    """{"current", "latest", "newer", "url", "notes", "published", "enabled"}。force：手動點「檢查更新」，關掉自動檢查也照樣問。"""
     out = {"current": __version__, "latest": "", "newer": False,
            "enabled": bool(REPO and config.load().get("check_updates", True))}
     if not REPO or (not out["enabled"] and not force):

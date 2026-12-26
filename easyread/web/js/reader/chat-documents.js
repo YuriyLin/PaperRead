@@ -12,7 +12,7 @@
       st.fileError = "";
       render();
       try {
-        if (st.documents.length + files.length > 2) throw Error(PR.t("每次最多新增 2 個檔案"));
+        if (st.documents.length + files.length > 2) throw Error(PR.t("每次最多加入 2 個檔案"));
         const pending = [];
         for (const file of files) {
           if (!/\.(pdf|txt|md)$/i.test(file.name)) throw Error(PR.t("請選擇 PDF、TXT 或 Markdown 檔案"));

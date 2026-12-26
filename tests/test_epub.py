@@ -1,4 +1,4 @@
-"""EPUB 3.0 导出测试：ZIP 结构、严格 XML 校验、双语正文、批注划线、插图、论文笔记与 HTTP 接口。"""
+"""EPUB 3.0 匯出測試：ZIP 結構、嚴格 XML 檢查、雙語正文、批註劃線、插圖、論文筆記與 HTTP 介面。"""
 from __future__ import annotations
 
 import io
@@ -200,7 +200,7 @@ class EpubExportTest(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(epub_bytes), "r") as zf:
             infos = zf.infolist()
             self.assertGreater(len(infos), 5)
-            # 1. mimetype 必须是第一个条目且不压缩
+            # 1. mimetype 必須是第一個條目且不壓縮
             self.assertEqual(infos[0].filename, "mimetype")
             self.assertEqual(infos[0].compress_type, zipfile.ZIP_STORED)
             self.assertEqual(zf.read("mimetype"), b"application/epub+zip")
@@ -210,7 +210,7 @@ class EpubExportTest(unittest.TestCase):
         for required in ("META-INF/container.xml", "OEBPS/content.opf", "OEBPS/nav.xhtml", "OEBPS/toc.ncx", "OEBPS/style.css"):
             self.assertIn(required, files, f"Missing required EPUB entry: {required}")
 
-        # 2. 每个 XML / XHTML / OPF / NCX 都必须严格通过 ET.fromstring
+        # 2. 每個 XML / XHTML / OPF / NCX 都必須嚴格透過 ET.fromstring
         for name, data in files.items():
             if name.endswith((".xhtml", ".opf", ".ncx", ".xml")):
                 with self.subTest(xml_entry=name):
@@ -226,7 +226,7 @@ class EpubExportTest(unittest.TestCase):
         self.assertEqual(out.suffix, ".epub")
         files = self._assert_valid_epub_archive(out.read_bytes())
 
-        # 检查 OPF 元数据与资源清单
+        # 檢查 OPF 後設資料與資源清單
         opf_text = files["OEBPS/content.opf"].decode("utf-8")
         self.assertIn("Evan Miller", opf_text)
         self.assertIn("arXiv:2411.00640", opf_text)
@@ -238,26 +238,26 @@ class EpubExportTest(unittest.TestCase):
         self.assertIn("paper-note.xhtml", opf_text)
         self.assertIn("OEBPS/mso.js", files)
 
-        # 检查目录包含标题、二级标题与论文笔记
+        # 檢查目錄包含標題、二級標題與論文筆記
         nav_text = files["OEBPS/nav.xhtml"].decode("utf-8")
         ncx_text = files["OEBPS/toc.ncx"].decode("utf-8")
         for expected_toc in ("1 引言", "1.1 方法细节", "論文筆記"):
             self.assertIn(expected_toc, nav_text)
             self.assertIn(expected_toc, ncx_text)
 
-        # 合并所有章节文本检查正文内容
+        # 合併所有章節文字檢查正文內容
         chapter_texts = "\n".join(
             data.decode("utf-8")
             for name, data in files.items()
             if name.startswith("OEBPS/ch-") and name.endswith(".xhtml")
         )
-        # 译文（采用修订译文）与原文双语并存
+        # 譯文（採用修訂譯文）與原文雙語並存
         self.assertIn("修订译文", chapter_texts)
         self.assertNotIn("第一段原始译文", chapter_texts)
         self.assertIn("First paragraph original English text", chapter_texts)
-        # 仅有原文的段落只出现一次
+        # 僅有原文的段落只出現一次
         self.assertEqual(chapter_texts.count("An untranslated English-only paragraph"), 1)
-        # 划线高亮 <mark> 搭配 EPUB 3 弹出式脚注（noteref + aside footnote）
+        # 划线醒目提示 <mark> 搭配 EPUB 3 弹出式脚注（noteref + aside footnote）
         self.assertIn('<mark class="hl hl-yellow">', chapter_texts)
         self.assertIn('<mark class="hl hl-blue">', chapter_texts)
         self.assertIn('epub:type="noteref"', chapter_texts)
@@ -287,7 +287,7 @@ class EpubExportTest(unittest.TestCase):
         mso_js = files["OEBPS/mso.js"].decode("utf-8")
         for js_token in ("touchend", "click", "preventDefault"):
             self.assertIn(js_token, mso_js)
-        # 表格、代码清单、公式、图片、参考文献均存在
+        # 表格、程式碼清單、公式、圖片、參考文獻均存在
         self.assertIn("<table class=\"data-table\">", chapter_texts)
         self.assertIn("Baseline", chapter_texts)
         self.assertIn("def score(a, b):", chapter_texts)
@@ -295,12 +295,12 @@ class EpubExportTest(unittest.TestCase):
         self.assertIn("<img src=\"images/", chapter_texts)
         self.assertIn("Smith et al. (2024)", chapter_texts)
 
-        # 图片字节实际打入压缩包
+        # 圖片位元組實際打入壓縮包
         image_files = [name for name in files if name.startswith("OEBPS/images/")]
         self.assertEqual(len(image_files), 2)
         self.assertIn(b"\x89PNG\r\n\x1a\nfake-png-bytes", files.values())
 
-        # 独立论文笔记章节
+        # 獨立論文筆記章節
         paper_note_xhtml = files["OEBPS/paper-note.xhtml"].decode("utf-8")
         self.assertIn("这篇论文非常实用", paper_note_xhtml)
         self.assertIn("assert 1 &lt; 2", paper_note_xhtml)

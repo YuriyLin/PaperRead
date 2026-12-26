@@ -1,5 +1,5 @@
 /* 頁面開著就連著一條 WebSocket，讓服務知道還有人在用。
-   用 start.cmd / start.sh 啟動時，頁面都關了、後臺任務也做完了，服務會自己退出（見 easyread/presence.py）。 */
+   用 start.cmd / start.sh 啟動時，頁面都關了、背景任務也做完了，服務會自己退出（見 easyread/presence.py）。 */
 (function () {
   "use strict";
   if (location.protocol !== "http:" || typeof WebSocket === "undefined") return;

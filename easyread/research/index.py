@@ -169,7 +169,7 @@ def semantic_enabled() -> bool:
 def _normalize_hf_endpoint(endpoint: str | None) -> str:
     clean = str(endpoint or "").strip().rstrip("/")
     if clean and not re.match(r"^https?://", clean, re.I):
-        raise ValueError(tr("Hugging Face 鏡像位址必須以 http:// 或 https:// 開頭。"))
+        raise ValueError(tr("模型下載網址必須以 http:// 或 https:// 開頭。"))
     return clean
 
 

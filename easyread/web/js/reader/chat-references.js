@@ -28,7 +28,7 @@
       const label = ctxLabel(r);
       const tip = r.kind === "answer"
         ? r.quote
-        : (auto ? PR.t("會帶上你正在讀的這段：") : PR.t("引用：")) + label + "\n" + PR.t("想一起問幾段：把正文裡選中的文字拖進來，或點段落上的“問 AI”");
+        : (auto ? PR.t("會帶上你正在讀的這段：") : PR.t("引用：")) + label + "\n" + PR.t("想一起問幾段：把正文裡選取的文字拖進來，或點段落上的「問 AI」");
       return '<span class="chip-ctx' + (auto ? " auto" : "") + '" title="' + PR.esc(tip) + '">' + PR.icon(r.kind === "answer" ? "sparkle" : auto ? "book" : "link", "sm") + "<span>" + PR.esc(label) +
         '</span><button data-c="' + (auto ? "noauto" : "unref") + '" data-i="' + i + '" title="' + PR.t("不帶這段") + '">×</button></span>';
     }

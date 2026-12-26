@@ -5,7 +5,7 @@
 - Claude：opus / sonnet / haiku 是 Claude Code 的別名，會用它支援的最新版；
   實際是哪個版本記在 .models-seen.json（見 chat_models.remember）：每次回答時記一次；
   另外 probe_claude() 在服務啟動時把還沒記過的別名查一遍（Claude Code 升級後重查），名單裡一開始就有版本號。
-  不指定模型時 Claude Code 用哪個（“跟隨預設”）：~/.claude/settings.json 裡寫了 model 就是它，沒寫就看探測時記下的 _default。
+  不指定模型時 Claude Code 用哪個（「跟隨預設」）：~/.claude/settings.json 裡寫了 model 就是它，沒寫就看探測時記下的 _default。
 """
 from __future__ import annotations
 
@@ -23,11 +23,11 @@ from .log import log
 from .presets import PRESETS
 
 _probing = threading.Lock()
-CLAUDE_ALIASES = [("opus", "Opus", "最強"), ("sonnet", "Sonnet", "快、省"), ("haiku", "Haiku", "最快最省")]  # i18n-ok 顯示時用 _alias_desc()
+CLAUDE_ALIASES = [("opus", "Opus", "能力最強"), ("sonnet", "Sonnet", "快、省"), ("haiku", "Haiku", "最快最省")]  # i18n-ok 顯示時用 _alias_desc()
 
 
 def _alias_desc(alias: str) -> str:
-    return {"opus": tr("最強"), "sonnet": tr("快、省"), "haiku": tr("最快最省")}.get(alias, "")
+    return {"opus": tr("能力最強"), "sonnet": tr("快、省"), "haiku": tr("最快最省")}.get(alias, "")
 
 
 def codex() -> dict:
@@ -61,7 +61,7 @@ def claude_default() -> str:
 
 
 def claude() -> dict:
-    """{"default": "Claude Opus 5.5", "models": [{"id": "opus", "name": "Opus", "desc": "最強", "actual": "Claude Opus 5.5"}]}"""
+    """{"default": "Claude Opus 5.5", "models": [{"id": "opus", "name": "Opus", "desc": "能力最強", "actual": "Claude Opus 5.5"}]}"""
     try:
         settings = json.loads((Path.home() / ".claude" / "settings.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -73,7 +73,7 @@ def claude() -> dict:
 
 def probe_claude(c: dict, version: str) -> None:
     """讓 Claude Code 報一下 opus / sonnet / haiku 現在各指向哪個版本。
-    它啟動時第一行（init 事件）就帶著實際模型名，這時還沒發請求；讀到就結束程序，不花 token。"""
+    它啟動時第一行（init 事件）就帶著實際模型名，這時還沒發請求；讀到就結束行程，不花 token。"""
     exe = engines.claude_path(c)
     if not exe or (chat_models.actual_of("_claude_version") == version
                    and all(chat_models.actual_of(a) for a in [x for x, _, _ in CLAUDE_ALIASES] + ["_default"])):
@@ -163,7 +163,7 @@ def listing() -> dict:
 
 
 def engine_label(cfg: dict) -> str:
-    """文獻庫右上角的引擎標籤：“Claude Code · Claude Opus 5.5”“DeepSeek · deepseek-v4-flash”。"""
+    """文獻庫右上角的引擎標籤：「Claude Code · Claude Opus 5.5」「DeepSeek · deepseek-v4-flash」。"""
     e = cfg.get("engine")
     if e == "openai":
         preset = next((p["name"] for p in PRESETS if p["id"] == cfg["openai"].get("preset")), "API")

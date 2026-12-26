@@ -119,7 +119,7 @@ def collect():
     for path in sorted((WEB / "js").rglob("*.js")):
         if path.name != "i18n.js":
             scan_js(path, keys, raw)
-    for path in sorted((WEB / "src").rglob("*.js")):
+    for path in sorted(p for p in (WEB / "src").rglob("*") if p.suffix in (".js", ".ts", ".tsx")):
         scan_js(path, keys, raw)
     for path in sorted(WEB.glob("*.html")):
         parser = _Html()

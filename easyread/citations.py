@@ -524,7 +524,7 @@ def link_reference(lib, ws, ref_id, expected_hash, target):
         matches = [r for r in refs if isinstance(r, dict) and str(r.get("id", "")) == ref_id]
         text = str(matches[0].get("text") or "") if len(matches) == 1 else ""
         if len(matches) != 1 or hashlib.sha256(text.encode("utf-8")).hexdigest() != expected_hash:
-            raise ValueError(tr("參考文獻已變化，請重新選擇條目"))
+            raise ValueError(tr("參考文獻已變更，請重新選擇項目"))
         item.setdefault("citation_links", {})[ref_id] = {"text": text, "target": target}
     ws.update("item", apply)
     return {"ok": True, "target": target}

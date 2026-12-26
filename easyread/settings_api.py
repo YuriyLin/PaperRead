@@ -49,7 +49,7 @@ def save_answer_template(body: dict) -> dict:
 
 
 def save_chat_models(body: dict) -> dict:
-    """儲存“問 AI”的名單和預設模型；或面板裡只改預設。"""
+    """儲存「問 AI」的名單和預設模型；或面板裡只改預設。"""
     patch = {}
     if "models" in body:
         patch["models"] = chat_models.sanitize(body["models"])
@@ -74,7 +74,7 @@ def test_engine(body: dict) -> dict:
     cfg = config.load()
     engine = body.get("engine") or cfg.get("engine")
     if not engine or engine == "none":
-        return {"ok": False, "message": tr("沒有配置翻譯引擎（設定 → 模型）")}
+        return {"ok": False, "message": tr("尚未設定翻譯模型，請至「設定 → 模型」選擇模型。")}
     cfg["engine"] = engine
     if isinstance(body.get(engine), dict):
         # 頁面拿不到存過的 Key，只會送回遮罩（••••）：要換回真正的 Key 再測
@@ -89,7 +89,7 @@ def test_engine(body: dict) -> dict:
 
 
 def list_models(body: dict) -> dict:
-    """設定頁“獲取模型列表”：{base_url, preset, api_key}；Key 留空或打碼時用這家已存的。"""
+    """設定頁「載入可用模型」：{base_url, preset, api_key}；Key 留空或打碼時用這家已存的。"""
     o = config.with_key({"preset": str(body.get("preset") or ""), "api_key": str(body.get("api_key") or "").strip()})
     missing = "" if o["preset"] in presets.OPEN_MODEL_LISTS else _missing_key(o)
     if missing:

@@ -1,7 +1,7 @@
-"""從 PDF 影象和向量路徑確定圖的範圍，題注只用於關聯，不限制圖所在的欄。
+"""從 PDF 影像和向量路徑確定圖的範圍，圖說只用於關聯，不限制圖所在的欄。
 
 模型給的裁剪框（hint）只用來認圖：框碰到的圖形算這張圖的，再按真實邊界撐開或收緊；
-框沒碰到任何圖形時照舊按題注找。程式找不到圖形邊界時由呼叫方退回模型的框。"""
+框沒碰到任何圖形時照舊按圖說找。程式找不到圖形邊界時由呼叫方退回模型的框。"""
 from __future__ import annotations
 
 import math
@@ -99,7 +99,7 @@ def _separators(page):
 
 
 def _clear_gap(a, b, blockers):
-    """兩塊圖形之間沒有正文或別的題注隔開。"""
+    """兩塊圖形之間沒有正文或別的圖說隔開。"""
     if a[3] <= b[1] or b[3] <= a[1]:
         gap = [min(a[0], b[0]), min(a[3], b[3]), max(a[2], b[2]), max(a[1], b[1])]
     else:
@@ -164,7 +164,7 @@ def _page_regions(page, captions, occupied, render, running=(), paragraphs=()):
     top, bottom = page_margins.margins(separators, running)
     masks = render(all_words + separators)
     if masks is None:
-        return {}  # 渲染不了就無法確認哪些圖形看得見，交給題注估算
+        return {}  # 渲染不了就無法確認哪些圖形看得見，交給圖說估算
     mask, ink = masks
     graphics, marks = _graphics(page, occupied, [c["box"] for c in captions.values()],
                                 lambda box: figure_pixels.trim(mask, box))
@@ -184,7 +184,7 @@ def _page_regions(page, captions, occupied, render, running=(), paragraphs=()):
         if caption["type"] != "figure" or caption.get("fixed"):
             continue
         hint = caption.get("hint")
-        # 模型框壓到的圖形就是這張圖（框偏緊時只壓到一部分也算），不再按離題注遠近挑。
+        # 模型框壓到的圖形就是這張圖（框偏緊時只壓到一部分也算），不再按離圖說遠近挑。
         selected = [g for g in graphics if hint and _overlap(g, hint) >= _area(g) * .3]
         by_hint = bool(selected)
         if by_hint:
@@ -197,7 +197,7 @@ def _page_regions(page, captions, occupied, render, running=(), paragraphs=()):
                 continue
             selected = [b for b in candidates if _score(b, caption, aspect) <= nearest + .012]
         others = [c["box"] for key, c in captions.items() if key != bid]
-        # 模型認出的圖在題注一側時，題注另一側的圖形不跟著連進來。
+        # 模型認出的圖在圖說一側時，圖說另一側的圖形不跟著連進來。
         blockers = occupied + others + ([caption["box"]] if by_hint else [])
         # A distant top row belongs to the same figure when it connects to the
         # bottom row. Do not require every panel to be near the caption itself.
@@ -233,10 +233,10 @@ def _page_regions(page, captions, occupied, render, running=(), paragraphs=()):
             pending = [b for b in pending if b not in near]
         bounds = _bounds(selected + labels + [caption["box"]])
         cap, drawing = caption["box"], _bounds(selected)
-        # 截圖只要圖本身：題注那幾行字已經作為文字顯示在圖下面了。
+        # 截圖只要圖本身：圖說那幾行字已經作為文字顯示在圖下面了。
         crop = _bounds(selected + [b for b in labels if not _covered(b, [cap], .5)])
-        # 題注整個在圖下方（或上方）時，圖框不越過題注繼續往外擴；側邊題注和圖上下重疊，不受限。
-        # 截圖另外再看題注是不是壓在圖片的底邊（頂邊）上：橫向和圖對齊、落在圖的下半（上半）就截到題注為止。
+        # 圖說整個在圖下方（或上方）時，圖框不越過圖說繼續往外擴；側邊圖說和圖上下重疊，不受限。
+        # 截圖另外再看圖說是不是壓在圖片的底邊（頂邊）上：橫向和圖對齊、落在圖的下半（上半）就截到圖說為止。
         aligned = min(cap[2], drawing[2]) - max(cap[0], drawing[0]) >= (cap[2] - cap[0]) * .5
         middle = (drawing[1] + drawing[3]) / 2
         if caption.get("caption_pos", "below") == "below":
@@ -314,12 +314,12 @@ def _unsafe_pages(path: Path, pages) -> set[int]:
             return {pn for pn in pages if 1 <= pn <= len(pdf.pages) and _oversized_form(pdf.pages[pn - 1])}
     except Exception:  # noqa: BLE001
         log.exception("檢查 PDF 圖形資源失敗 %s", path)
-        return pages  # 無法確認安全時保留題注估算，不展開未知的大畫布。
+        return pages  # 無法確認安全時保留圖說估算，不展開未知的大畫布。
 
 
 def locate_figures(root: Path, blocks: list[dict], layout: dict) -> dict[str, dict]:
-    """{塊 id: {"box": 原頁上圖連題注的範圍, "crop": 截圖用的圖本身範圍}}。
-    沒有可靠圖形邊界時不返回這張圖，讓呼叫方用模型的框或題注估算。"""
+    """{塊 id: {"box": 原頁上圖連圖說的範圍, "crop": 截圖用的圖本身範圍}}。
+    沒有可靠圖形邊界時不返回這張圖，讓呼叫方用模型的框或圖說估算。"""
     by_page = {}
     caption_ids = {b.get("id") for b in blocks if b.get("type") in ("figure", "table")}
     for block in blocks:

@@ -168,7 +168,7 @@ test("a slow backend gets two minutes, and a failed start shows the end of its l
   assert.equal(limit.ms, 120000);
   limit.fn();
   await slow.settled();
-  assert.match(slow.errors[0], /啟動超時/);
+  assert.match(slow.errors[0], /啟動逾時/);
   assert.match(slow.errors[0], /PaperRead log$/);
   slow.app.quit(); await slow.settled();
 

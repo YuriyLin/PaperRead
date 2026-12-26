@@ -53,7 +53,7 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(segments.seam_cost(self.ws.root, 2, 5), 0.0)  # 中間隔著不譯的頁
 
     def test_footnote_and_leading_table_ignored(self):
-        # 腳註末尾的句號不算句子寫完；下一頁先排的表格和題注不算開頭（f8eeac73f437 第 8|9 頁就是這樣漏了半段）
+        # 腳註末尾的句號不算句子寫完；下一頁先排的表格和圖說不算開頭（f8eeac73f437 第 8|9 頁就是這樣漏了半段）
         write_pages(self.ws, {4: "3) SAIL-PIW Wang et al. (2023) preserves historical knowledge\n1https://example.org/data/.\n8",
                               5: "Table 1 Main results on three datasets.\nReplay 0.0616 0.0386\n4) PISA models continual recommendation through updates"})
         self.assertEqual(segments.seam_cost(self.ws.root, 4, 5), 2.0)

@@ -1,6 +1,6 @@
-"""将论文译文、原文、插图、划线与笔记导出为标准 EPUB 3.0（.epub）电子书。
+"""將論文譯文、原文、插圖、劃線與筆記匯出為標準 EPUB 3.0（.epub）電子書。
 
-公式随书保存为独立的 SVG 图片，无需在阅读器中运行脚本。
+公式隨書儲存為獨立的 SVG 圖片，無需在閱讀器中執行指令碼。
 """
 from __future__ import annotations
 
@@ -1009,7 +1009,7 @@ class _EpubBuilder:
         return asset
 
     def _text_for(self, key: str, default_zh: str = "", default_en: str = "") -> tuple[str, bool]:
-        """返回 (展示译文或原文, 是否仅有原文)。"""
+        """返回 (展示譯文或原文, 是否僅有原文)。"""
         edit = self.edits.get(key)
         if isinstance(edit, dict) and edit.get("zh") is not None:
             return str(edit["zh"]), False
@@ -1124,7 +1124,7 @@ class _EpubBuilder:
         return token_re.sub(lambda m: saved[int(m.group(1))], escaped)
 
     def _block_md(self, text: str, current_file: str) -> str:
-        """将多段 Markdown（论文笔记、AI 讨论等）转为严格合法的 XHTML 块。"""
+        """將多段 Markdown（論文筆記、AI 討論等）轉為嚴格合法的 XHTML 塊。"""
         raw = _strip_ctrl(str(text or "")).replace("\r\n", "\n").replace("\r", "\n")
         if not raw.strip():
             return ""
@@ -1744,7 +1744,7 @@ class _EpubBuilder:
         return "\n".join(parts)
 
     def _plan_chapters(self) -> tuple[list[tuple[_Chapter, list[dict]]], list[_TocEntry]]:
-        """把 blocks 按一级标题拆分为章节，同时建立跨章节链接索引与目录树。"""
+        """把 blocks 按一級標題拆分為章節，同時建立跨章節連結索引與目錄樹。"""
         blocks = list(self.blocks)
         if self.references and not any(b.get("type") == "references" for b in blocks):
             blocks.append({"id": "__references", "type": "references", "level": 1, "zh": tr("參考文獻"), "en": "References"})
@@ -1794,7 +1794,7 @@ class _EpubBuilder:
             if btype == "references":
                 self.ref_file = current_chap.filename
 
-            # 索引跨引用目标
+            # 索引跨引用目標
             if btype == "math" and b.get("tag") and bid:
                 self.xindex["eq"][str(b["tag"])] = bid
             elif btype == "table" and b.get("num") and bid:
@@ -2287,7 +2287,7 @@ class _EpubBuilder:
 
         out.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(out, "w") as zf:
-            # EPUB 3.0 规范要求 mimetype 必须是首个条目且不压缩（ZIP_STORED）
+            # EPUB 3.0 規範要求 mimetype 必須是首個條目且不壓縮（ZIP_STORED）
             mi = zipfile.ZipInfo("mimetype")
             mi.compress_type = zipfile.ZIP_STORED
             zf.writestr(mi, b"application/epub+zip")
@@ -2314,7 +2314,7 @@ class _EpubBuilder:
 
 
 def _find_quote(haystack: str, quote: str, prefix: str = "", suffix: str = "") -> int:
-    """在纯文本中定位划线 quote，必要时用 prefix / suffix 消歧。"""
+    """在純文字中定位劃線 quote，必要時用 prefix / suffix 消歧。"""
     if not quote:
         return -1
     positions: list[int] = []
@@ -2342,7 +2342,7 @@ def _find_quote(haystack: str, quote: str, prefix: str = "", suffix: str = "") -
 
 
 def build_epub(ws: Workspace, out: Path | None = None, lang: str | None = None, include_notes: bool = True) -> Path:
-    """将工作区中的论文导出为 EPUB 3.0 文件并返回输出路径。"""
+    """將工作區中的論文匯出為 EPUB 3.0 檔案並返回輸出路徑。"""
     builder = _EpubBuilder(ws, lang=lang, include_notes=include_notes)
     stem = re.sub(
         r'[\\/:*?"<>|]',

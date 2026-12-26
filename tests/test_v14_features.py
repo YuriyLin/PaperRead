@@ -167,6 +167,15 @@ class TestV14Features(unittest.TestCase):
         self.assertIn('/public/stickers/decorative/doodle-smiling-book.svg', html)
         self.assertIn('data:image/svg+xml;base64,', html)
 
+    def test_standalone_export_embeds_the_logo_and_is_traditional_chinese(self):
+        # An exported page is opened without the server, so nothing visible may point at /web/
+        ws, _ = self.lib.create_from_pdf(b"%PDF-1.4 export\n%%EOF", "export.pdf")
+        write_json_atomic(ws.root / "paper.json", {"id": ws.id, "meta": {"title_en": "Logo"}, "blocks": []})
+        html = export_build.build(ws, out=self.tmp / "logo.html", lang="zh-TW").read_text(encoding="utf-8")
+        self.assertRegex(html, r'<link rel="icon"[^>]*href="data:image/png;base64,')
+        self.assertNotIn('src="/web/paperread-mark.png"', html)
+        self.assertIn('<html lang="zh-TW"', html)
+
     def test_export_prerender_latex_formulas(self):
         ws, _ = self.lib.create_from_pdf(b"%PDF-1.4 export\n%%EOF", "export.pdf")
         write_json_atomic(ws.root / "paper.json", {
@@ -194,7 +203,7 @@ class TestV14Features(unittest.TestCase):
         out_mobile = self.tmp / "math-mobile.html"
         res_mobile = export_build.build(ws, out=out_mobile, mobile=True)
         html_mobile = res_mobile.read_text(encoding="utf-8")
-        self.assertNotIn('<article id="paper" lang="zh-CN">>', html_mobile)
+        self.assertNotIn('<article id="paper" lang="zh-TW">>', html_mobile)
 
         # Static article should have KaTeX rendered math for both inline and block formulas
         self.assertIn('class="katex"', html_mobile)

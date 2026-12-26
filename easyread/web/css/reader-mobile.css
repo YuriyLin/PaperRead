@@ -21,7 +21,7 @@ body.mobile-read #bar.bar-hidden { transform: translateY(-100%); }
 body.mobile-read .card .acts, body.mobile-read .card .kinds, body.mobile-read .card .dots, body.mobile-read .card .ask { display: none !important; }
 /* 返回按鈕抬高，別被閱讀 App 底部的工具條擋住 */
 body.mobile-read .jump-back { bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
-/* 字號：− 數字 + */
+/* 字級：− 數字 + */
 body.mobile-read #settings .fs-row { display: flex !important; justify-content: flex-start; align-items: center; gap: 8px; }
 body.mobile-read #settings .fs-row > span { width: auto; margin-right: auto; }
 body.mobile-read #settings .fs-row .btn { width: 40px; height: 34px; padding: 0; justify-content: center; font-size: 18px; }
@@ -32,6 +32,6 @@ body.mobile-read #settings .view-row-narrow .view-seg { display: flex; width: 10
 body.mobile-read #settings .view-row-narrow .view-seg > [data-view] { flex: 1; min-width: 0; padding: 0 6px; }
 body.mobile-read #settings .view-row-narrow [data-view="both"] { border-radius: 7px; padding-right: 6px; }
 body.mobile-read #toast button { white-space: nowrap; }
-/* 筆記預設展開；點段落右上角的數字收起（notes-open 在這裡當“收起”用） */
+/* 筆記預設展開；點段落右上角的數字收起（notes-open 在這裡當「收起」用） */
 body.mobile-read .blk > .inline-notes { display: block; }
 body.mobile-read .blk.notes-open > .inline-notes { display: none; }

@@ -91,7 +91,7 @@ function createEditor({ element, content, onChange, onSelection, onMathClick }) 
         event.preventDefault(); const position = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
         insertNoteImages(instance, files, position); return true;
       },
-      attributes: { class: 'pn-prose', role: 'textbox', 'aria-multiline': 'true', 'aria-label': PR.t('論文筆記富文字'), 'data-placeholder': PR.t('記錄核心論點、方法和你的思考。') } },
+      attributes: { class: 'pn-prose', role: 'textbox', 'aria-multiline': 'true', 'aria-label': PR.t('論文筆記格式化文字'), 'data-placeholder': PR.t('記錄核心論點、方法和你的思考。') } },
     onDestroy: () => { clearTimeout(compositionTimer); },
     onUpdate: ({ editor }) => publish(editor),
     onSelectionUpdate: ({ editor }) => { if (!composing && !editor.view.composing) onSelection(editor); },
@@ -119,7 +119,7 @@ function inline(node) {
   return html;
 }
 
-// 標題建立層級，段落和列表保留在所屬標題下；Markmap 負責佈局與互動。
+// 標題建立層級，段落和清單保留在所屬標題下；Markmap 負責版面與互動。
 function toMindMap(doc, title) {
   const ranges = new WeakMap();
   const containers = new Set(['paragraph', 'heading', 'codeBlock', 'blockquote', 'bulletList', 'orderedList', 'taskList', 'listItem', 'taskItem', 'table', 'tableRow', 'tableHeader', 'tableCell']);

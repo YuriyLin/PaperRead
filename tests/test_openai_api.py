@@ -1,4 +1,4 @@
-"""OpenAI 相容介面的兩種格式（chat / responses）、去掉 temperature 重試、模型列表。  python -m unittest tests.test_openai_api"""
+"""OpenAI 相容 API的兩種格式（chat / responses）、去掉 temperature 重試、模型清單。  python -m unittest tests.test_openai_api"""
 import json
 import tempfile
 import threading
@@ -140,12 +140,10 @@ class OpenAIApiTest(unittest.TestCase):
             settings_api.test_engine({"engine": "openai", "openai": {"preset": "gemini", "base_url": self.base, "api": "chat", "model": "m", "api_key": "••••"}})
             self.assertEqual(AUTH, ["Bearer saved-key"])
 
-    def test_qwen_choice_is_international_and_the_china_one_still_resolves(self):
-        by_id = {p["id"]: p for p in presets.PRESETS}
-        self.assertIn("qwen", presets.api_choices())
-        self.assertNotIn("dashscope", presets.api_choices())
-        self.assertIn("dashscope-intl.", by_id["qwen"]["base_url"])
-        self.assertIn("dashscope.aliyuncs.com", by_id["dashscope"]["base_url"])
+    def test_every_choice_is_a_preset_and_defaults_to_a_listed_model(self):
+        ids = [p["id"] for p in presets.PRESETS]
+        self.assertLessEqual(set(presets.api_choices()), set(ids))
+        self.assertFalse(set(presets.RETIRED) & set(ids))
         for p in presets.PRESETS:
             if p["models"]:
                 self.assertIn(p["model"], [m["id"] for m in p["models"]], p["id"])

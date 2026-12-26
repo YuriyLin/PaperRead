@@ -45,7 +45,7 @@ test("export includes Chinese quote for accepted smart highlights and legacy Eng
   assert.match(markdown, /「我們提出一個方法。」/);
   assert.match(markdown, /「它很快。」/);
   assert.match(markdown, /引用（中文譯文）/);
-  assert.match(markdown, /我的注記：\*\* 提出可介接不同前端的解碼器/);
+  assert.match(markdown, /我的註記：\*\* 提出可介接不同前端的解碼器/);
 });
 
 test("page-side AI explanations do not gain a quote from the export checkbox", () => {

@@ -1,10 +1,10 @@
-"""閱讀頁右側的“問 AI”：提示詞和流式輸出（回答一個字一個字流出來）。
+"""閱讀頁右側的「問 AI」：提示詞和流式輸出（回答一個字一個字流出來）。
 
 - 用哪個模型：chat_models.py（設定裡的一張短名單）。
 - 對話記錄：chat_store.py（每篇論文可以有多個對話）。
 - 上下文：論文標題、摘要、讀者指著的段落和前後幾段、讀者引用的幾處原文、術語表。
-  讀者的標記（按顏色分好的劃線、筆記、問題）只在問題提到“標紅的”“劃線”“筆記”時才帶上，
-  提到具體顏色就只帶那種顏色，所以可以問“我標紅的那些公式之間有什麼聯絡”。
+  讀者的標記（按顏色分好的劃線、筆記、問題）只在問題提到「標紅的」「劃線」「筆記」時才帶上，
+  提到具體顏色就只帶那種顏色，所以可以問「我標紅的那些公式之間有什麼聯絡」。
   Claude Code 還能自己 Read paper.json、reader.json 看全文和全部標記。
 """
 from __future__ import annotations
@@ -107,7 +107,7 @@ def _paper_context(ws: Workspace) -> str:
 
 
 def _marks(ws: Workspace, colors: set[str] | None = None) -> str:
-    """讀者的全部標記，按顏色分組；每處帶上所在段落的譯文（含 $TeX$），這樣問“紅色那些公式”也答得上。"""
+    """讀者的全部標記，按顏色分組；每處帶上所在段落的譯文（含 $TeX$），這樣問「紅色那些公式」也答得上。"""
     paper = ws.load("paper")
     blocks = {b.get("id"): b for b in paper.get("blocks", [])}
     order = {b.get("id"): i for i, b in enumerate(paper.get("blocks", []))}
@@ -149,7 +149,7 @@ MARK_WORDS = re.compile(r"[标標][红紅黄黃绿綠蓝藍记記了过過的出
 
 
 def wants_marks(text: str) -> tuple[bool, set[str] | None]:
-    """問題裡提到“標紅的”“劃線”“我的筆記”這類詞，才把讀者的標記帶上；提到具體顏色就只帶那幾種。"""
+    """問題裡提到「標紅的」「劃線」「我的筆記」這類詞，才把讀者的標記帶上；提到具體顏色就只帶那幾種。"""
     if not MARK_WORDS.search(text or ""):
         return False, None
     colors = set()
@@ -180,7 +180,7 @@ def prompt(ws: Workspace, messages: list[dict], anchor: str | None, quote: str, 
     ask = history[-1]["content"] if history else ""
     tool = ("需要檢視全文時，使用 Read 工具讀取目前目錄的 paper.json（blocks 裡是譯文和原文）；讀者的全部標記在 reader.json 的 notes 裡。\n"  # i18n-ok
             if engine == "claude"
-            else "需要核對原文細節時，可使用只讀命令（如 rg 或 jq）檢視目前論文目錄的 `paper.json` 與 `extract/page-*.txt`；不可修改檔案或執行其他用途的命令。\n"  # i18n-ok
+            else "需要核對原文細節時，可使用唯讀指令（如 rg 或 jq）檢視目前論文目錄的 `paper.json` 與 `extract/page-*.txt`；不可修改檔案或執行其他用途的指令。\n"  # i18n-ok
             if engine == "codex"
             else "")
     meta = ws.load("paper").get("meta") or {}
@@ -222,7 +222,7 @@ def receive_images(ws: Workspace, images, ecfg: dict) -> list[str]:
     if not isinstance(images, list) or len(images) > 4:
         raise ValueError(tr("每次最多貼上 4 張圖片"))
     if images and ecfg.get("engine") != "openai" and engines.image_mode(ecfg) == "text":
-        raise ValueError(tr("當前模型未啟用看圖，請選擇支援圖片的模型"))
+        raise ValueError(tr("目前模型未啟用看圖，請選擇支援圖片的模型"))
     from PIL import Image
     prepared, total = [], 0
     for data in images:
@@ -282,9 +282,9 @@ def stream(ecfg: dict, text: str, cwd: Path, cancel: threading.Event, on_model=N
     if images and e == "openai":
         ecfg["openai"]["vision"] = True  # Explicit attachments enable multimodal payloads for this request only.
     if images and engines.image_mode(ecfg) == "text":
-        raise engines.EngineError(tr("當前模型未啟用看圖，請選擇支援圖片的模型"))
+        raise engines.EngineError(tr("目前模型未啟用看圖，請選擇支援圖片的模型"))
     if images and engines.image_mode(ecfg) == "claude":
-        text += "\n\n讀者附上的圖片，請用讀圖工具檢視這些本地檔案：\n" + "\n".join(str(path) for path in images)  # i18n-ok
+        text += "\n\n讀者附上的圖片，請用讀圖工具檢視這些本機檔案：\n" + "\n".join(str(path) for path in images)  # i18n-ok
     try:
         if library_scope and e != "openai":
             ecfg.setdefault(e, {})["lean"] = True
@@ -305,7 +305,7 @@ def _stream_claude(c: dict, text: str, cwd: Path, cancel, on_model=None, meter=N
     這版 Claude Code 不認 --tools、還沒輸出任何字時，去掉它再問一次。"""
     exe = engines.claude_path(c)
     if not exe:
-        raise engines.EngineError(tr("找不到 Claude Code 命令（先裝好並登入 Claude Code）"))
+        raise engines.EngineError(tr("找不到 Claude Code 指令。請先安裝並登入 Claude Code。"))
     args = [exe, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
             "--allowedTools", "Read", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"]
     if c.get("model"):
@@ -361,13 +361,13 @@ def _stream_once(args: list[str], text: str, cwd: Path, cancel, on_model=None, m
                 if meter is not None:
                     meter.add(**usage.from_claude(ev, rate))
                 if ev.get("is_error"):
-                    raise engines.EngineError(tr("Claude Code 出錯：{detail}", detail=str(ev.get("result") or ev.get("subtype"))))
+                    raise engines.EngineError(tr("Claude Code 回報錯誤：{detail}", detail=str(ev.get("result") or ev.get("subtype"))))
                 if not got and ev.get("result"):
                     yield ev["result"]
                 return
         err = proc.stderr.read()[-400:]
         if not got:
-            raise engines.EngineError(err or tr("Claude Code 沒有輸出"))
+            raise engines.EngineError(err or tr("Claude Code 沒有輸出內容。"))
     finally:
         if proc.poll() is None:
             proc.kill()

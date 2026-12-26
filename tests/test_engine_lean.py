@@ -1,4 +1,4 @@
-"""翻譯時本機 CLI 只帶用得到的東西：Claude 只給 Read 工具，Codex 關掉使用者的 MCP 和用不到的功能；不認新引數時退回原樣。
+"""翻譯時本機 CLI 只帶用得到的東西：Claude 只給 Read 工具，Codex 關掉使用者的 MCP 和用不到的功能；不認新參數時退回原樣。
 python -m unittest tests.test_engine_lean"""
 import json
 import shutil

@@ -1,6 +1,6 @@
-/* 句子對齊：paper.json 的段落和列表項可以帶 sents（[[英文句尾, 譯文句尾], …]，按 JS 字串位置，最後一項是兩邊總長）。
+/* 句子對齊：paper.json 的段落和清單項可以帶 sents（[[英文句尾, 譯文句尾], …]，按 JS 字串位置，最後一項是兩邊總長）。
    有就把原文和譯文都切成一句一個 <span class="snt" data-s="i">，兩邊同號的句子互相對應；
-   沒有（舊論文、模型沒對上）、或者譯文被我改過（“我的修改”），就按整段對應。
+   沒有（舊論文、模型沒對上）、或者譯文被我改過（「我的修改」），就按整段對應。
    標註同步：一邊有劃線或筆記，另一邊對應的句子（沒有句子對應時是整段）標一道虛線或段邊色條，點它和點劃線一樣。 */
 (function (PR) {
   "use strict";
@@ -92,7 +92,7 @@
   };
 
   /* 點同步標記：和點劃線一樣（劃線彈改色選單，筆記和問題開啟編輯）。
-     整段的同步標記只有段邊那道色條能點，點段落其餘地方照常（出操作條、雙擊改譯文）；正在改這段時不攔 */
+     整段的同步標記只有段邊那道色條能點，點段落其餘地方照常（出操作條、按兩下改譯文）；正在改這段時不攔 */
   document.addEventListener("click", (e) => {
     const el = e.target.closest && e.target.closest("[data-mirror]");
     if (!el || e.target.closest("mark.hl, a, button, textarea") || el.querySelector("textarea") || getSelection().toString()) return;

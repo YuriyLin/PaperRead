@@ -1,4 +1,4 @@
-/* 思考強度：不單獨佔按鈕，放進模型選單裡一排小按鈕；選了以後模型按鈕上顯示“Opus 5.5 · 高”。只對當前對話生效。 */
+/* 思考強度：不單獨佔按鈕，放進模型選單裡一排小按鈕；選了以後模型按鈕上顯示「Opus 5.5 · 高」。只對目前對話生效。 */
 (function (PR) {
   "use strict";
   const names = () => ({ none: PR.t("不思考"), minimal: PR.t("最少"), low: PR.t("低"), medium: PR.t("中"), high: PR.t("高"), xhigh: PR.t("很高"), max: PR.t("最高"), ultra: PR.t("極限") });

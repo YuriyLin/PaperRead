@@ -16,7 +16,7 @@ test("typeSlider renders inline step buttons and unit-free numeric input", () =>
   };
   vm.runInNewContext(read("common/features.js"), { window: { PR }, matchMedia: () => ({ addEventListener() {} }) });
 
-  const html = PR.typeSlider("fs", "字號", " px", 21, PR.typeRanges.fs);
+  const html = PR.typeSlider("fs", "字級", " px", 21, PR.typeRanges.fs);
   assert.ok(html.includes('data-step="-1"'));
   assert.ok(html.includes('data-step="1"'));
   assert.ok(html.includes('data-rv="fs"'));

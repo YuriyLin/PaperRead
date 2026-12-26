@@ -1,17 +1,17 @@
 /* 側欄的分類樹，像編輯器的資源管理器：展開一個分類，先列子分類，再列直接放在裡面的論文（葉子行）。
    - 每行左邊一個固定寬度的箭頭槽，沒有子項的行也留空槽，同級的圖示、文字左邊對齊；每深一級縮排一格（categories.css）。
-   - 論文行：單擊在主列表裡選中並顯示詳情，雙擊開啟閱讀，右鍵和“⋯”用主列表同一套選單（PR.rowMenu），也能拖到別的分類上。
-   - 一個分類裡論文很多時先顯示 LIMIT 篇，最後一行“還有 N 篇”，點了顯示全部。
-   - 雙擊分類行切換摺疊（單擊還是篩選主列表，點箭頭只摺疊），在 sidebar.js 的單擊裡認第二下。
+   - 論文行：單擊在主清單裡選取並顯示詳情，按兩下開啟閱讀，右鍵和「⋯」用主清單同一套選單（PR.rowMenu），也能拖到別的分類上。
+   - 一個分類裡論文很多時先顯示 LIMIT 篇，最後一行「還有 N 篇」，點了顯示全部。
+   - 按兩下分類行切換摺疊（單擊還是篩選主清單，點箭頭只摺疊），在 sidebar.js 的單擊裡認第二下。
    要畫哪些行由 cat-tree.js 的 T.rows 定；分類行本身（改名、置頂、徽標）還是 sidebar.js 的 catRow 畫。 */
 (function (PR) {
   "use strict";
   const L = PR.lib, T = PR.catTree;
   const LIMIT = 50;
-  const full = new Set();  // 點過“還有 N 篇”的分類，這次開啟頁面裡一直顯示全部
+  const full = new Set();  // 點過「還有 N 篇」的分類，這次開啟頁面裡一直顯示全部
 
   /* 箭頭槽：有子項時放箭頭，沒有時空著佔位 */
-  PR.foldSlot = (kids, open) => '<span class="tw' + (kids ? " fold" + (open ? " open" : "") + '" data-fold title="' + PR.t("展開 / 收起") + '">' + PR.icon("chevron", "sm") : '">') + "</span>";
+  PR.foldSlot = (kids, open) => '<span class="tw' + (kids ? " fold" + (open ? " open" : "") + '" data-fold title="' + PR.t("展開／收合") + '">' + PR.icon("chevron", "sm") : '">') + "</span>";
   const lvl = (d) => ' style="--lvl:' + d + '"';
   const more = '<span class="more" data-more title="' + PR.t("更多") + '">' + PR.icon("more", "sm") + "</span>";
 
@@ -23,7 +23,7 @@
   }
   const moreRow = (c, n, d) => '<div class="srow tree show-all" data-all-in="' + PR.esc(c) + '"' + lvl(d) + ">" + PR.foldSlot(false) + '<span class="t">' + PR.t("還有 {n} 篇", { n }) + "</span></div>";
 
-  /* o.catRow(c, kids, open)、o.addRow(depth)：sidebar.js 給；o.skip(c)：隱藏、置頂的分類不畫；o.addUnder：正在它下面新建子分類，先展開 */
+  /* o.catRow(c, kids, open)、o.addRow(depth)：sidebar.js 給；o.skip(c)：隱藏、置頂的分類不畫；o.addUnder：正在它下面新增子分類，先展開 */
   PR.sideTreeHtml = function (cats, o) {
     const byTitle = (a, b) => PR.titles(a).short.localeCompare(PR.titles(b).short, PR.lang);
     const items = L.items.filter((i) => !i.archived && (i.tags || []).length).sort(byTitle);
@@ -35,7 +35,7 @@
     }).join("");
   };
 
-  /* L.select 不重畫側欄，這裡跟著改論文行的選中樣子 */
+  /* L.select 不重畫側欄，這裡跟著改論文行的選取樣子 */
   PR.markSideLeaf = (id) => PR.$$("#side .srow[data-leaf]").forEach((r) => r.classList.toggle("sel", r.dataset.leaf === id));
 
   const side = PR.$("#side");

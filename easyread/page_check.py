@@ -1,9 +1,9 @@
 """一批幾頁裡模型漏掉了某一頁：別的頁有內容，這一頁一個塊都沒有，原文卻有正文（#55）。
 
-以前整批只要有塊就整批記“已譯”，漏掉的那頁在文獻庫裡也算譯完，使用者看不出來。
+以前整批只要有塊就整批記「已譯」，漏掉的那頁在文獻庫裡也算譯完，使用者看不出來。
 現在逐頁核對：原頁正文在這批任何塊的英文裡都找不到，才算漏了。
 跨頁續文（上一頁那段接著寫到這頁）、模型把頁碼標錯的塊，原文都能在別的塊裡找到，不算漏。
-舊版本已經誤記成“已譯”的頁，repair_done 在文獻庫列表裡每篇查一次，把它們改回沒譯。
+舊版本已經誤記成「已譯」的頁，repair_done 在文獻庫清單裡每篇查一次，把它們改回沒譯。
 """
 from __future__ import annotations
 
@@ -100,7 +100,7 @@ def displaced_heading(ws: Workspace, batch: list[int], blocks: list[dict], *, op
             if not any(b.get("type") == "heading" and title in _letters(str(b.get("en") or "")) for b in preceding):
                 return n - 1
             # A short standalone sentence immediately above the heading is easy
-            # to drop with it, e.g. “Let's begin.” in the reported original.
+            # to drop with it, e.g. 「Let's begin.」 in the reported original.
             before = previous[:section.start()].rstrip().splitlines()
             if before and re.fullmatch(r"[A-Z][\w'’ -]{4,70}[.!?]", before[-1]):
                 line = _letters(before[-1])
@@ -113,7 +113,7 @@ def displaced_heading(ws: Workspace, batch: list[int], blocks: list[dict], *, op
 
 
 def missing_pages(ws: Workspace, batch: list[int], data: dict) -> list[int]:
-    """這批裡漏譯的頁。整批為空另有處理（continuation），這裡只管“有的頁有、有的頁沒有”，
+    """這批裡漏譯的頁。整批為空另有處理（continuation），這裡只管「有的頁有、有的頁沒有」，
     以及給了參考文獻標題塊、卻一條條目都沒給的參考文獻頁（條目丟了，正文鏈不過去）。"""
     blocks = data.get("blocks") or []
     refs = [b.get("page") or batch[0] for b in blocks if b.get("type") == "references"]

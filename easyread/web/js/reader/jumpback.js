@@ -1,12 +1,12 @@
-/* 跳轉後能回去：點引用 [n]、“公式 (4)”、目錄、筆記卡片這類跳到遠處時，記下原來的位置，
-   左下角出現“返回剛才讀的地方”；瀏覽器的後退（Alt+←、滑鼠側鍵、手機返回手勢）也能回去。跳了幾次就能回幾次。 */
+/* 跳轉後能回去：點引用 [n]、「公式 (4)」、目錄、筆記卡片這類跳到遠處時，記下原來的位置，
+   左下角出現「返回剛才讀的地方」；瀏覽器的後退（Alt+←、滑鼠側鍵、手機返回手勢）也能回去。跳了幾次就能回幾次。 */
 (function (PR) {
   "use strict";
   const stack = [], forward = [];
   let position = history.state?.easyreadBack || 0;
   let btn = null;
   let goBtn = null;
-  let hit = null;  // 剛才點的是哪一段（點了這段裡的 [n]、“公式 (4)”），回來時高亮的就是它
+  let hit = null;  // 剛才點的是哪一段（點了這段裡的 [n]、「公式 (4)」），回來時醒目提示的就是它
   document.addEventListener("pointerdown", (e) => {
     const b = e.target.closest && e.target.closest('#paper [id^="b-"]');
     hit = b ? { el: b, t: Date.now() } : null;
@@ -25,7 +25,7 @@
     stack.push({ id, targetId: target.id || "", off: el ? el.getBoundingClientRect().top : 0, y: scrollY, exact: !!from, origin: origin || null });
     if (stack.length > 30) stack.shift();
     try {
-      // 由閱讀器定位，避免瀏覽器在 popstate 後用舊的滾動位置覆蓋目標。
+      // 由閱讀器定位，避免瀏覽器在 popstate 後用舊的捲動位置覆蓋目標。
       history.scrollRestoration = "manual";
       history.pushState({ easyreadBack: position + 1 }, "", location.href);
       position++;
@@ -65,7 +65,7 @@
     if (!s) return;
     forward.push(s);
     const el = document.getElementById("b-" + s.id);
-    if (el && s.exact) {  // 知道是從哪段跳走的：把剛點的引用或該段放回螢幕中間並高亮
+    if (el && s.exact) {  // 知道是從哪段跳走的：把剛點的引用或該段放回螢幕中間並醒目提示
       const targetEl = s.origin?.isConnected && s.origin.getClientRects?.().length ? s.origin : el;
       PR.centerOn(targetEl);
       el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");

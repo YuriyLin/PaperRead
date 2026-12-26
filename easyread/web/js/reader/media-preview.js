@@ -33,11 +33,11 @@
   }
   function html(ref, compact) {
     const b = resolve(ref);
-    if (!b) return '<p class="media-empty">' + PR.t("這張圖表已變化或移除，請重新關聯") + "</p>" + (ref.page ? '<button class="btn sm" data-media-page="' + Number(ref.page) + '">' + PR.t("檢視原頁") + "</button>" : "");
+    if (!b) return '<p class="media-empty">' + PR.t("這張圖表已變更或移除，請重新關聯") + "</p>" + (ref.page ? '<button class="btn sm" data-media-page="' + Number(ref.page) + '">' + PR.t("檢視原頁") + "</button>" : "");
     let content;
     if (b.type === "table") content = tableHtml(b, compact);
     else if (b.src) content = '<div class="media-image"><img src="' + PR.esc(PR.imageUrl(b.src)) + '" alt="' + PR.esc(label(b)) + '" decoding="async"><span class="media-image-error" hidden>' + PR.t("圖片未能載入，請檢視原頁") + "</span></div>";
-    else content = '<p class="media-empty">' + PR.t("尚無影象，可檢視 PDF 原頁") + "</p>";
+    else content = '<p class="media-empty">' + PR.t("尚無影像，可查看 PDF 原頁") + "</p>";
     const cropBtn = b.type === "figure" && PR.store && PR.store.mode === "server" && PR.cropFigure
       ? '<button class="btn sm" data-media-crop="' + PR.esc(b.id) + '">' + PR.t("重新擷取圖片") + "</button>" : "";
     return '<div class="media-preview" data-media-block="' + PR.esc(b.id) + '">' + content +

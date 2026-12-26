@@ -396,7 +396,7 @@ class SmartAnnotationTests(unittest.TestCase):
         prompt_concise = smart_annotations._prompt("測試論文", "auto", "", sources, intensity="concise")
         self.assertIn("精簡模式", prompt_concise)
         self.assertIn("核心主張", prompt_concise)
-        self.assertIn("關鍵詞", prompt_concise)
+        self.assertIn("關鍵字", prompt_concise)
 
         prompt_detailed = smart_annotations._prompt("測試論文", "auto", "", sources, intensity="detailed")
         self.assertIn("詳細模式", prompt_detailed)

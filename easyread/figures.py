@@ -79,7 +79,7 @@ def normalize_figure(block: dict) -> None:
 def prepare_figures(root, blocks: list[dict], total_pages: int) -> None:
     """在合併鎖裡、最後一次 id 去重之後呼叫：有 box 的圖塊重新截圖。
     截不了（頁碼不對、框無效、截圖失敗）就清掉 src 和 box，留給原頁入口和 fill_later。沒 box 的塊不動。
-    abox 始終是當前 src 那張截圖實際用的框，閱讀頁按它佔原頁的比例給圖定寬。"""
+    abox 始終是目前 src 那張截圖實際用的框，閱讀頁按它佔原頁的比例給圖定寬。"""
     for block in blocks:
         if block.get("type") != "figure" or not block.get("box"):
             continue
@@ -114,7 +114,7 @@ def _pending(ws):
         if not box or not isinstance(page, int) or page < 1:
             continue
         x0, y0, x1, y1 = box
-        if x1 - x0 < 0.05 or y1 - y0 < 0.03:  # 只匹配到一行題注、沒撐開的框截出來沒用
+        if x1 - x0 < 0.05 or y1 - y0 < 0.03:  # 只匹配到一行圖說、沒撐開的框截出來沒用
             continue
         if src:
             try:
@@ -162,7 +162,7 @@ def fill(ws) -> int:
                     if b.get("src") and b["src"] != src:
                         stale.add(b["src"])
                     b["src"] = src
-                    b["abox"] = list(box)  # 截圖實際用的框（不含題注），前端按它佔原頁的比例定寬；box 仍是模型給的框
+                    b["abox"] = list(box)  # 截圖實際用的框（不含圖說），前端按它佔原頁的比例定寬；box 仍是模型給的框
                     count += 1
             return count
         count = ws.update("paper", apply)

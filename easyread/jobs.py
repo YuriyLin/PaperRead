@@ -1,5 +1,5 @@
-"""後臺任務：匯入後的渲染與整篇翻譯（一條佇列，狀態落在每篇的 job.json，重啟後接著做），
-以及“讓模型回答我的問題 / 重譯這段”這類小任務（另一條佇列，不用等整篇翻譯）。"""
+"""背景任務：匯入後的渲染與整篇翻譯（一條佇列，狀態落在每篇的 job.json，重啟後接著做），
+以及「讓模型回答我的問題 / 重譯這段」這類小任務（另一條佇列，不用等整篇翻譯）。"""
 from __future__ import annotations
 
 import queue
@@ -16,14 +16,14 @@ from .store import DataReadError, Workspace, now_iso
 
 
 def engine_for(cfg: dict, model: str | None) -> dict:
-    """匯入時選了“問 AI”名單裡的模型就用它，否則用設定裡的翻譯引擎。名單裡已經沒有這個模型了，也用翻譯引擎。"""
+    """匯入時選了「問 AI」名單裡的模型就用它，否則用設定裡的翻譯引擎。名單裡已經沒有這個模型了，也用翻譯引擎。"""
     m = next((x for x in chat_models.models(cfg) if x.get("id") == model), None) if model else None
     if not m:
         return cfg
     out, _ = chat_models.engine_cfg(cfg, model)
     o = cfg.get("openai") or {}
     if m["engine"] == "openai" and m.get("preset") == o.get("preset") and (m.get("model") or o.get("model")) == o.get("model"):
-        out["openai"]["vision"] = o.get("vision", False)  # 和翻譯引擎是同一個模型：沿用“模型能看圖”
+        out["openai"]["vision"] = o.get("vision", False)  # 和翻譯引擎是同一個模型：沿用「模型能看圖」
     return out
 
 
@@ -57,7 +57,7 @@ class Jobs:
                 sentence_pages=()):
         """pages=None：按 scope（all / body / range:A-B / first:N）翻譯還沒譯的頁。
         read：只讀原文，用模型把頁整理成段落、公式、表格，不翻譯；之後再翻譯時就地補中文。
-        model：用“問 AI”名單裡的哪個模型（匯入時選的）；空著用設定裡的翻譯引擎。
+        model：用「問 AI」名單裡的哪個模型（匯入時選的）；空著用設定裡的翻譯引擎。
         confirmed：只接受真正的 True；target：續跑時保留原任務的譯文語言。
         cap_check：pages 來自系統計劃而非使用者指定，仍檢查頁數上限並跳過已完成頁。"""
         target = langs.valid(target) if target else langs.of_paper((ws.load("paper") or {}).get("meta"))
@@ -121,7 +121,7 @@ class Jobs:
                 log.exception("Cannot resume task; unreadable data file: %s", e.path)
                 continue
             if job.get("state") in ("queued", "running"):
-                self._write(ws, state="queued", message=tr("排隊中（服務重啟後繼續）"))
+                self._write(ws, state="queued", message=tr("排隊中（服務重新啟動後繼續）"))
                 self.bulk.put(ws.id)
 
     def _bulk_loop(self):
@@ -150,13 +150,13 @@ class Jobs:
         try:
             self._run_bulk(ws, job, cancel)
         except Cancelled:
-            self._write(ws, state="cancelled", message=tr("已取消，已譯內容已保留"))
+            self._write(ws, state="cancelled", message=tr("已取消，已翻譯內容已保留"))
         except Exception as e:  # noqa: BLE001
             if cancel.is_set():  # 點了停止或模型呼叫被打斷：算已取消
-                self._write(ws, state="cancelled", message=tr("已取消，已譯內容已保留"))
+                self._write(ws, state="cancelled", message=tr("已取消，已翻譯內容已保留"))
                 return
             msg = str(e) if isinstance(e, (EngineError, KeyError, ValueError)) else f"{type(e).__name__}: {e}"
-            self._write(ws, state="error", message=tr("出錯了"), error=msg[:800])
+            self._write(ws, state="error", message=tr("發生錯誤。"), error=msg[:800])
             log.exception("後臺任務出錯 %s", pid)
             try:
                 translate.journal(ws, f"Stopped due to error: {msg[:500]}")
@@ -175,7 +175,7 @@ class Jobs:
         if cancel.is_set():
             raise Cancelled()
         if not ws.load("paper").get("meta", {}).get("pages"):
-            self._write(ws, state="running", message=tr("正在渲染原頁、抽取文字"))
+            self._write(ws, state="running", message=tr("正在產生原頁影像、擷取文字"))
             translate.prepare(ws)
         if cancel.is_set():
             raise Cancelled()
@@ -203,7 +203,7 @@ class Jobs:
 
         cap = cfg.get("page_cap", 60)
         if type(cap) is not int or cap < 0:
-            cap = 60  # 手改配置寫錯時仍按預設上限保護，不把錯誤值當作不限。
+            cap = 60  # 手改設定寫錯時仍按預設上限保護，不把錯誤值當作不限。
         check_cap = job.get("cap_check") or (not planned and (job.get("scope") or "all") in ("all", "body"))
         if cap > 0 and len(pages) > cap and check_cap and job.get("confirmed") is not True:
             with self.lock:
@@ -239,7 +239,7 @@ class Jobs:
             count = len(failed) - len(boundaries)
             message = []
             if count:
-                message.append(tr("{n} 頁沒整理成功", n=count) if read else tr("{n} 頁沒譯成功", n=count))
+                message.append(tr("{n} 頁整理失敗", n=count) if read else tr("{n} 頁翻譯失敗", n=count))
             if boundaries:
                 message.append(tr("{n} 處跨頁句待補", n=len(boundaries)))
             self._write(ws, state="partial", failed={str(k): v for k, v in failed.items()}, boundary_failed=boundaries,

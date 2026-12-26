@@ -9,10 +9,10 @@
     const wrap = document.createElement("div");
     wrap.className = "dialog-backdrop open crop-backdrop";
     wrap.innerHTML = '<div class="dialog crop-dialog" role="dialog" aria-modal="true" aria-labelledby="cropTitle">' +
-      '<h2 id="cropTitle">' + PR.t("重新擷取圖片") + '</h2><p class="hint">' + PR.t("在原頁上拖出圖片範圍，儲存後替換當前圖片；題注保持不變。") + '</p>' +
+      '<h2 id="cropTitle">' + PR.t("重新擷取圖片") + '</h2><p class="hint">' + PR.t("在原頁上拖曳出圖片範圍，儲存後會取代目前圖片；圖說保持不變。") + '</p>' +
       '<label class="field"><span>' + PR.t("原文頁碼") + '</span><select class="input" id="cropPage">' + pages.map(p => '<option value="' + p.n + '"' + (p.n === block.page ? ' selected' : '') + '>' + p.n + '</option>').join("") + '</select></label>' +
-      '<div class="crop-scroll"><div class="crop-stage"><img draggable="false" alt="' + PR.t("在原頁上拖動選擇截圖範圍") + '"><div class="crop-box"></div></div></div>' +
-      '<p class="hint crop-status" role="status"></p><div class="actions">' + (block.manual_crop ? '<button class="btn" data-crop="reset">' + PR.t("恢復自動截圖") + '</button>' : '') +
+      '<div class="crop-scroll"><div class="crop-stage"><img draggable="false" alt="' + PR.t("在原頁上拖曳選擇截圖範圍") + '"><div class="crop-box"></div></div></div>' +
+      '<p class="hint crop-status" role="status"></p><div class="actions">' + (block.manual_crop ? '<button class="btn" data-crop="reset">' + PR.t("還原自動截圖") + '</button>' : '') +
       '<button class="btn" data-crop="close">' + PR.t("取消") + '</button><button class="btn primary" data-crop="save">' + PR.t("儲存截圖") + '</button></div></div>';
     document.body.append(wrap);
     const img = wrap.querySelector("img"), stage = wrap.querySelector(".crop-stage"), mark = wrap.querySelector(".crop-box");
@@ -27,7 +27,7 @@
       loaded = false; draw(); status.textContent = PR.t("正在載入原頁…");
       img.src = PR.imageUrl(pages.find(p => p.n === +select.value).img);
     };
-    img.onload = () => { loaded = true; status.textContent = PR.t("可以重新拖動選擇範圍"); draw(); };
+    img.onload = () => { loaded = true; status.textContent = PR.t("可以重新拖曳選擇範圍"); draw(); };
     img.onerror = () => { loaded = false; status.textContent = PR.t("原頁載入失敗，請稍後重試"); draw(); };
     select.onchange = () => { box = null; load(); };
     const point = e => { const r = stage.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX-r.left)/r.width)), Math.max(0, Math.min(1, (e.clientY-r.top)/r.height))]; };

@@ -1,9 +1,9 @@
-"""OpenAI 相容介面：兩種格式都支援。
+"""OpenAI 相容 API：兩種格式都支援。
 
-- chat：POST {base}/chat/completions，幾乎所有服務商都支援（DeepSeek、智譜、Ollama……）。
-- responses：POST {base}/responses，OpenAI 新介面；DeepSeek 等也已支援。中轉站只開了這個時選它。
+- chat：POST {base}/chat/completions，幾乎所有服務商都支援（OpenAI、DeepSeek、Ollama……）。
+- responses：POST {base}/responses，OpenAI 新版 API；DeepSeek 等也已支援。中繼服務只開了這個時選它。
 
-另外 models() 讀 {base}/models，給設定頁“獲取模型列表”用。
+另外 models() 讀 {base}/models，給設定頁「載入可用模型」用。
 """
 from __future__ import annotations
 
@@ -27,15 +27,15 @@ from .engines import Cancelled, EngineError, OutputLimitReached, QuotaExhausted
 from .i18n import tr
 
 def api_kinds() -> list[tuple[str, str]]:
-    return [("chat", tr("Chat Completions（通用）")), ("responses", tr("Responses（OpenAI 新介面）"))]
+    return [("chat", tr("Chat Completions（通用）")), ("responses", tr("Responses（OpenAI 新版 API）"))]
 
 
 def _hint(code: int) -> str:
-    return {401: tr("（Key 不對或過期了）"), 402: tr("（餘額不足）"), 403: tr("（沒有許可權用這個模型）"),
-            404: tr("（地址、模型名或介面格式不對）"), 429: tr("（被限流了，稍後重試或換個模型）")}.get(code, "")
+    return {401: tr("（API Key 錯誤或已過期）"), 402: tr("（API 餘額不足）"), 403: tr("（目前的 API Key 無權使用此模型）"),
+            404: tr("（請確認 API 位址、模型名稱與 API 格式）"), 429: tr("（服務暫時限制呼叫頻率，請稍後重試或改用其他模型）")}.get(code, "")
 
 
-_SESSION = f"easyread-{uuid.uuid4()}"  # 每次啟動一個，整個程序內不變
+_SESSION = f"easyread-{uuid.uuid4()}"  # 每次啟動一個，整個行程內不變
 
 
 def kind(o: dict) -> str:
@@ -45,7 +45,7 @@ def kind(o: dict) -> str:
 def _base(o: dict) -> str:
     base = (o.get("base_url") or "").strip().rstrip("/")
     if not base or not o.get("model"):
-        raise EngineError(tr("API 沒填地址或模型（設定 → 模型）"))
+        raise EngineError(tr("尚未填寫 API 位址或模型（設定 → 模型）"))
     return base
 
 
@@ -92,7 +92,7 @@ def _body(o: dict, prompt: str, images: list[Path], stream: bool, temperature: f
     if stream:
         body["stream"] = True
         if kind(o) == "chat":
-            body["stream_options"] = {"include_usage": True}  # 最後一塊帶上 token 用量；不認這個引數的介面會去掉再發
+            body["stream_options"] = {"include_usage": True}  # 最後一塊帶上 token 用量；不支援這個參數的 API會去掉再發
     return body
 
 
@@ -148,7 +148,7 @@ def _message(detail: str) -> str:
 def _http_error(e: urllib.error.HTTPError) -> EngineError:
     if _daily_quota(e):
         return QuotaExhausted(tr("今天的 API 額度用完了，請換一個模型，或等額度重設後再繼續。服務商回覆：{detail}", detail=_message(getattr(e, "detail", ""))))
-    return EngineError(tr("介面返回 {code}{hint}：{detail}", code=e.code, hint=_hint(e.code), detail=_message(getattr(e, "detail", ""))))
+    return EngineError(tr("API 回應錯誤（HTTP {code}）{hint}：{detail}", code=e.code, hint=_hint(e.code), detail=_message(getattr(e, "detail", ""))))
 
 
 # ---------- 一次拿到整段（翻譯用） ----------
@@ -171,7 +171,7 @@ def complete(o: dict, prompt: str, images: list[Path], cancel=None, meter=None, 
             if attempt < min(2, attempts - 1):
                 _sleep(5, cancel)
                 continue
-            raise EngineError(tr("連不上介面：{err}", err=e))
+            raise EngineError(tr("無法連線到 API：{err}", err=e))
     if meter is not None and isinstance(res, dict):
         meter.add(**usage.from_openai(res), actual_model=res.get("model"))
     return _responses_text(res) if kind(o) == "responses" else _chat_text(res)
@@ -206,17 +206,17 @@ def _chat_text(res) -> str:
         choice = res["choices"][0]
         text = choice["message"]["content"] or ""
     except (KeyError, IndexError, TypeError):
-        raise EngineError(tr("介面返回格式不對：{res}", res=str(res)[:300]))
+        raise EngineError(tr("API 回應格式不正確：{res}", res=str(res)[:300]))
     _check_finish(choice.get("finish_reason"))
     return text
 
 
 def _responses_text(res) -> str:
     if not isinstance(res, dict):
-        raise EngineError(tr("介面返回格式不對：{res}", res=str(res)[:300]))
+        raise EngineError(tr("API 回應格式不正確：{res}", res=str(res)[:300]))
     _check_response_status(res)
     if "output" not in res:
-        raise EngineError(tr("介面返回格式不對：{res}", res=str(res)[:300]))
+        raise EngineError(tr("API 回應格式不正確：{res}", res=str(res)[:300]))
     return "".join(c.get("text") or "" for item in res["output"] if item.get("type") == "message"
                    for c in item.get("content") or [] if c.get("type") == "output_text")
 
@@ -239,9 +239,9 @@ def _check_response_status(res: dict) -> None:
         reason = (res.get("incomplete_details") or {}).get("reason")
         if reason == "max_output_tokens":
             raise _truncated()
-        raise EngineError(tr("模型未完成回答：{reason}", reason=reason or tr("介面沒有提供原因")))
+        raise EngineError(tr("模型尚未完成回答：{reason}", reason=reason or tr("API 未提供錯誤原因。")))
     if res.get("status") == "failed":
-        raise EngineError(tr("介面返回出錯：{err}", err=res.get("error")))
+        raise EngineError(tr("API 回報錯誤：{err}", err=res.get("error")))
 
 
 def _retry_after(value: str | None, default: float) -> float:
@@ -276,7 +276,7 @@ def stream(o: dict, text: str, cancel, meter=None, images: list[Path] | None = N
     except urllib.error.HTTPError as e:
         raise _http_error(e)
     except Exception as e:  # noqa: BLE001
-        raise EngineError(tr("連不上介面：{err}", err=e))
+        raise EngineError(tr("無法連線到 API：{err}", err=e))
     with r:
         if cancel.is_set():
             raise Cancelled()
@@ -302,7 +302,7 @@ def _payload(data: list[str]):
 
 def _events(r, cancel) -> Iterator[dict | None]:
     """按空行分隔 SSE 事件，同一事件的多個 data 行要合起來解析；[DONE] 給 None。
-    有的中轉介面事件之間只隔一個換行，或者最後一條後面沒有空行就斷開：
+    有的中繼 API事件之間只隔一個換行，或者最後一條後面沒有空行就斷開：
     已攢下的 data 本身就是完整 JSON 時，碰到下一行 data 或連線結束也照樣交出去。"""
     data = []
     for raw in r:
@@ -337,9 +337,9 @@ def _events(r, cancel) -> Iterator[dict | None]:
 
 def _check_event(ev) -> dict:
     if ev is _PARTIAL:
-        raise EngineError(tr("介面返回的流資料不是有效 JSON"))
+        raise EngineError(tr("API 串流資料不是有效 JSON。"))
     if not isinstance(ev, dict):
-        raise EngineError(tr("介面返回的流資料格式不對"))
+        raise EngineError(tr("API 串流資料格式不正確。"))
     return ev
 
 
@@ -349,7 +349,7 @@ def _chat_pieces(r, cancel, meter=None) -> Iterator[str]:
         if ev is None:
             return
         if ev.get("error"):
-            raise EngineError(tr("介面返回出錯：{err}", err=ev["error"]))
+            raise EngineError(tr("API 回報錯誤：{err}", err=ev["error"]))
         if ev.get("usage") and meter is not None:
             meter.add(**usage.from_openai(ev))
         choice = (ev.get("choices") or [{}])[0]
@@ -357,7 +357,7 @@ def _chat_pieces(r, cancel, meter=None) -> Iterator[str]:
         finished = finished or bool(choice.get("finish_reason"))
         yield (choice.get("delta") or {}).get("content") or ""
     if not finished:
-        raise EngineError(tr("介面連線提前結束，回答未完成，請重試。"))
+        raise EngineError(tr("API 連線中斷，回答尚未完成，請重試。"))
 
 
 def _responses_pieces(r, cancel, meter=None) -> Iterator[str]:
@@ -375,8 +375,8 @@ def _responses_pieces(r, cancel, meter=None) -> Iterator[str]:
             yield ev.get("delta") or ""
         elif t == "error":
             err = (ev.get("response") or {}).get("error") or ev.get("error") or ev.get("message")
-            raise EngineError(tr("介面返回出錯：{err}", err=err))
-    raise EngineError(tr("介面連線提前結束，回答未完成，請重試。"))
+            raise EngineError(tr("API 回報錯誤：{err}", err=err))
+    raise EngineError(tr("API 連線中斷，回答尚未完成，請重試。"))
 
 
 def _strip_think(pieces: Iterator[str]) -> Iterator[str]:
@@ -405,12 +405,12 @@ def _strip_think(pieces: Iterator[str]) -> Iterator[str]:
         yield pending
 
 
-# ---------- 模型列表 ----------
+# ---------- 模型清單 ----------
 def models(o: dict) -> list[str]:
     """GET {base}/models，返回模型名（排好序）。"""
     base = (o.get("base_url") or "").strip().rstrip("/")
     if not base:
-        raise EngineError(tr("先填介面地址"))
+        raise EngineError(tr("請先填寫 API 位址"))
     path = "/models?limit=1000" if urlparse(base).hostname == "api.anthropic.com" else "/models"  # Anthropic 預設一頁只給 20 個
     req = urllib.request.Request(base + path, headers=_headers(o))
     try:
@@ -423,9 +423,9 @@ def models(o: dict) -> list[str]:
             raise EngineError(tr("這個服務需要 API Key，請先填寫"))
         raise _http_error(e)
     except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
-        raise EngineError(tr("連不上介面：{err}", err=e))
+        raise EngineError(tr("無法連線到 API：{err}", err=e))
     except json.JSONDecodeError:
-        raise EngineError(tr("這個地址不提供模型列表，手填模型名"))
+        raise EngineError(tr("這個位址不提供模型清單，請自行輸入模型名稱"))
     items = res.get("data") if isinstance(res, dict) else res
     if not isinstance(items, list):  # Gemini 的舊格式是 {"models": [...]}
         items = (res or {}).get("models") or []

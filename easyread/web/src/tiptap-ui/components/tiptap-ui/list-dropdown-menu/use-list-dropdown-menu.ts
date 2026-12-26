@@ -50,17 +50,17 @@ export interface ListOption {
 
 export const listOptions: ListOption[] = [
   {
-    label: window.PR.t("无序列表"),
+    label: window.PR.t("項目符號清單"),
     type: "bulletList",
     icon: ListIcon,
   },
   {
-    label: window.PR.t("有序列表"),
+    label: window.PR.t("編號清單"),
     type: "orderedList",
     icon: ListOrderedIcon,
   },
   {
-    label: window.PR.t("待办列表"),
+    label: window.PR.t("待辦清單"),
     type: "taskList",
     icon: ListTodoIcon,
   },

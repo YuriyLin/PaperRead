@@ -3,7 +3,7 @@
   "use strict";
   const S = PR.state;
   const KINDS = [
-    ["paper", PR.t("論文筆記（整篇的感悟）")], ["note", PR.t("我的筆記")], ["highlight", PR.t("我的劃線")], ["question", PR.t("我的問題")],
+    ["paper", PR.t("論文筆記（整篇心得）")], ["note", PR.t("我的筆記")], ["highlight", PR.t("我的劃線")], ["question", PR.t("我的問題")],
     ["ai", PR.t("AI 的回答和解釋（頁邊）")], ["chat", PR.t("問 AI 的對話記錄")], ["mindmap", PR.t("論文心智圖")],
     ["deep_analysis", PR.t("論文深度剖析")],
     ["quote", PR.t("每條附上原文引用")],

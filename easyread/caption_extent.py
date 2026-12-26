@@ -1,6 +1,6 @@
 """圖和表的原頁範圍：題註定位之後，往外擴到整張圖或整張表。
 
-圖優先用 PDF 圖形邊界（figure_geometry），表格和認不出圖形的圖按題注所在欄估算。
+圖優先用 PDF 圖形邊界（figure_geometry），表格和認不出圖形的圖按圖說所在欄估算。
 欄和重疊判斷的小工具 pdfwork 截重疊、補公式框時也用。"""
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def page_locs(layout: dict, page: int) -> list[dict]:
 
 
 def extend_captioned(blocks: list[dict], layout: dict, root: Path | None = None, stream=None):
-    """圖優先用 PDF 圖形邊界（模型給的框只用來認圖）；認不出時用模型的框，沒有框再按題注所在欄估算。"""
+    """圖優先用 PDF 圖形邊界（模型給的框只用來認圖）；認不出時用模型的框，沒有框再按圖說所在欄估算。"""
     from .figure_geometry import locate_figures
     from . import numbered_listings
     visual = locate_figures(root, blocks, layout) if root else {}
@@ -63,7 +63,7 @@ def extend_captioned(blocks: list[dict], layout: dict, root: Path | None = None,
         col = column(others, loc["box"])
         if col:
             x0, x1 = col
-        elif x1 - x0 < 0.45 and abs((x0 + x1) / 2 - 0.5) > 0.1:  # 窄題注偏在一側：正文繞排的小表/小圖
+        elif x1 - x0 < 0.45 and abs((x0 + x1) / 2 - 0.5) > 0.1:  # 窄圖說偏在一側：正文繞排的小表/小圖
             x0, x1 = max(0.05, x0 - 0.02), min(0.95, x1 + 0.02)
         else:
             x0, x1 = min(x0, 0.15), max(x1, 0.85)
@@ -75,5 +75,5 @@ def extend_captioned(blocks: list[dict], layout: dict, root: Path | None = None,
             below = [b[1] for b in same_col if b[1] > y1]
             y1 = min(below) - 0.005 if below else 0.92
         loc["box"] = [x0, round(y0, 4), x1, round(y1, 4)]
-        loc.pop("boxes", None)  # 圖表框要包含影象本身，按題注擴充套件後用整個區域。
+        loc.pop("boxes", None)  # 圖表框要包含影像本身，按圖說擴充套件後用整個區域。
         loc["src"] = "caption"  # 撐過的框旁邊常有繞排正文，後面截重疊時不能再截它

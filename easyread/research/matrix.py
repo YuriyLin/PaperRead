@@ -169,7 +169,7 @@ def _report_prompt(papers: list[dict], cards: list[str], dims: list[str], focus:
             "行文須採用正式學術研究語氣（如『依目前擷取段落』『論文未提及』），嚴禁出現「資料卡」「卡片」「這張卡」「P2 卡片未見」「這是我的推論」「（我的判斷）」等字眼。"
             "作者明示結果與 AI 綜合推論須清楚區分：需要標示推論時請使用精簡標籤 `[AI 推論]`，不要使用口語括號自稱。"
             "引用錨點格式嚴格規定：每個重要主張下方只輸出精簡標準錨點（例如 `[P1 · 第 4 頁 #p4-1]` 或 `[P1 | 頁 4 | p4-1]`），"
-            "嚴禁將英文原文摘錄塞進同一組中括號內；若確需補充原文句供核對，請置於獨立縮排引用塊 `> 原文：...`。"
+            "嚴禁將英文原文摘錄塞進同一組中括號內；若確需補充原文句供核對，請置於獨立縮排引用區塊 `> 原文：...`。"
             "請依序輸出章節：`## 比較範圍`（1–2 句精煉交代研究主題與對照維度）、`## 論文對照表`（Markdown 表格對齊各篇與維度）、`## 主要異同與評估條件`、"
             "`## 限制與未解問題`（確實整理出跨論文共通或個別限制 1–3 點；若各篇均無額外限制且已於表格說明，請直接省略此小節，嚴禁輸出「見上方對照表與來源標記」等空泛佔位句）、"
             "`## 候選研究問題`（於章節開頭一句話說明「以下問題依目前文獻對照提出，尚待後續實證驗證」，再列 2–4 個問題與依據，勿在每題結尾重複加註「（待驗證）」或替使用者代寫實驗設計）。"
@@ -649,7 +649,7 @@ def generate_report(library, matrix_id: str, *, focus: str = "", model: str = ""
     if not matrix:
         raise ValueError(tr("找不到指定的文獻矩陣。"))
     if len(matrix["paper_ids"]) < 2:
-        raise ValueError(tr("至少需要 2 篇論文才能生成跨論文綜述報告。"))
+        raise ValueError(tr("至少需要 2 篇論文才能產生跨論文綜述報告。"))
     if not matrix["columns"]:
         raise ValueError(tr("矩陣至少需要 1 個比較維度。"))
 
@@ -663,10 +663,10 @@ def generate_report(library, matrix_id: str, *, focus: str = "", model: str = ""
 
     available = [(pid, ws) for pid in matrix["paper_ids"] if (ws := library.ws(pid))]
     if len(available) < 2:
-        raise ValueError(tr("矩陣中仍在文獻庫的論文不足 2 篇，無法生成跨論文綜述報告。"))
+        raise ValueError(tr("矩陣中仍在文獻庫的論文不足 2 篇，無法產生跨論文綜述報告。"))
     if not any(str((((matrix["cells"].get(pid) or {}).get(c["id"])) or {}).get("value") or "").strip()
                for pid, _ in available for c in matrix["columns"]):
-        raise ValueError(tr("矩陣還沒有任何內容，請先補齊資料格再生成綜述報告。"))
+        raise ValueError(tr("矩陣還沒有任何內容，請先補齊資料格再產生綜述報告。"))
 
     papers_meta = []
     cards = []
@@ -702,7 +702,7 @@ def generate_report(library, matrix_id: str, *, focus: str = "", model: str = ""
         meter = usage.Meter(model_cfg.get("engine", ""))
         with tempfile.TemporaryDirectory(prefix="paperread-matrix-report-", ignore_cleanup_errors=True) as workdir:
             cwd = Path(workdir)
-            _safe_report(report, "synthesizing", 0, 2, tr("正在依據文獻矩陣生成跨論文綜述報告…"), stage_label=tr("生成綜述報告"))
+            _safe_report(report, "synthesizing", 0, 2, tr("正在依據文獻矩陣產生跨論文綜述報告…"), stage_label=tr("產生綜述報告"))
             prompt = _report_prompt(papers_meta, cards, dims, effective_focus)
             markdown = _call(model_cfg, prompt, cwd, cancel, meter)
             markdown = re.sub(r"\A---\s*\n.*?\n---\s*\n", "", markdown, flags=re.S).strip()
@@ -757,7 +757,7 @@ def generate_report(library, matrix_id: str, *, focus: str = "", model: str = ""
         key=f"matrix-report:{matrix_id}",
         title=task_title,
         matrix_id=matrix_id,
-        stage_label=tr("由矩陣生成綜述報告"),
+        stage_label=tr("由矩陣產生綜述報告"),
         data_scope=tr("{papers} 篇論文 / {dims} 個維度", papers=len(papers_meta), dims=len(dims)),
     )
     return {"task": task}

@@ -31,7 +31,7 @@ label.check input { accent-color: var(--accent); width: 15px; height: 15px; marg
 .ok-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); vertical-align: middle; margin-left: 2px; }
 
 /* 分頁外殼 */
-/* 每一頁都一樣大：高度固定，內容多了在中間滾動 */
+/* 每一頁都一樣大：高度固定，內容多了在中間捲動 */
 #settingsDlg .dialog { width: min(760px, 95vw); height: min(720px, 90vh); max-height: none; padding: 0; display: flex; flex-direction: column; }
 .set-head { display: flex; align-items: flex-end; gap: 22px; padding: 14px 24px 0; border-bottom: 1px solid var(--rule); flex: none; }
 .set-head h2 { margin: 0 0 -1px; height: 40px; line-height: 38px; font-size: 20px; }  /* 和右邊的分頁按鈕同高、同一條底線 */
@@ -97,7 +97,7 @@ label.check input { accent-color: var(--accent); width: 15px; height: 15px; marg
 .set-h { font-size: 12px; font-weight: 500; letter-spacing: .1em; color: var(--ink-3); margin: 16px 0 6px; }
 .set-h:first-of-type { margin-top: 4px; }
 .cm-row .input { flex: 1; height: 30px; }
-/* 設定 → 側邊欄 */
+/* 設定 → 側欄 */
 .sb-list { display: grid; margin-bottom: 6px; }
 .sb-row { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 2px; border-bottom: 1px solid var(--rule); }
 .sb-row .input { flex: 1; height: 30px; }
@@ -111,7 +111,7 @@ label.check input { accent-color: var(--accent); width: 15px; height: 15px; marg
 .sb-pin.on { color: var(--accent); background: var(--accent-soft-2); }
 .sb-row .switch { margin-left: 6px; }
 
-/* 問 AI：名單裡的模型做成和“翻譯”頁一樣的卡片（settings-chat.js） */
+/* 問 AI：名單裡的模型做成和「翻譯」頁一樣的卡片（settings-chat.js） */
 .mc-cards { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 .mc-cards .mc { position: relative; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--rule-2); font-size: 12.5px; color: var(--ink-3); line-height: 1.55; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
 .mc-cards .mc b { display: block; font-size: 13.5px; color: var(--ink); margin-bottom: 3px; font-weight: 600; padding-right: 22px; }

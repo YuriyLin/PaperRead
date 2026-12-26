@@ -1,4 +1,4 @@
-"""真實 PDF 影象物件和向量路徑的定位迴歸，不依賴翻譯模型。"""
+"""真實 PDF 影像物件和向量路徑的定位回歸，不依賴翻譯模型。"""
 import tempfile
 import unittest
 from pathlib import Path
@@ -158,7 +158,7 @@ class FigureGeometryTest(unittest.TestCase):
         self.assertLess(layout["fig"]["box"][2], .5)
 
     def test_white_background_rect_does_not_pull_body_text_below_caption(self):
-        # 白色背景矩形一直鋪到題注下面的正文：頁面上看不見，不能把圖框撐下去。
+        # 白色背景矩形一直鋪到圖說下面的正文：頁面上看不見，不能把圖框撐下去。
         layout = {"fig": loc([.1, .32, .9, .36]), "body": loc([.1, .42, .9, .85])}
         self.extend([{"id": "fig", "type": "figure"}], layout, images=[[.3, .12, .7, .3]],
                     fills=[([.2, .1, .8, .9], 1)], words=[("body", .1, .45)])
@@ -212,7 +212,7 @@ class FigureGeometryTest(unittest.TestCase):
         self.assertGreater(layout["fig"]["box"][0], .28)
 
     def test_labels_below_caption_do_not_extend_box(self):
-        # 題注在圖正下方：連到題注下面的文字（正文沒定位上時）不能把框往下撐。
+        # 圖說在圖正下方：連到圖說下面的文字（正文沒定位上時）不能把框往下撐。
         layout = {"fig": loc([.1, .62, .9, .66])}
         self.extend([{"id": "fig", "type": "figure"}], layout, images=[[.1, .3, .9, .6]],
                     words=[("axis", .02, .625), ("more", .02, .655), ("text", .02, .685)])

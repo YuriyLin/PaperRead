@@ -63,9 +63,9 @@
     const ask = d.kind !== "highlight" && d.body && PR.canChat && PR.canChat() && PR.feature("chat")
       ? '<button data-a="ask" class="ask"' + (asking ? " disabled" : "") + ">" + (asking ? '<span class="spin"></span> ' + PR.t("正在回答") : PR.icon("sparkle", "sm") + askLabel) + "</button>" : "";
     const body = editing
-      ? '<textarea placeholder="' + (d.kind === "question" ? PR.t("想問什麼？可以點“讓模型回答”，也可以留給下次和 agent 討論") : PR.t("寫下你的理解、疑問或聯想…（支援 $公式$、**粗體**）")) + '">' + PR.esc(d.body || "") + "</textarea>" +
+      ? '<textarea placeholder="' + (d.kind === "question" ? PR.t("想問什麼？可以點「讓模型回答」，也可以留給下次和 agent 討論") : PR.t("寫下你的理解、疑問或聯想…（支援 $公式$、**粗體**）")) + '">' + PR.esc(d.body || "") + "</textarea>" +
         '<div class="kinds"><button data-k="note" class="' + (d.kind !== "question" ? "on" : "") + '">' + PR.t("筆記") + '</button><button data-k="question" class="' + (d.kind === "question" ? "on" : "") + '">' + PR.t("問題") + "</button>" +
-        colorDots(d) + '<span class="hint">' + PR.t("自動儲存 · Esc 收起") + "</span></div>"
+        colorDots(d) + '<span class="hint">' + PR.t("自動儲存 · Esc 收合") + "</span></div>"
       : '<div class="body">' + PR.mdBlocks(d.body) + "</div>" + (ask ? '<div class="ask-row">' + ask + "</div>" : "") +
         '<div class="acts"><button data-a="edit">' + PR.t("編輯") + '</button><button data-a="kind">' + (d.kind === "question" ? PR.t("改成筆記") : PR.t("改成問題")) + '</button><button data-a="del">' + PR.t("刪除") + "</button></div>";
     return '<div class="card mine' + sideClass + (d.ai_generated ? " ai-generated" : "") + (editing ? " editing" : "") + (d.color ? " c-" + d.color : "") + '" data-note="' + PR.esc(d.id) + '" data-anchor="' + PR.esc(item.anchor) + '">' +
@@ -123,10 +123,10 @@
   function prepCard(card) {
     const body = card.querySelector(".body");
     const id = card.dataset.card || card.dataset.note;
-    if (body && body.scrollHeight > 220) {  // 長的先收起；展開過的也留一個“收起全文”（#31）
+    if (body && body.scrollHeight > 220) {  // 長的先收起；展開過的也留一個「收起全文」（#31）
       const open = expanded.has(id);
       card.classList.toggle("clamp", !open);
-      card.insertAdjacentHTML("beforeend", '<button class="more" data-a="more">' + (open ? PR.t("收起全文") : PR.t("展開全文")) + "</button>");
+      card.insertAdjacentHTML("beforeend", '<button class="more" data-a="more">' + (open ? PR.t("收合全文") : PR.t("展開全文")) + "</button>");
     }
     const ta = card.querySelector("textarea");
     if (ta) PR.autosize(ta);
@@ -233,7 +233,7 @@
     }
   }, 600);
 
-  /* 筆記卡片上的“讓 AI 回答 / 點評 / 追問”：在右側“問 AI”面板裡實時回答，答案同時成為這條筆記的回覆 */
+  /* 筆記卡片上的「讓 AI 回答 / 點評 / 追問」：在右側「問 AI」面板裡實時回答，答案同時成為這條筆記的回覆 */
   PR.askModel = function (nid) {
     const n = noteById(nid);
     if (!n) return;
@@ -245,7 +245,7 @@
   PR.on("job-finished", (j) => {
     if (j.kind !== "answer") return;
     PR.asking.delete(j.note);
-    if (j.state === "error") PR.toast(PR.t("模型回答失敗：{msg}", { msg: PR.esc(j.message) }));
+    if (j.state === "error") PR.toast(PR.t("模型回覆失敗：{msg}", { msg: PR.esc(j.message) }));
     PR.renderMargin(); PR.notesPanelOpen && PR.notesPanelOpen() && PR.renderNotesPanel();
   });
 
@@ -278,7 +278,7 @@
       const id = card.dataset.card || nid, open = !expanded.has(id);
       open ? expanded.add(id) : expanded.delete(id);
       card.classList.toggle("clamp", !open);
-      a.textContent = open ? PR.t("收起全文") : PR.t("展開全文");
+      a.textContent = open ? PR.t("收合全文") : PR.t("展開全文");
       PR.layoutMargin();
       if (!open && card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: "nearest" });  // 收起後卡片頂端跑到螢幕上方了，拉回來
       return true;
@@ -292,7 +292,7 @@
       else if (a.dataset.a === "del") {
         PR.commit({ op: "note_del", id: nid });
         PR.renderMargin(); PR.applyMarks(); inPanel && PR.renderNotesPanel();
-        PR.toast(PR.t("已刪除這條筆記"), { label: PR.t("撤銷"), fn: () => { PR.saveNote(Object.assign({}, n, { deleted: false })); PR.renderMargin(); PR.applyMarks(); inPanel && PR.renderNotesPanel(); } });
+        PR.toast(PR.t("已刪除這則筆記"), { label: PR.t("復原"), fn: () => { PR.saveNote(Object.assign({}, n, { deleted: false })); PR.renderMargin(); PR.applyMarks(); inPanel && PR.renderNotesPanel(); } });
       }
       return true;
     }
@@ -315,7 +315,7 @@
   async function delAgent(id, regen, btn) {
     const e = (S.discussion.entries || []).find((x) => x.id === id);
     if (!e) return;
-    if (!regen && !(await PR.confirm({ title: PR.t("刪除這條 AI 內容？"), body: PR.t("刪了不能撤銷。"), ok: PR.t("刪除"), danger: true, at: btn }))) return;
+    if (!regen && !(await PR.confirm({ title: PR.t("刪除這則 AI 內容？"), body: PR.t("刪除後無法復原。"), ok: PR.t("刪除"), danger: true, at: btn }))) return;
     try {
       await PR.api("/api/p/" + PR.pid + "/discussion_del", { method: "POST", body: { id } });
     } catch (err) { return PR.toast(PR.t("刪除失敗：{msg}", { msg: PR.esc(err.message) })); }
@@ -325,7 +325,7 @@
     if (regen) PR.askModel(e.reply_to);
   }
 
-  /* 卡片和段落互相高亮 */
+  /* 卡片和段落互相醒目提示 */
   function link(card, on) {
     const host = document.getElementById("b-" + card.dataset.anchor);
     host && host.classList.toggle("linked", on);

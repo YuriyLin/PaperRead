@@ -1,14 +1,14 @@
 /* 設定對話方塊（文獻庫頁和閱讀頁共用）：外殼、分頁、儲存。
-   頁：模型（翻譯和問 AI 合在一起，settings-chat.js）、閱讀 / 側邊欄 / 快捷鍵（settings-tabs.js 等）。
+   頁：模型（翻譯和問 AI 合在一起，settings-chat.js）、閱讀 / 側欄 / 快捷鍵（settings-tabs.js 等）。
    本檔案裡的 engine 不再單獨成頁，只留它的 collect：存的時候從 cfg 取翻譯設定。
-   PR.openSettings("keys") 直接開啟某一頁；不指定就從“模型”頁開始（不記上次停在哪頁）。 */
+   PR.openSettings("keys") 直接開啟某一頁；不指定就從「模型」頁開始（不記上次停在哪頁）。 */
 (function (PR) {
   "use strict";
   const dlg = () => PR.$("#settingsDlg");
-  const ALL_TABS = [["chat", PR.t("模型")], ["reading", PR.t("閱讀")], ["library", PR.t("側邊欄")], ["keys", PR.t("快捷鍵")]];
-  const tabs = () => ALL_TABS.filter(([k]) => PR.settingsTabs[k]);  // “側邊欄”頁只在文獻庫頁面有
+  const ALL_TABS = [["chat", PR.t("模型")], ["reading", PR.t("閱讀")], ["library", PR.t("側欄")], ["keys", PR.t("快捷鍵")]];
+  const tabs = () => ALL_TABS.filter(([k]) => PR.settingsTabs[k]);  // 「側欄」頁只在文獻庫頁面有
   PR.settingsTabs = PR.settingsTabs || {};
-  const st = (PR.settingsState = { tab: "chat", cfg: null, presets: [], groups: [], found: null, chat: null, ui: null, vault: null });
+  const st = (PR.settingsState = { tab: "chat", cfg: null, presets: [], found: null, chat: null, ui: null, vault: null });
 
   PR.opt = (list, val) => list.map(([v, l]) => '<option value="' + PR.esc(v) + '"' + (String(v) === String(val) ? " selected" : "") + ">" + PR.esc(l) + "</option>").join("");
 
@@ -19,7 +19,7 @@
       PR.api("/api/chat/models").catch(() => null),
       location.protocol === "file:" ? null : PR.api("/api/research/v1/status").catch(() => null),
     ]);
-    Object.assign(st, { tab: typeof tab === "string" && tab !== "engine" ? tab : "chat", cfg: d.config, presets: d.presets, groups: d.groups || [], chat, vault: vaultStatus,
+    Object.assign(st, { tab: typeof tab === "string" && tab !== "engine" ? tab : "chat", cfg: d.config, presets: d.presets, chat, vault: vaultStatus,
       fetchMsg: null, apiTyping: false, advOpen: false, ui: { features: Object.assign({}, PR.features), keys_on: PR.keysOn, keys: Object.assign({}, PR.keymap) },
       theme: PR.ls.get("easyread-prefs", {}).theme || "auto", recording: null, editing: null, form: null, chatKeys: null, type: null, transChecked: false, pinned: false });
     render();
@@ -48,7 +48,7 @@
     dlg().querySelector(".dialog").innerHTML =
       '<div class="set-head"><h2>' + PR.t("設定") + '</h2><div class="set-tabs">' + tabs().map(([k, l]) => '<button data-set-tab="' + k + '" class="' + (st.tab === k ? "on" : "") + '">' + l + "</button>").join("") + "</div>" + (st.tab === "chat" ? saveStatusHtml() : "") + "</div>" +
       '<div class="set-body">' + (t ? t.render(st) : "") + "</div>" +
-      '<div class="actions set-foot"><button class="linkish" id="showLog">' + PR.t("執行日誌") + '</button><span class="grow"></span><button class="btn" id="setCancel">' + (st.tab === "chat" ? PR.t("關閉") : PR.t("取消")) + '</button>' + (st.tab === "chat" ? "" : '<button class="btn primary" id="setSave">' + PR.t("儲存") + "</button>") + "</div>";
+      '<div class="actions set-foot"><button class="linkish" id="showLog">' + PR.t("執行記錄") + '</button><span class="grow"></span><button class="btn" id="setCancel">' + (st.tab === "chat" ? PR.t("關閉") : PR.t("取消")) + '</button>' + (st.tab === "chat" ? "" : '<button class="btn primary" id="setSave">' + PR.t("儲存") + "</button>") + "</div>";
   }
 
   function saveStatusHtml() {
@@ -203,7 +203,7 @@
     if (e.target === dlg() || e.target.closest("#setCancel")) { st.recording = null; return dlg().classList.remove("open"); }
     const tb = e.target.closest("[data-set-tab]");
     if (tb) { sync(); st.tab = tb.dataset.setTab; st.recording = null; st.editing = null; render(); return; }
-    if (e.target.closest("#showLog")) { const r = await PR.api("/api/log"); PR.showText(PR.t("執行日誌"), r.text + "\n\n" + PR.t("（完整日誌：{path}）", { path: r.path })); return; }
+    if (e.target.closest("#showLog")) { const r = await PR.api("/api/log"); PR.showText(PR.t("執行記錄"), r.text + "\n\n" + PR.t("（完整記錄：{path}）", { path: r.path })); return; }
     if (e.target.closest("#setSave")) { try { await save(); } catch (err) { PR.toast(PR.t("儲存失敗：{msg}", { msg: PR.esc(err.message) })); } return; }
     const t = PR.settingsTabs[st.tab];
     if (t && t.click && (await t.click(e, st, dlg()))) render();

@@ -6,7 +6,7 @@ window.PR = window.PR || {};
 
   let dict = {};
   try { dict = JSON.parse((document.getElementById("pr-i18n") || {}).textContent || "{}"); } catch (e) { dict = {}; }
-  PR.lang = document.documentElement.lang === "en" ? "en" : ["zh", "zh-cn"].includes(document.documentElement.lang.toLowerCase()) ? "zh" : "zh-TW";
+  PR.lang = document.documentElement.lang === "en" ? "en" : "zh-TW";
   PR.langChoice = document.documentElement.dataset.langChoice || "zh-TW";
   PR.target = document.documentElement.dataset.target || "zh-TW";  // 譯文語言（論文翻成什麼），名字表在 util.js
 

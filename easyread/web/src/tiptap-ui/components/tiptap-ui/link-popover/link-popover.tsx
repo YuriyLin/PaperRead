@@ -134,7 +134,7 @@ const LinkMain: React.FC<LinkMainProps> = ({
           <InputGroup>
             <Input
               type="url"
-              placeholder={window.PR.t("粘贴链接…")}
+              placeholder={window.PR.t("貼上連結…")}
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -149,7 +149,7 @@ const LinkMain: React.FC<LinkMainProps> = ({
             <Button
               type="button"
               onClick={setLink}
-              title={window.PR.t("应用链接")}
+              title={window.PR.t("套用連結")}
               disabled={!url && !isActive}
               data-style="ghost"
             >
@@ -163,7 +163,7 @@ const LinkMain: React.FC<LinkMainProps> = ({
             <Button
               type="button"
               onClick={openLink}
-              title={window.PR.t("在新窗口打开")}
+              title={window.PR.t("在新視窗開啟")}
               disabled={!url && !isActive}
               data-style="ghost"
             >
@@ -173,7 +173,7 @@ const LinkMain: React.FC<LinkMainProps> = ({
             <Button
               type="button"
               onClick={removeLink}
-              title={window.PR.t("移除链接")}
+              title={window.PR.t("移除連結")}
               disabled={!url && !isActive}
               data-style="ghost"
             >

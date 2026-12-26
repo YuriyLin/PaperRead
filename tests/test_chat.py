@@ -1,4 +1,4 @@
-"""“問 AI”的流式輸出、推理等級、儲存管理、工具呼叫與 Markdown 匯出。
+"""「問 AI」的流式輸出、推理等級、儲存管理、工具呼叫與 Markdown 匯出。
 python -m unittest tests.test_chat"""
 import base64
 import copy

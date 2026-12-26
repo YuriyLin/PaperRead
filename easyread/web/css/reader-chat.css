@@ -1,4 +1,4 @@
-/* 右側“問 AI”面板 */
+/* 右側「問 AI」面板 */
 #chatpanel { background: var(--bg); }
 body.ch-open #chatpanel { transform: none; }
 
@@ -138,7 +138,7 @@ body.ch-open #chatpanel { transform: none; }
 .ch-model:disabled { opacity: .5; cursor: wait; }
 .ch-model-effort { color: var(--ink-3); }
 .ch-model-check { margin-left: auto; color: var(--accent); }
-/* 模型選單底部的思考強度：一排等寬小按鈕，和“簡明回答”同一種膠囊 */
+/* 模型選單底部的思考強度：一排等寬小按鈕，和「簡明回答」同一種膠囊 */
 .ch-effort-sec { padding: 8px 10px 6px; border-top: 1px solid var(--rule); margin-top: 4px; }
 .ch-effort-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 7px; font: 12.5px var(--ui); color: var(--ink-2); }
 .ch-effort-title small { font-size: 11px; color: var(--ink-3); }
@@ -196,7 +196,7 @@ body.ch-open #chatpanel { transform: none; }
 .chip-ctx.auto { color: var(--ink-3); }
 .chip-ctx.auto svg { color: var(--ink-3); }
 .cm.user .cm-ctx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#chatpanel.drop-ok .ch-compose::after { content: "鬆手，引用這段"; position: absolute; inset: 0; border-radius: 16px; display: grid; place-items: center; font-size: 13px; color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 85%, var(--surface)); border: 1.5px dashed var(--accent); pointer-events: none; }
+#chatpanel.drop-ok .ch-compose::after { content: "放開滑鼠以引用此段"; position: absolute; inset: 0; border-radius: 16px; display: grid; place-items: center; font-size: 13px; color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 85%, var(--surface)); border: 1.5px dashed var(--accent); pointer-events: none; }
 #chatpanel.drop-on .ch-compose::after { background: var(--accent-soft-2); }
 .ch-compose { max-width: 780px; width: calc(100% - 24px); margin-left: auto; margin-right: auto; }
 .ch-scroll { padding-left: max(18px, calc((100% - 760px) / 2)); padding-right: max(18px, calc((100% - 760px) / 2)); }

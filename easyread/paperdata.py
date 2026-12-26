@@ -22,7 +22,7 @@ def _is_matrix(value) -> bool:
 
 
 def _align_table_head(head: list, rows: list) -> list:
-    """模型偶爾在多列表頭最前面多加一個空字串 ""，導致表頭整體右移一列；列數剛好是資料列 +1 且首格為空時裁掉。"""
+    """模型偶爾在多清單頭最前面多加一個空字串 ""，導致表頭整體右移一列；列數剛好是資料列 +1 且首格為空時裁掉。"""
     if not _is_matrix(head) or not _is_matrix(rows) or not rows or not rows[0]:
         return head
     col_n = len(rows[0])
@@ -38,7 +38,7 @@ def _align_table_head(head: list, rows: list) -> list:
 def block_shape_problem(block: dict) -> str | None:
     """Return a user-facing problem for block shapes that renderers cannot safely consume."""
     if not isinstance(block, dict):
-        return tr("塊必須是物件")
+        return tr("區塊必須是物件")
     bid = block.get("id")
     if block.get("type") != "table":
         return None
@@ -82,7 +82,7 @@ def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_on
                  check_boundaries=False) -> dict:
     """併入一批塊。同 id 整塊替換；新塊按 _after 或頁碼順序插入。
     replace_pages：先刪掉這些頁上已有的塊（重新翻譯某幾頁時用）。
-    en_only：這批是“只讀原文”整理出來的、只有英文的塊，done 的頁記進 translation.en_pages；否則從 en_pages 裡去掉。
+    en_only：這批是「只讀原文」整理出來的、只有英文的塊，done 的頁記進 translation.en_pages；否則從 en_pages 裡去掉。
     drop_ids：順便刪掉這幾個別的頁上的塊（全文只留一個參考文獻塊時用），和合併在同一次寫入裡。"""
     if isinstance(data, list):
         data = {"blocks": data}
@@ -92,7 +92,7 @@ def merge_blocks(ws: Workspace, data: dict, done=None, replace_pages=None, en_on
     # strings as rows and accidentally turn it into a matrix.
     for b in data.get("blocks", []):
         if not isinstance(b, dict) or not b.get("id") or b.get("type") not in BLOCK_TYPES:
-            raise ValueError(tr("塊缺 id 或型別不對：{block}", block=str(b)[:120]))
+            raise ValueError(tr("區塊缺少 id 或類型不正確：{block}", block=str(b)[:120]))
         problem = block_shape_problem(b)
         if problem:
             raise ValueError(problem)
@@ -226,7 +226,7 @@ def _scope(paper: dict) -> None:
 
 def fill_zh(ws: Workspace, data: dict, pages: list[int], keys: set[str], sents: dict | None = None) -> list[str]:
     """給只讀原文整理出來的塊就地補譯文（塊 id 不變，筆記還掛得住）。
-    data 是模型的輸出 {"zh": {鍵: 譯文}, "meta", "glossary"}；keys 是這次要譯的鍵；sents：段落和列表項的句子對齊 {鍵: sents}。
+    data 是模型的輸出 {"zh": {鍵: 譯文}, "meta", "glossary"}；keys 是這次要譯的鍵；sents：段落和清單項的句子對齊 {鍵: sents}。
     返回漏譯的鍵；這幾頁的鍵都譯齊了，才把頁從 en_pages 去掉。"""
     from . import langs, traditional
     if langs.of_paper((ws.load("paper") or {}).get("meta")) == "zh-TW":
@@ -295,7 +295,7 @@ def add_discussion(ws: Workspace, items) -> tuple[int, int]:
         if it.get("kind", "explain") not in DISCUSSION_KINDS:
             raise ValueError(tr("kind 只能是 {kinds}", kinds=sorted(DISCUSSION_KINDS)))
         if it.get("anchor") and it["anchor"] not in block_ids:
-            raise ValueError(tr("錨點塊不存在：{anchor}", anchor=it["anchor"]))
+            raise ValueError(tr("錨點區塊不存在：{anchor}", anchor=it["anchor"]))
         if it.get("reply_to") and it["reply_to"] not in notes:
             raise ValueError(tr("要回復的使用者筆記不存在：{note}", note=it["reply_to"]))
         if not (it.get("body") or "").strip():
@@ -367,7 +367,7 @@ def set_block_text(ws: Workspace, key: str, zh: str, sents=None) -> None:
 
 
 def set_table_block(ws: Workspace, bid: str, table: dict) -> None:
-    """重解表格後寫回 `head`/`rows`/`align`（以及可選的題注）。"""
+    """重解表格後寫回 `head`/`rows`/`align`（以及可選的圖說）。"""
     def _coerce_matrix(val) -> list[list[str]]:
         if not isinstance(val, list):
             raise ValueError(tr("{id}：table 必須是二維陣列", id=bid))

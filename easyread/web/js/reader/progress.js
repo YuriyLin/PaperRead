@@ -1,11 +1,11 @@
 /* 閱讀位置：記住讀到哪兒，下次開啟回到那兒。
    - 記視口上部那條線穿過的塊 + 線在塊裡的位置；塊不在了退回用全文比例。
-   - 滾動中每兩秒記一次，離開頁面、退出軟體前再補記一次。
+   - 捲動中每兩秒記一次，離開頁面、退出軟體前再補記一次。
    - 開啟就直接回到那兒（落位期間先不顯示正文，見 anchor）。 */
 (function (PR) {
   "use strict";
   const S = PR.state;
-  const EVERY = 2000;  // 滾動中最多兩秒記一次
+  const EVERY = 2000;  // 捲動中最多兩秒記一次
   const REVEAL = 1200;  // 字型沒排好時最多藏這麼久
   const SETTLE = [900, 2200, 4000];  // 字型、圖片、圖注陸續排進來，各對一次
 
@@ -70,7 +70,7 @@
 
   PR.restoreProgress = function () {
     const p = S.reader.progress || {};
-    if (scrollY > 50) return false;  // 瀏覽器恢復過滾動位置，或者使用者已經動了
+    if (scrollY > 50) return false;  // 瀏覽器恢復過捲動位置，或者使用者已經動了
     const at = target(p);
     if (at == null) return false;
     /* 單檔案版沒有服務，位置只在本機瀏覽器裡：照舊問一句 */

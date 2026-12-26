@@ -98,7 +98,7 @@ export function ColorHighlightPopoverContent({
   const containerRef = React.useRef<HTMLDivElement>(null)
 
   const menuItems = React.useMemo(
-    () => [...colors, { label: window.PR.t("移除高亮"), value: "none" }],
+    () => [...colors, { label: window.PR.t("移除醒目提示"), value: "none" }],
     [colors]
   )
 
@@ -143,8 +143,8 @@ export function ColorHighlightPopoverContent({
           <ButtonGroup orientation="horizontal">
             <Button
               onClick={handleRemoveHighlight}
-              aria-label={window.PR.t("移除高亮")}
-              tooltip={window.PR.t("移除高亮")}
+              aria-label={window.PR.t("移除醒目提示")}
+              tooltip={window.PR.t("移除醒目提示")}
               tabIndex={selectedIndex === colors.length ? 0 : -1}
               type="button"
               role="menuitem"
@@ -199,7 +199,7 @@ export function ColorHighlightPopover({
           <Icon className="tiptap-button-icon" />
         </ColorHighlightPopoverButton>
       </PopoverTrigger>
-      <PopoverContent aria-label={window.PR.t("高亮颜色")} onCloseAutoFocus={event => event.preventDefault()} onEscapeKeyDown={event => { event.stopPropagation(); editor?.view.focus(); }}>
+      <PopoverContent aria-label={window.PR.t("醒目提示顏色")} onCloseAutoFocus={event => event.preventDefault()} onEscapeKeyDown={event => { event.stopPropagation(); editor?.view.focus(); }}>
         <ColorHighlightPopoverContent editor={editor} colors={colors} />
       </PopoverContent>
     </Popover>

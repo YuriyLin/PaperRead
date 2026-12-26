@@ -206,7 +206,7 @@
   });
   const jobText = (j) => (j.message === PR.t("正在取消") ? j.message : j.state === "queued" ? PR.t("排隊中") : PR.t("正在整理") + (j.total > 1 ? " " + j.done + "/" + j.total : ""));
   const jobHtml = (j) => '<span class="lens-busy" role="status"><span class="spin"></span>' + PR.esc(jobText(j)) + '</span><button type="button" class="btn sm" data-lens="cancel" data-job="' + PR.esc(j.id) + '">' + PR.t("取消") + "</button>";
-  const errorHtml = (id) => (errors.has(id) ? '<p class="lens-error" role="alert">' + PR.t("沒有整理成功：{msg}", { msg: PR.esc(errors.get(id)) }) + "</p>" : "");
+  const errorHtml = (id) => (errors.has(id) ? '<p class="lens-error" role="alert">' + PR.t("整理失敗：{msg}", { msg: PR.esc(errors.get(id)) }) + "</p>" : "");
 
   /* ---------- symbols on the page ---------- */
   const decorated = new WeakSet();
@@ -355,7 +355,7 @@
     const story = eq ? (eq.summary ? '<p class="lens-summary">' + PR.md(eq.summary, { cite: false }) + "</p>" : "") +
       ((eq.steps || []).length ? '<ol class="lens-parts">' + eq.steps.map((s) => "<li>" + PR.md(s, { cite: false }) + "</li>").join("") + "</ol>" : "") : "";
     const action = job ? jobHtml(job) : canRun() && (!eq || stale) ? '<button type="button" class="btn sm accent" data-lens="explain">' + (stale ? PR.t("重新拆解") : PR.t("用 AI 拆解這條公式")) + "</button>" : "";
-    return '<div class="lens-top"><b>' + (b.tag ? PR.t("公式 ({tag}) 拆解", { tag: PR.esc(b.tag) }) : PR.t("公式拆解")) + '</b><button type="button" class="btn icon" data-lens="close" aria-label="' + PR.t("收起") + '" title="' + PR.t("收起") + '">×</button></div>' +
+    return '<div class="lens-top"><b>' + (b.tag ? PR.t("公式 ({tag}) 拆解", { tag: PR.esc(b.tag) }) : PR.t("公式拆解")) + '</b><button type="button" class="btn icon" data-lens="close" aria-label="' + PR.t("收合") + '" title="' + PR.t("收合") + '">×</button></div>' +
       (stale ? '<p class="lens-note">' + PR.t("這條公式的內容後來改過，下面的說明可能對不上。") + "</p>" : "") + story + legendHtml(b) + errorHtml(b.id) + (action ? '<div class="lens-foot">' + action + "</div>" : "");
   }
   /* Replace the content without losing the focused button. When it is gone (a lookup started or finished) the focus

@@ -1,10 +1,10 @@
-/* 閱讀頁啟動與全域性事件：滾動、快捷鍵、遠端更新（agent 追加討論、後臺翻譯進度）。 */
+/* 閱讀頁啟動與全域性事件：捲動、快捷鍵、遠端更新（agent 追加討論、背景翻譯進度）。 */
 (function (PR) {
   "use strict";
   const S = PR.state;
   const body = document.body;
 
-  /* 當前閱讀的塊：視口上部 30% 那條線穿過的塊 */
+  /* 目前閱讀的塊：視口上部 30% 那條線穿過的塊 */
   PR.readingLine = () => innerHeight * 0.3;
   PR.readingBlock = function (line = PR.readingLine()) {
     let best = null;
@@ -66,7 +66,7 @@
       PR.$("#selbar").classList.remove("open");
       return;
     }
-    const act = PR.keyAction(k);  // 鍵位可在“說明 → 快捷鍵”裡改
+    const act = PR.keyAction(k);  // 鍵位可在「說明 → 快捷鍵」裡改
     if (act && PR.runAction(act)) e.preventDefault();
   });
 
@@ -127,8 +127,8 @@
     const first = fresh[0];
     fresh.forEach((e) => PR.flashCard(e.id));
     const what = PR.plain(first.title || first.q || first.body || "").slice(0, 28);
-    PR.toast(PR.t("新增 {n} 條：{what}", { n: fresh.length, what: PR.esc(what) + (what.length >= 28 ? "…" : "") }), {
-      label: PR.t("去看看"), fn: () => { PR.jumpTo("b-" + PR.anchorOfEntry(first)); setTimeout(() => PR.flashCard(first.id), 400); },
+    PR.toast(PR.t("新增 {n} 筆：{what}", { n: fresh.length, what: PR.esc(what) + (what.length >= 28 ? "…" : "") }), {
+      label: PR.t("前往查看"), fn: () => { PR.jumpTo("b-" + PR.anchorOfEntry(first)); setTimeout(() => PR.flashCard(first.id), 400); },
     }, 7000);
   }
 
@@ -136,7 +136,7 @@
   async function boot() {
     PR.applyPrefs();
     try { await PR.load(); } catch (e) {
-      PR.$("#paper").innerHTML = '<div class="pending">' + PR.t("讀不到論文：{msg}。", { msg: PR.esc(e.message) }) + '<a href="/">' + PR.t("回文獻庫") + "</a></div>";
+      PR.$("#paper").innerHTML = '<div class="pending">' + PR.t("無法讀取論文：{msg}。", { msg: PR.esc(e.message) }) + '<a href="/">' + PR.t("回文獻庫") + "</a></div>";
       return;
     }
     if (PR.store.mode === "server") {  // 以本機 prefs.json 為準
@@ -192,9 +192,9 @@
       if (!PR.ls.get("easyread-hint-seen", false)) {
         PR.ls.set("easyread-hint-seen", true);
         const touch = matchMedia("(pointer: coarse)").matches;  // 手機上沒有右鍵和鍵盤
-        const tip = S.demo ? PR.t("線上演示：點段落、選中文字試試劃線和筆記；頂欄“問 AI”裡有一段真實的 AI 對話。")
-          : touch ? PR.t("點一下段落出現操作條；長按選中文字，可以劃線、寫筆記。")
-          : PR.t("點一下段落出現操作條，右鍵有完整選單；選中文字可以劃線、寫筆記。") + (PR.keysOn ? PR.t("<kbd>=</kbd> <kbd>-</kbd> 調字號") : "");
+        const tip = S.demo ? PR.t("線上示範：點段落、選取文字試試劃線和筆記；頂欄「問 AI」裡有一段真實的 AI 對話。")
+          : touch ? PR.t("點一下段落出現操作列；長按選取文字，可以劃線、寫筆記。")
+          : PR.t("點一下段落出現操作列，右鍵有完整選單；選取文字可以劃線、寫筆記。") + (PR.keysOn ? PR.t("<kbd>=</kbd> <kbd>-</kbd> 調字級") : "");
         setTimeout(() => PR.toast(tip, null, 9000), 800);
       }
     }

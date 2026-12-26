@@ -1,6 +1,6 @@
-/* 自建分類的資料操作：新建、改名 / 移動、刪除、排序、放進 / 拿出論文，以及側欄設定（順序、隱藏、置頂、摺疊）。
-   摺疊：expanded 裡的分類是展開的，其餘預設收起；collapsed 是舊版記下的“收起”，一起維護，舊版開啟也對得上。
-   分類可以有層級：名字就是路徑“父/子”（見 cat-tree.js）。改名或移動父分類時，子分類和論文上的路徑一起改。
+/* 自建分類的資料操作：新增、改名 / 移動、刪除、排序、放進 / 拿出論文，以及側欄設定（順序、隱藏、置頂、摺疊）。
+   摺疊：expanded 裡的分類是展開的，其餘預設收起；collapsed 是舊版記下的「收起」，一起維護，舊版開啟也對得上。
+   分類可以有層級：名字就是路徑「父/子」（見 cat-tree.js）。改名或移動父分類時，子分類和論文上的路徑一起改。
    側欄設定存在 prefs.json 的 library 裡，本機再存一份，開啟時先用本機的不閃。 */
 (function (PR) {
   "use strict";
@@ -36,7 +36,7 @@
   }
   L.patchMany = patchMany;
 
-  /* parent：建成哪個分類的子分類；name 裡自己帶“/”也會建成多級 */
+  /* parent：建成哪個分類的子分類；name 裡自己帶「/」也會建成多級 */
   L.addCat = function (name, paperId, parent) {
     name = T.clean((parent ? parent + T.SEP : "") + (name || ""));
     if (!name || name === parent) return L.render();
@@ -52,8 +52,8 @@
   L.renameCat = function (from, to) {
     to = T.clean(to);
     if (!to || to === from) return L.render();
-    if (T.under(to, from)) { PR.toast(PR.t("不能把分類放進它自己的子分類裡")); return L.render(); }
-    if (L.cats().includes(to)) { PR.toast(PR.t("已經有叫“{name}”的分類", { name: PR.esc(T.label(to)) })); return L.render(); }
+    if (T.under(to, from)) { PR.toast(PR.t("不能把分類放進它自己的子分類中")); return L.render(); }
+    if (L.cats().includes(to)) { PR.toast(PR.t("已經有叫「{name}」的分類", { name: PR.esc(T.label(to)) })); return L.render(); }
     const mv = (c) => T.move(c, from, to);
     const mvKey = (k) => (k.startsWith("c:") ? "c:" + mv(k.slice(2)) : k);
     L.side.cats = L.cats().map(mv);
@@ -70,8 +70,8 @@
   L.deleteCat = async function (name, at) {
     const n = L.items.filter((i) => !i.archived && L.inCat(i, name)).length;
     const subs = L.cats().filter((c) => c !== name && T.under(c, name)).length;
-    const body = (subs ? PR.t("它下面的 {n} 個子分類也會一起刪掉。", { n: subs }) : "") + (n ? PR.t("裡面的 {n} 篇論文不會刪，只是不再屬於這個分類。", { n }) : "");
-    if (!(await PR.confirm({ title: PR.t("刪除分類“{name}”？", { name: T.label(name) }), body, ok: PR.t("刪除"), danger: true, at }))) return;
+    const body = (subs ? PR.t("它下方的 {n} 個子分類也會一併刪除。", { n: subs }) : "") + (n ? PR.t("裡面的 {n} 篇論文不會刪，只是不再屬於這個分類。", { n }) : "");
+    if (!(await PR.confirm({ title: PR.t("刪除分類「{name}」？", { name: T.label(name) }), body, ok: PR.t("刪除"), danger: true, at }))) return;
     const gone = (c) => T.under(c, name);
     const goneKey = (k) => k.startsWith("c:") && gone(k.slice(2));
     L.side.cats = L.cats().filter((c) => !gone(c));

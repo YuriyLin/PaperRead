@@ -1,4 +1,4 @@
-/* 文獻庫：列表、篩選、排序、鍵盤操作、狀態輪詢。 */
+/* 文獻庫：清單、篩選、排序、鍵盤操作、狀態輪詢。 */
 (function (PR) {
   "use strict";
   const L = (PR.lib = { items: [], loadStatus: "loading", loadError: "", view: "all", tag: null, q: "", sort: PR.ls.get("easyread-sort", "opened"), selected: null, engine: "claude", picked: new Set(), picking: false });
@@ -10,7 +10,7 @@
   const helpBtn = PR.$("#helpBtn");
   if (helpBtn) {
     helpBtn.innerHTML = PR.icon("question");
-    helpBtn.title = PR.t("幫助與快捷鍵（?）");
+    helpBtn.title = PR.t("說明與快捷鍵（?）");
     helpBtn.onclick = () => PR.openHelp();
   }
   PR.$("#settingsBtn").innerHTML = PR.icon("settings");
@@ -70,14 +70,14 @@
       const deadline = new Promise((resolve, reject) => {
         timer = setTimeout(() => {
           timedOut = true;
-          reject(new Error(PR.t("文獻庫載入超時，請重試")));
+          reject(new Error(PR.t("文獻庫載入逾時，請重試")));
           controller.abort();
         }, 10000);
       });
       const request = Promise.resolve().then(() => fetch("/api/library", { cache: "no-store", signal: controller.signal })).then(async (r) => {
         responded = true;
         const d = await r.json();
-        if (!r.ok) throw new Error(d.error || PR.t("請求失敗 {status}", { status: r.status }));
+        if (!r.ok) throw new Error(d.error || PR.t("請求失敗（HTTP {status}）。", { status: r.status }));
         if (!validData(d)) throw new Error(PR.t("文獻庫資料不完整，請重試"));
         return d;
       });
@@ -93,7 +93,7 @@
       return true;
     } catch (e) {
       if (seq !== loadSeq) return false;
-      L.loadErrorTitle = responded || timedOut ? PR.t("文獻庫載入失敗") : PR.t("連不上本地服務");
+      L.loadErrorTitle = responded || timedOut ? PR.t("文獻庫載入失敗") : PR.t("無法連線至 PaperRead 本機服務");
       L.loadStatus = "error"; L.loadError = e.message || String(e); L.render();
       pollT = setTimeout(() => L.load(), retryMs);
       retryMs = Math.min(retryMs * 2, 15000);
@@ -165,7 +165,7 @@
       return '<span class="stat job"><span class="spin"></span>' + PR.esc(msg) + pct + "</span>";
     }
     if (j && j.state === "error") return '<span class="stat err">' + (j.read ? PR.t("整理原文出錯") : PR.t("翻譯出錯")) + "</span>";
-    if (j && j.state === "partial") return '<span class="stat err">' + (j.boundary_failed?.length ? PR.esc(j.message || "") : j.read ? PR.t("{n} 頁沒整理成功", { n: Object.keys(j.failed || {}).length }) : PR.t("{n} 頁沒譯成功", { n: Object.keys(j.failed || {}).length })) + "</span>";
+    if (j && j.state === "partial") return '<span class="stat err">' + (j.boundary_failed?.length ? PR.esc(j.message || "") : j.read ? PR.t("{n} 頁整理失敗", { n: Object.keys(j.failed || {}).length }) : PR.t("{n} 頁翻譯失敗", { n: Object.keys(j.failed || {}).length })) + "</span>";
     const tr = i.done_pages - (i.en_pages || 0);
     if (i.en_pages && !tr) return '<span class="stat">' + PR.t("英文原文") + "</span>";
     if (i.pages && tr < i.pages) return '<span class="stat">' + PR.t("已譯 {done}/{total} 頁", { done: tr, total: i.pages }) + "</span>";
@@ -232,15 +232,15 @@
   function emptyHtml() {
     if (L.view === "archived") return '<div class="empty-state"><div class="big">' + PR.t("封存區是空的") + "</div>" + PR.t("可以將已看完或暫不需要的論文拖曳到左側「已封存」，或在選單中封存。") + "</div>";
     if (!L.items.length && L.loadStatus !== "ready") return '<div class="empty-state" role="status">' + loadHtml() + "</div>";
-    if (L.items.length) return '<div class="empty-state"><div class="big">' + PR.t("沒有符合條件的論文") + "</div>" + PR.t("換個關鍵詞或篩選試試。") + "</div>";
+    if (L.items.length) return '<div class="empty-state"><div class="big">' + PR.t("沒有符合條件的論文") + "</div>" + PR.t("換個關鍵字或篩選試試。") + "</div>";
     const ok = L.engineReady;
     return '<div class="welcome">' + PR.logo("hero") + "<h2>" + PR.t("把英文論文，讀成舒服的中文") + "</h2>" +
-      '<p class="sub">' + PR.t("匯入 PDF，後臺逐頁翻譯；公式、表格照原文排好，隨時對照原文，邊讀邊劃線、記筆記、提問。") + "</p>" +
+      '<p class="sub">' + PR.t("匯入 PDF，背景逐頁翻譯；公式、表格照原文排好，隨時對照原文，邊讀邊劃線、記筆記、提問。") + "</p>" +
       '<ol class="steps">' +
-      '<li class="' + (ok ? "done" : "") + '"><b>' + PR.t("選一個翻譯引擎") + "</b><span>" + (ok === undefined ? '<span class="spin"></span> ' + PR.t("正在檢測本機…") : ok ? PR.t("已就緒：{name}", { name: PR.esc(L.engineLabel) }) : PR.t("當前引擎還不能用，{hint}", { hint: L.engineHint || PR.t("去設定裡選一個") })) + '</span><button class="btn sm ' + (ok ? "line" : "accent") + '" onclick="PR.openSettings()">' + (ok ? PR.t("換一個") : PR.t("去設定")) + "</button></li>" +
+      '<li class="' + (ok ? "done" : "") + '"><b>' + PR.t("選一個翻譯引擎") + "</b><span>" + (ok === undefined ? '<span class="spin"></span> ' + PR.t("正在偵測本機…") : ok ? PR.t("已就緒：{name}", { name: PR.esc(L.engineLabel) }) : PR.t("目前的引擎還不能用，{hint}", { hint: L.engineHint || PR.t("到設定中選擇") })) + '</span><button class="btn sm ' + (ok ? "line" : "accent") + '" onclick="PR.openSettings()">' + (ok ? PR.t("換一個") : PR.t("前往設定")) + "</button></li>" +
       "<li><b>" + PR.t("匯入論文") + "</b><span>" + PR.t("拖進 PDF、貼上 arXiv 連結，或者直接在這個頁面按 Ctrl+V") + "</span>" +
       '<button class="btn sm accent" onclick="PR.openImport()">' + PR.icon("plus", "sm") + PR.t("匯入") + "</button></li>" +
-      '<li><b>' + PR.t("開始讀") + "</b><span>" + PR.t("點段落出操作條，選中文字能劃線、寫筆記、提問；按 <kbd>?</kbd> 看快捷鍵") + "</span></li></ol>" +
+      '<li><b>' + PR.t("開始讀") + "</b><span>" + PR.t("點段落出操作列，選取文字能劃線、寫筆記、提問；按 <kbd>?</kbd> 看快捷鍵") + "</span></li></ol>" +
       '<p class="try">' + PR.t("沒有現成的論文？試試") + ' <button class="linkish" onclick="PR.importRef(&quot;1706.03762&quot;)">Attention Is All You Need</button></p></div>';
   }
 
@@ -254,7 +254,7 @@
       engineChip.pending = false;
       L.engineReady = r ? r.ready : true;
       const f = r && r.found && r.found[L.engine];
-      L.engineHint = f && !f.found ? PR.t("本機沒找到 {name}", { name: L.engineLabel }) : L.engine === "openai" ? PR.t("API 還沒填 Key") : "";
+      L.engineHint = f && !f.found ? PR.t("本機找不到 {name}", { name: L.engineLabel }) : L.engine === "openai" ? PR.t("尚未填寫 API Key") : "";
       L.render();
     }
     chip.classList.toggle("bad", L.engineReady === false);
@@ -299,7 +299,7 @@
     const r = e.target.closest(".row");
     if (r) L.select(r.dataset.id);
   });
-  /* 點列表空白處、側欄空白：收起右側詳情（排除工具列、排序選單與標題列） */
+  /* 點清單空白處、側欄空白：收起右側詳情（排除工具列、排序選單與標題列） */
   document.addEventListener("click", (e) => {
     if (!L.selected || e.target.closest(".row, .srow[data-leaf], #detail, .dialog-backdrop, .menu, #toast, .topbar, .list-head, select, label, button, input")) return;
     if (e.target.closest("#list, .side")) L.select(null);
@@ -333,7 +333,7 @@
   });
 
   PR.onSettingsSaved = () => L.load();
-  // 從閱讀頁按“返回”回來時瀏覽器可能直接用快取的舊頁面：重新取一次，在讀狀態、進度馬上更新
+  // 從閱讀頁按「返回」回來時瀏覽器可能直接用快取的舊頁面：重新取一次，在讀狀態、進度馬上更新
   window.addEventListener("pageshow", (e) => { if (e.persisted) { restorePending = true; restoreView = null; L.load(); } });
   // 等側欄、詳情這些指令碼都載入完再取資料：資料先到、指令碼還沒到時會出錯
   document.addEventListener("DOMContentLoaded", () => {

@@ -1,5 +1,5 @@
 // 主視窗的大小和位置：第一次開啟最大化；之後記住上次關窗時的樣子（大小、位置、是否最大化），
-// 存在 userData 下的 window-state.json。上次所在的顯示器拔掉了，就回到當前螢幕居中。
+// 存在 userData 下的 window-state.json。上次所在的顯示器拔掉了，就回到目前螢幕居中。
 const { app, screen } = require("electron");
 const fs = require("fs");
 const path = require("path");

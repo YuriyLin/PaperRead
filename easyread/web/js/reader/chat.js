@@ -1,9 +1,9 @@
-/* 右側“問 AI”面板：邊讀邊和模型實時對話，回答逐字流出來。
-   - 多個對話：頂部點標題展開對話列表，可以新建、切換、改名、刪除（存在論文目錄的 chat.json）。
-   - 模型：輸入框左下角切換，名單在“設定 → 模型”裡配（預設 Claude Opus 5.5 / Sonnet 5.5 / GPT）。
-   - 上下文：預設帶上你正在讀的段落；可以引用多段——選中文字點“問 AI”、段落操作條的“問 AI”，
-     或者把選中的文字直接拖進輸入框，每段一個小標籤，可以逐個去掉。
-   - 你的劃線、筆記、問題不會每次都帶；問到“標紅的”“劃線”“我的筆記”時，後臺才把對應顏色的標記找出來。
+/* 右側「問 AI」面板：邊讀邊和模型實時對話，回答逐字流出來。
+   - 多個對話：頂部點標題展開對話清單，可以新增、切換、改名、刪除（存在論文目錄的 chat.json）。
+   - 模型：輸入框左下角切換，名單在「設定 → 模型」裡配（預設 Claude Opus 5.5 / Sonnet 5.5 / GPT）。
+   - 上下文：預設帶上你正在讀的段落；可以引用多段——選取文字點「問 AI」、段落操作條的「問 AI」，
+     或者把選取的文字直接拖進輸入框，每段一個小標籤，可以逐個去掉。
+   - 你的劃線、筆記、問題不會每次都帶；問到「標紅的」「劃線」「我的筆記」時，背景才把對應顏色的標記找出來。
    - 頁邊筆記裡的問題也從這裡回答，答案同時寫成那條筆記的回覆。 */
 (function (PR) {
   "use strict";
@@ -42,7 +42,7 @@
   /* 這次提問帶哪幾段：手動引用的；沒有就用正在讀的那段 */
   const sendRefs = () => (st.refs.length ? st.refs.slice() : st.auto && !st.noAuto ? [st.auto] : []);
 
-  /* 外部入口：段落操作條、選中文字（都是“加一段引用”），筆記卡片（直接問這一條） */
+  /* 外部入口：段落操作條、選取文字（都是「加一段引用」），筆記卡片（直接問這一條） */
   PR.chatAsk = function (opts) {
     if (PR.side !== "chat") { PR.openSide("chat"); autoContext(); }
     load().then(() => {
@@ -81,7 +81,7 @@
         if (st.cur) { st.scope = lastScope(thread()); st.answerStyle = styleOfThread(thread()); st.chatOptions = { ...(thread().chat_options || {}) }; }
       }
       st.loaded = true;
-    } catch (e) { PR.toast(PR.t("讀不到對話記錄：{msg}", { msg: PR.esc(e.message) })); }
+    } catch (e) { PR.toast(PR.t("無法讀取對話記錄：{msg}", { msg: PR.esc(e.message) })); }
   }
   const reloadSettings = () => { if (st.loaded) load(true, true).then(render); };
   PR.on("settings-saved", reloadSettings);
@@ -114,7 +114,7 @@
   }
   function refChip(r, i, auto) {
     const label = ctxLabel(r);
-    const tip = (auto ? PR.t("會帶上你正在讀的這段：") : PR.t("引用：")) + label + "\n" + PR.t("想一起問幾段：把正文裡選中的文字拖進來，或點段落上的“問 AI”");
+    const tip = (auto ? PR.t("會帶上你正在讀的這段：") : PR.t("引用：")) + label + "\n" + PR.t("想一起問幾段：把正文裡選取的文字拖進來，或點段落上的「問 AI」");
     return '<span class="chip-ctx' + (auto ? " auto" : "") + '" title="' + PR.esc(tip) + '">' + PR.icon(auto ? "book" : "link", "sm") + "<span>" + PR.esc(label) +
       '</span><button data-c="' + (auto ? "noauto" : "unref") + '" data-i="' + i + '" title="' + PR.t("不帶這段") + '">×</button></span>';
   }
@@ -136,7 +136,7 @@
   function listHtml() {
     const rows = st.threads.map((t) => '<div class="ch-thread' + (t.id === st.cur ? " on" : "") + '" data-t="' + PR.esc(t.id) + '"><div class="tt">' + PR.md(t.title, { cite: false, xref: false }) + "</div>" +
       '<div class="tm">' + PR.t("{n} 問", { n: Math.round((t.messages || []).length / 2) }) + " · " + PR.esc(when(t.updated)) + "</div>" +
-      '<button class="tx" data-c="rename" title="' + (st.streaming ? PR.t("請先停止當前回答") : PR.t("改名")) + '"' + (st.streaming ? ' disabled' : '') + '>' + PR.icon("edit", "sm") + '</button><button class="tx" data-c="del" title="' + (st.streaming ? PR.t("請先停止當前回答") : PR.t("刪除")) + '"' + (st.streaming ? ' disabled' : '') + '>' + PR.icon("trash", "sm") + "</button></div>").join("");
+      '<button class="tx" data-c="rename" title="' + (st.streaming ? PR.t("請先停止目前回答") : PR.t("改名")) + '"' + (st.streaming ? ' disabled' : '') + '>' + PR.icon("edit", "sm") + '</button><button class="tx" data-c="del" title="' + (st.streaming ? PR.t("請先停止目前回答") : PR.t("刪除")) + '"' + (st.streaming ? ' disabled' : '') + '>' + PR.icon("trash", "sm") + "</button></div>").join("");
     return '<div class="ch-list"><button class="ch-thread newt" data-c="new">' + PR.icon("plus", "sm") + PR.t("新對話") + "</button>" + (rows || '<div class="hint" style="padding:10px 12px">' + PR.t("還沒有對話。") + "</div>") + "</div>";
   }
   const copyLabel = () => PR.icon("copy", "sm") + PR.t("複製");
@@ -150,7 +150,7 @@
       await navigator.clipboard.writeText(content);
     } catch {
       reset();
-      return PR.toast(PR.t("複製失敗，請手動選中"));
+      return PR.toast(PR.t("無法複製，請手動選取文字。"));
     }
     button.dataset.copied = "true";
     button.innerHTML = PR.icon("check", "sm") + PR.t("複製成功");
@@ -176,16 +176,16 @@
   function emptyHtml() {
     const counts = markCounts();
     const colors = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
-    const sug = [PR.t("這段的重點是什麼？可以用比較白話的方式說明嗎？"), PR.t("公式中每個符號各代表什麼？作者如何推匯出這個公式？"), PR.t("作者提出這個結論的依據是什麼？有哪些前提或限制？")];
+    const sug = [PR.t("這段的重點是什麼？可以用比較白話的方式說明嗎？"), PR.t("公式中每個符號各代表什麼？作者如何推導出這個公式？"), PR.t("作者提出這個結論的依據是什麼？有哪些前提或限制？")];
     if (colors.length) sug.unshift(PR.t("我標記的 {color} 色內容彼此有什麼關聯？", { color: colorName(colors[0]) }), PR.t("請依我畫記的段落，整理這篇論文的核心論點。"));
-    return '<div class="ch-empty">' + PR.logo("hero") + "<b>" + PR.t("邊讀邊問") + "</b><p>" + PR.t("預設帶上你正在讀的段落；把正文裡選中的文字拖到輸入框，可以引用多段一起問。") + "</p>" +
+    return '<div class="ch-empty">' + PR.logo("hero") + "<b>" + PR.t("邊讀邊問") + "</b><p>" + PR.t("預設帶上你正在讀的段落；把正文裡選取的文字拖到輸入框，可以引用多段一起問。") + "</p>" +
       '<div class="chips">' + sug.map((q) => '<button data-c="suggest">' + PR.esc(q) + "</button>").join("") + "</div></div>";
   }
   function composerHtml() {
     if (!PR.canChat()) {
-      const repo = (S.demo && S.demo.repo) || "https://github.com/Edwardxlai/easyread";
-      return '<div class="ch-compose ch-readonly"><b>' + PR.t("這是演示裡的對話記錄，這裡不能提問") + "</b><span>" + PR.t("裝到自己電腦上之後，邊讀邊問 Claude、GPT 或免費模型；可以引用多段，問“我標紅的那些”也能找到。") + "</span>" +
-        '<a class="btn sm accent" href="' + repo + '" target="_blank" rel="noopener">' + PR.t("去 GitHub 安裝 ↗") + "</a></div>";
+      const repo = (S.demo && S.demo.repo) || "https://github.com/YuriyLin/PaperRead";
+      return '<div class="ch-compose ch-readonly"><b>' + PR.t("這是示範用的對話記錄，無法在這裡提問") + "</b><span>" + PR.t("裝到自己電腦上之後，邊讀邊問 Claude、GPT 或免費模型；可以引用多段，問「我標紅的那些」也能找到。") + "</span>" +
+        '<a class="btn sm accent" href="' + repo + '" target="_blank" rel="noopener">' + PR.t("前往 GitHub 安裝 ↗") + "</a></div>";
     }
     const m = modelOf(st.model);
     const chips = st.refs.length ? st.refs.map((r, i) => references.chip(r, i)).join("") : st.auto && !st.noAuto ? references.chip(st.auto, 0, true) : "";
@@ -195,7 +195,7 @@
     const imageStatus = st.imageError || (st.imageLoading ? PR.t("正在讀取圖片…") : "");
     const fileStatus = st.fileError || (st.fileLoading ? PR.t("正在讀取檔案…") : "");
     const attach = '<input id="chatFileInput" type="file" accept=".pdf,.txt,.md" multiple hidden>' +
-      '<button type="button" class="ch-pill ch-pill-icon" data-c="attach" title="' + PR.t("新增 PDF 或文字附件") + '" aria-label="' + PR.t("新增 PDF 或文字附件") + '"' +
+      '<button type="button" class="ch-pill ch-pill-icon" data-c="attach" title="' + PR.t("加入 PDF 或文字附件") + '" aria-label="' + PR.t("加入 PDF 或文字附件") + '"' +
       (st.streaming || st.fileLoading ? ' disabled' : '') + '>' + PR.icon("paperclip", "sm") + '</button>';
     const ph = st.images.length ? PR.t("補充問題，或直接傳送圖片…") : PR.t("輸入問題，或貼上截圖…");
     return '<div class="ch-compose">' + (chips ? '<div class="ch-chips">' + chips + "</div>" : "") +
@@ -302,7 +302,7 @@
       }
     } catch (e) {
       if (e.name === "AbortError") msg.content += "\n\n" + PR.t("（已停止）");
-      else msg.error = PR.t("沒能回答：{msg}", { msg: PR.errorText(e) });
+      else msg.error = PR.t("無法取得回答：{msg}", { msg: PR.errorText(e) });
     }
     st.streaming = null;
     if (msg.error && !only) {
@@ -315,7 +315,7 @@
     if (!t.id) { t.id = "local-" + (++st.localSeq); t.local = true; st.cur = t.id; }
     t.updated = PR.nowIso();
     if (noteId) { PR.asking.delete(noteId); setTimeout(() => PR.poll && PR.poll(), 300); }
-    if (!only) { st.refs = []; st.noAuto = false; autoContext(); }  // 問完清掉引用，回到“正在讀”
+    if (!only) { st.refs = []; st.noAuto = false; autoContext(); }  // 問完清掉引用，回到「正在讀」
     render();
   }
 
@@ -361,7 +361,7 @@
     if (c === "unref") { st.refs.splice(+b.dataset.i, 1); return render(); }
     if (c === "noauto") { st.noAuto = true; return render(); }
     if (c === "go") return PR.jumpTo("b-" + b.dataset.anchor);
-    if ((c === "rename" || c === "del") && st.streaming) return PR.toast(PR.t("請先停止當前回答，再修改對話"));
+    if ((c === "rename" || c === "del") && st.streaming) return PR.toast(PR.t("請先停止目前回答，再修改對話"));
     if (c === "rename" && row) {
       const t = st.threads.find((x) => x.id === row.dataset.t);
       if (!t) return;
@@ -395,10 +395,10 @@
       try {
         await PR.api("/api/p/" + PR.pid + "/chat/pin", { method: "POST", body: { thread: tid, id: m.id } });
         PR.toast(PR.t("已放到頁邊")); setTimeout(() => PR.poll && PR.poll(), 200);
-      } catch (err) { PR.toast(PR.t("沒放成：{msg}", { msg: PR.esc(err.message) })); }
+      } catch (err) { PR.toast(PR.t("無法加入頁邊：{msg}", { msg: PR.esc(err.message) })); }
     }
   });
-  document.addEventListener("click", (e) => {  // 點對話列表裡的一行：切過去
+  document.addEventListener("click", (e) => {  // 點對話清單裡的一行：切過去
     const row = e.target.closest("#chatpanel .ch-thread[data-t]");
     if (!row || e.target.closest("[data-c]") || st.streaming) return;
     if (st.cur !== row.dataset.t) resetAttachments();
@@ -417,7 +417,7 @@
     if (e.key === "Escape") e.target.blur();
   });
   document.addEventListener("input", (e) => { if (e.target.id === "chatInput" && "value" in e.target) PR.autosize(e.target); });
-  /* 讀到別處時，上下文跟著換成當前段（手動指定的不動） */
+  /* 讀到別處時，上下文跟著換成目前段（手動指定的不動） */
   window.addEventListener("scroll", PR.debounce(() => {
     if (!PR.chatOpen() || st.streaming) return;
     const before = st.auto && st.auto.anchor;

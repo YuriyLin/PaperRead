@@ -170,7 +170,7 @@ test("author names separated by and export as separate authors", () => {
   assert.match(PR.cite({ ...paper, authors: "Brandon Smith" }, "gb"), /^SMITH B\./);
 });
 
-// 對話方塊只需要節點與事件的輕量樁；測試預覽、格式記憶、順序、補資訊跳轉和空列表。
+// 對話方塊只需要節點與事件的輕量樁；測試預覽、格式記憶、順序、補資訊跳轉和空清單。
 function dialog() {
   const PR = formatter(), nodes = new Map(), memory = new Map(), copied = [];
   const node = (key) => {

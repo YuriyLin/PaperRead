@@ -40,7 +40,7 @@
 .side button .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--rule-2); flex: none; margin: 0 2px; }
 .side .empty { font-size: 12.5px; color: var(--ink-3); padding: 2px 10px; line-height: 1.7; }
 
-/* 列表 */
+/* 清單 */
 .main { overflow-y: auto; min-width: 0; }
 .list-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 18px 28px 12px; background: var(--bg); }
 .list-head h1 { font: 600 20px/1.3 var(--serif-zh); margin: 0; letter-spacing: .02em; }
@@ -183,7 +183,7 @@
 .imp-opts[hidden] { display: none; }
 .imp-lbl { font-size: 13px; color: var(--ink-3); min-width: 3em; }
 #impModel { width: auto; max-width: 340px; height: 30px; font-size: 13px; }
-#impTarget { width: auto; height: 30px; font-size: 13px; margin-left: -4px; }  /* 緊跟在“翻譯成”後面 */
+#impTarget { width: auto; height: 30px; font-size: 13px; margin-left: -4px; }  /* 緊跟在「翻譯成」後面 */
 #impTarget[hidden] { display: none; }
 .imp-opts.dim { opacity: .4; pointer-events: none; }  /* 先不處理：範圍用不上，留著位置不讓對話方塊跳 */
 .seg button:disabled { opacity: .45; cursor: not-allowed; }
@@ -221,7 +221,7 @@
   .lib.has-detail { grid-template-columns: var(--side-w, 248px) minmax(0, 1fr) 400px; }
 }
 
-/* 列表行上的“+ 標籤” */
+/* 清單行上的「+ 標籤」 */
 .row .add-tag { height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11.5px; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--rule-2); opacity: 0; transition: opacity .12s; }
 .row:hover .add-tag, .row.on .add-tag { opacity: 1; }
 .row .add-tag:hover { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -264,7 +264,7 @@
 .side.dragging [data-drop-zone] .srow:is([data-cat], [data-view="starred"], [data-view="reading"], [data-view="unread"], [data-view="done"], [data-view="archived"]), .side.dragging .srow[data-view="archived"] { outline: 1px dashed var(--rule-2); outline-offset: -1px; }
 .side .srow.drop { background: var(--accent-soft-2); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--ink); }
 
-/* 列表行上的分類、詳情裡的分類開關 */
+/* 清單行上的分類、詳情裡的分類開關 */
 .row .chip.cat { display: inline-flex; align-items: center; gap: 3px; }
 .row .chip.cat svg { width: 11px; height: 11px; color: var(--ink-3); }
 .row[draggable="true"] { -webkit-user-drag: element; }
@@ -290,7 +290,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .side.dragging .sgroup[data-drop-zone] { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); border-radius: 10px; }
 .side.dragging .srow[data-add] { color: var(--accent); }
 .row[draggable="true"] { cursor: grab; }
-/* 封存與回收站 */
+/* 封存與回收桶 */
 .side-archive { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--rule); }
 .side-trash { margin-top: 6px; padding-top: 2px; }
 .trash-list { max-height: 60vh; overflow-y: auto; margin: 4px -4px 0; }

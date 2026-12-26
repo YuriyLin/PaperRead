@@ -221,7 +221,7 @@
       const where = (c.passages || [])[0];
       const href = "/read/" + encodeURIComponent(c.id) + (where && where.block ? "#b-" + encodeURIComponent(where.block) : "#ref-" + encodeURIComponent(c.ref_id || ""));
       const label = /^\d+[a-z]?$/.test(String(c.ref_label || "")) ? "[" + c.ref_label + "]" : (c.ref_label || "");
-      const loc = where ? [where.section, where.page ? PR.t("第 {page} 頁", { page: where.page }) : ""].filter(Boolean).join(" · ") : PR.t("正文中沒找到標號，連到參考文獻條目");
+      const loc = where ? [where.section, where.page ? PR.t("第 {page} 頁", { page: where.page }) : ""].filter(Boolean).join(" · ") : PR.t("正文中找不到標號，連到參考文獻條目");
       return '<li><a href="' + escAttr(href) + '" target="_blank" rel="noopener" class="rw-radar-cite-title">' + titleHtml(c.title) + '</a>' +
         '<div class="rw-radar-cite-loc">' + (label ? '<span class="rw-chip">' + esc(label) + "</span>" : "") + "<span>" + esc(loc) + "</span></div>" +
         (where && where.excerpt ? '<blockquote class="rw-radar-excerpt">' + esc(where.excerpt) + "</blockquote>" : "") + "</li>";
@@ -293,7 +293,7 @@
     const count = h.co_citation_count;
     const ignoreLabel = h.ignored ? PR.t("取消忽略") : PR.t("忽略");
     const ignoreTip = h.ignored
-      ? PR.t("取消忽略，恢復顯示於必讀雷達")
+      ? PR.t("取消忽略，重新顯示於必讀雷達")
       : PR.t("忽略此論文，可於右上角「顯示已忽略項目」還原");
     return '<article class="rw-card rw-radar-card' + (h.ignored ? " is-ignored" : "") + (R.selected.has(h.id) ? " is-selected" : "") + '">' +
       '<label class="rw-radar-pick"><input type="checkbox" data-radar-select="' + escAttr(h.id) + '"' + (R.selected.has(h.id) ? " checked" : "") + '><span class="rw-sr-only">' + esc(PR.t("選取「{title}」", { title: h.title })) + "</span></label>" +
@@ -303,7 +303,7 @@
       (metaParts.length ? '<div class="meta">' + metaParts.join(" · ") + "</div>" : "") +
       (h.ignored ? '<div><span class="rw-chip">' + esc(PR.t("已忽略")) + "</span></div>" : "") +
       '<div class="rw-radar-toggles">' +
-      '<button type="button" class="linkish" data-action="radar-preview" data-id="' + escAttr(h.id) + '" aria-expanded="' + Boolean(pv && pv.open) + '">' + esc(pv && pv.open ? PR.t("收起詳情") : PR.t("預覽詳情")) + "</button>" +
+      '<button type="button" class="linkish" data-action="radar-preview" data-id="' + escAttr(h.id) + '" aria-expanded="' + Boolean(pv && pv.open) + '">' + esc(pv && pv.open ? PR.t("收合詳情") : PR.t("預覽詳情")) + "</button>" +
       '<button type="button" class="linkish rw-radar-ctx-btn" data-action="radar-context" data-id="' + escAttr(h.id) + '" aria-expanded="' + open + '" aria-controls="rw-radar-cites-' + escAttr(h.id) + '">' + esc(contextToggleLabel(h)) + ' <span class="rw-radar-caret' + (open ? " open" : "") + '" aria-hidden="true">▾</span></button>' +
       "</div>" +
       previewBlock(h) + choiceBlock(h) + (open ? contextList(h) : "") +

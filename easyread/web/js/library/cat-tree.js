@@ -1,6 +1,6 @@
 /* 分類的層級：分類名稱就是路徑，用「/」隔開，例如「機器學習/Transformer」。論文的 tags 欄位會儲存完整路徑。
-   父分類不用單獨存：有“A/B”就有“A”。點父分類時列出它和所有子分類裡的論文。
-   這裡只放純函式（不碰頁面），側欄、列表、詳情、批次操作都用它。 */
+   父分類不用單獨存：有「A/B」就有「A」。點父分類時列出它和所有子分類裡的論文。
+   這裡只放純函式（不碰頁面），側欄、清單、詳情、批次操作都用它。 */
 (function (PR) {
   "use strict";
   const SEP = "/";
@@ -8,7 +8,7 @@
 
   T.SEP = SEP;
   T.MAX_NAME = 30;   // 每一級名字的長度
-  T.MAX_PATH = 120;  // 整條路徑（library-nav.js 校驗 tag 不超過 128）
+  T.MAX_PATH = 120;  // 整條路徑（library-nav.js 檢查 tag 不超過 128）
   T.parts = (c) => String(c).split(SEP);
   T.leaf = (c) => T.parts(c).pop();
   T.parent = (c) => { const p = T.parts(c); p.pop(); return p.join(SEP); };

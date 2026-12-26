@@ -8,11 +8,11 @@
   easyread blocks ID --from 批次.json [--done 4-6] [--replace]
   easyread discuss ID --from 討論.json | --delete 討論ID
   easyread check ID                       檢查塊、引用、TeX
-  easyread locate ID                      重新計算原頁高亮位置
+  easyread locate ID                      重新計算原頁醒目提示位置
   easyread export ID                      匯出單檔案離線 HTML
   easyread demo ID --out docs/demo        做成網站上的線上演示（圖片另存、帶問 AI 記錄）
   easyread merge ID --from 匯出.json       把離線版頁面匯出的修改並回文獻庫
-  easyread migrate 舊的“xxx-共讀”目錄      把舊版技能生成的目錄搬進文獻庫
+  easyread migrate 舊的「xxx-共讀」目錄      把舊版技能生成的目錄搬進文獻庫
 ID 可以寫開頭幾位，能唯一確定就行。
 """
 from __future__ import annotations
@@ -137,7 +137,7 @@ def cmd_status(a):
     out(f"譯文範圍：{tr.get('scope')}；已完成頁 {tr.get('done_pages')}")
     job = ws.load("job") or {}
     if job:
-        out(f"後臺任務：{job.get('state')} {job.get('message')} {job.get('error', '')}")
+        out(f"背景任務：{job.get('state')} {job.get('message')} {job.get('error', '')}")
     edits = {k: v for k, v in reader.get("edits", {}).items() if v.get("zh") is not None}
     out(f"\n## 使用者改過的譯文（{len(edits)}）")
     for key, e in edits.items():
@@ -222,15 +222,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="easyread", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd")
     p = sub.add_parser("serve"); p.add_argument("--open", action="store_true"); p.add_argument("--port", type=int)
-    p.add_argument("--host", help="繫結服務的網絡卡位址；Docker 等容器環境可使用 0.0.0.0")
-    p.add_argument("--exit-on-close", action="store_true", help="頁面都關了、後臺任務做完後自動退出（start.cmd / start.sh 用）")
+    p.add_argument("--host", help="綁定服務的網路卡位址；Docker 等容器環境可使用 0.0.0.0")
+    p.add_argument("--exit-on-close", action="store_true", help="頁面都關了、背景任務做完後自動退出（start.cmd / start.sh 用）")
     p.set_defaults(fn=cmd_serve)
     p = sub.add_parser("list"); p.set_defaults(fn=cmd_list)
-    p = sub.add_parser("import"); p.add_argument("source"); p.add_argument("--no-translate", action="store_true"); p.add_argument("--link", action="store_true", help="連結外部本地 PDF，不復制"); p.set_defaults(fn=cmd_import)
+    p = sub.add_parser("import"); p.add_argument("source"); p.add_argument("--no-translate", action="store_true"); p.add_argument("--link", action="store_true", help="連結外部本機 PDF，不複製"); p.set_defaults(fn=cmd_import)
     p = sub.add_parser("translate"); p.add_argument("id"); p.add_argument("--pages"); p.set_defaults(fn=cmd_translate)
     for name, fn in (("status", cmd_status), ("check", cmd_check), ("locate", cmd_locate), ("export", cmd_export)):
         p = sub.add_parser(name); p.add_argument("id"); p.set_defaults(fn=fn)
-        if name == "export": p.add_argument("--mobile", action="store_true", help="手機版：只讀，不帶 PDF 原頁圖")
+        if name == "export": p.add_argument("--mobile", action="store_true", help="手機版：唯讀，不帶 PDF 原頁圖")
     p = sub.add_parser("blocks"); p.add_argument("id"); p.add_argument("--from", dest="from_file", required=True)
     p.add_argument("--done"); p.add_argument("--replace", action="store_true"); p.set_defaults(fn=cmd_blocks)
     p = sub.add_parser("discuss"); p.add_argument("id"); p.add_argument("--from", dest="from_file"); p.add_argument("--delete")

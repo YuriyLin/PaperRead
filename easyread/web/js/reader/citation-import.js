@@ -90,7 +90,7 @@
     importing = true;
     const base = '/api/p/' + encodeURIComponent(job.paper) + '/';
     const {id: ref_id, fingerprint, text} = job.entry;
-    const progress = file ? PR.t('正在加入 PDF…') : PR.t('正在查找並下載 PDF…');
+    const progress = file ? PR.t('正在加入 PDF…') : PR.t('正在尋找並下載 PDF…');
     if (dialog?.classList.contains('open')) {
       $('[data-ci-status]').textContent = progress;
       $('[data-ci-add]').disabled = true;
@@ -135,7 +135,7 @@
       const data = await PR.api('/api/p/' + encodeURIComponent(paper) + '/citations');
       if (request !== latestRequest) return;
       const entry = data.references.find(r => r.id === ref);
-      if (!entry) throw new Error(PR.t('參考文獻已變化，請重新選擇條目'));
+      if (!entry) throw new Error(PR.t('參考文獻已變更，請重新選擇項目'));
       if (entry.target) { openPaper(entry.target); return; }
       const citation = entry.text.replace(/\s+(?:URL\s+)?https?:\/\/\S+[.,;]?\s*$/i, '').trim() || entry.text;
       const choice = await PR.confirm({
@@ -143,7 +143,7 @@
         body: citation.length > 155 ? citation.slice(0, 154) + '…' : citation,
         ok: PR.t('僅入庫'),
         alt: PR.t('入庫並翻譯'),
-        altDisabled: PR.canAsk() ? '' : PR.t('當前沒有開啟翻譯引擎，去設定裡選一個。'),
+        altDisabled: PR.canAsk() ? '' : PR.t('目前未啟用翻譯模型，請至「設定」選擇一個模型。'),
       });
       if (!choice || request !== latestRequest) return;
       await start({paper, entry, translate: choice === 'alt'}, entry.source_url || '');

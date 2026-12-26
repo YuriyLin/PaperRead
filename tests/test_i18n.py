@@ -20,7 +20,7 @@ class I18nTest(unittest.TestCase):
         i18n.system_lang.cache_clear()
 
     def test_system_lang_from_electron(self):
-        for tag, want in (("zh-CN", "zh"), ("zh-TW", "zh-TW"), ("zh-HK", "zh-TW"), ("zh-Hant", "zh-TW"), ("en-US", "en"), ("de", "en"), ("ja", "en")):
+        for tag, want in (("zh-CN", "zh-TW"), ("zh-TW", "zh-TW"), ("zh-HK", "zh-TW"), ("zh-Hant", "zh-TW"), ("en-US", "en"), ("de", "en"), ("ja", "en")):
             i18n.system_lang.cache_clear()
             with mock.patch.dict(os.environ, {"EASYREAD_SYSTEM_LANG": tag}):
                 self.assertEqual(i18n.system_lang(), want, tag)
@@ -50,7 +50,7 @@ class I18nTest(unittest.TestCase):
         from easyread.engines import EngineError, parse_json
 
         with mock.patch.object(i18n, "lang", lambda: "en"), mock.patch.object(
-            i18n, "en_dict", lambda: {"模型輸出裡沒有 JSON：{text}": "No JSON in model output: {text}"}
+            i18n, "en_dict", lambda: {"模型回應中找不到 JSON：{text}": "No JSON in model output: {text}"}
         ):
             with self.assertRaisesRegex(EngineError, "No JSON in model output: plain text"):
                 parse_json("plain text")
@@ -68,7 +68,7 @@ class I18nTest(unittest.TestCase):
             self.assertEqual(i18n.choice(), "zh-TW")
 
     def test_inject(self):
-        page = '<html lang="zh-CN">\n<head><title>EasyRead</title></head>'
+        page = '<html lang="zh-TW">\n<head><title>EasyRead</title></head>'
         self.assertNotIn("pr-i18n", i18n.inject(page, "zh"))
         with mock.patch.object(i18n, "en_dict", lambda: {"設定": "Settings</script>"}):
             out = i18n.inject(page, "en")
@@ -77,7 +77,7 @@ class I18nTest(unittest.TestCase):
         self.assertNotIn("Settings</script>", out)  # 詞典裡的 < 要轉義，不能提前結束 script
 
     def test_inject_keeps_traditional_html_and_sets_locale(self):
-        page = ('<html lang="zh-CN"><head><title>設定</title></head><body>'
+        page = ('<html lang="zh-TW"><head><title>設定</title></head><body>'
                 '<button title="開啟設定">設定</button><input placeholder="搜尋資料夾">'
                 '<script>const label = "設定";</script></body></html>')
         out = i18n.inject(page, "zh-TW")
@@ -89,8 +89,22 @@ class I18nTest(unittest.TestCase):
         self.assertIn('const label = "設定";', out)
 
     def test_note_quote_controls_have_english(self):
-        self.assertEqual(i18n.en_dict().get("收起引用"), "Collapse quote")
+        self.assertEqual(i18n.en_dict().get("收合引用"), "Collapse quote")
         self.assertEqual(i18n.en_dict().get("展開引用"), "Expand quote")
+
+    def test_ui_strings_use_taiwan_wording(self):
+        # The source strings are the Traditional Chinese interface, so the wording has to be right in the source.
+        sys.path.insert(0, str(ROOT / "scripts"))
+        try:
+            import i18n_check
+        finally:
+            sys.path.pop(0)
+        keys, _ = i18n_check.collect()
+        mainland = ("后", "后臺", "後臺", "當前", "型別", "佈局", "字號", "版心", "賬號", "熒光", "梯子", "VPN", "國內", "海外", "中國站", "鏡像", "網盤", "回收站", "徹底刪除",
+                    "獲取", "繫結", "介面地址", "標籤頁", "撤銷", "超時", "雙擊", "拖動", "滾動", "本地", "生成", "校驗", "打開", "側邊欄", "點擊", "日誌", "手編", "“", "”",
+                    "链", "删", "标", "颜", "撤销", "应用", "粗体", "斜体", "绿", "蓝", "红", "黄")
+        bad = sorted(key for key in keys if any(word in key for word in mainland))
+        self.assertEqual(bad, [])
 
     def test_every_ui_string_has_english(self):
         result = subprocess.run(
@@ -104,21 +118,21 @@ class I18nSettingsTest(unittest.TestCase):
     def test_zh_tw_uses_source_strings_without_conversion_script(self):
         # zh-TW is now the source language: inject() only rewrites the lang
         # attribute and no longer emits a pr-zh-tw conversion script.
-        html = '<html lang="zh-CN"><head><title>PaperRead</title></head><body></body></html>'
+        html = '<html lang="zh-TW"><head><title>PaperRead</title></head><body></body></html>'
         injected = i18n.inject(html, language="zh-TW")
         self.assertIn('<html lang="zh-TW"', injected)
         self.assertNotIn('id="pr-zh-tw"', injected)
 
     def test_en_includes_tab_autohide_translations(self):
-        html = '<html lang="zh-CN"><head><title>PaperRead</title></head><body></body></html>'
+        html = '<html lang="zh-TW"><head><title>PaperRead</title></head><body></body></html>'
         injected = i18n.inject(html, language="en")
         self.assertIn('id="pr-i18n"', injected)
         start = injected.find('<script id="pr-i18n" type="application/json">') + len('<script id="pr-i18n" type="application/json">')
         end = injected.find('</script>', start)
         payload = json.loads(injected[start:end])
-        self.assertIn("自動隱藏多標籤頁", payload)
-        self.assertEqual(payload["自動隱藏多標籤頁"], "Auto-hide tabs")
-        self.assertIn("移出標籤列時自動收合，滑鼠移至頂部邊緣時滑出，提供更開闊的閱讀視野", payload)
+        self.assertIn("自動隱藏分頁列", payload)
+        self.assertEqual(payload["自動隱藏分頁列"], "Auto-hide tabs")
+        self.assertIn("移出分頁列時自動收合，滑鼠移至頂部邊緣時滑出，提供更開闊的閱讀視野", payload)
 
     def test_brand_mark_has_explicit_dimensions(self):
         lib_html = Path("easyread/web/library.html").read_text(encoding="utf-8")

@@ -45,7 +45,7 @@
     if (type === "mindmap") return PR.t("正在整理論文心智圖…");
     if (type === "smart-annotate") return PR.t("正在進行智慧標註分析…");
     if (type === "deep-analysis") return PR.t("正在進行論文深度剖析…");
-    if (type === "comparison") return PR.t("正在生成綜述報告…");
+    if (type === "comparison") return PR.t("正在產生綜述報告…");
     if (type === "matrix-fill") return PR.t("正在補齊文獻矩陣…");
     return PR.t("正在執行分析…");
   }

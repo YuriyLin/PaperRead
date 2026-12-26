@@ -31,26 +31,28 @@ class NetcheckTest(unittest.TestCase):
         port = s.getsockname()[1]
         s.close()
         msg = netcheck.problem(_api(f"http://127.0.0.1:{port}/v1"), timeout=2)
-        self.assertIn("先把它開啟", msg)
+        self.assertIn("請先確認服務已啟動", msg)
         self.assertTrue(netcheck.offline(msg))
 
-    def test_overseas_preset_mentions_vpn(self):
+    def test_target_names_the_service(self):
         t = netcheck.target({"engine": "openai", "openai": {"preset": "gemini", "base_url": "https://x.example/v1"}})
-        self.assertTrue(t["vpn"])
-        self.assertFalse(netcheck.target(_api("https://api.deepseek.com/v1"))["vpn"])
+        self.assertEqual(t, {"name": "Google Gemini", "url": "https://x.example/v1"})
+        self.assertEqual(netcheck.target(_api("https://api.deepseek.com"))["name"], "DeepSeek")
 
     def test_explain_adds_hint_only_for_network_errors(self):
         cfg = {"engine": "codex"}
-        self.assertIn("梯子", netcheck.explain(cfg, "stream disconnected before completion"))
-        self.assertIn("節點", netcheck.explain(cfg, "unsupported_country_region_territory"))
+        message = netcheck.explain(cfg, "stream disconnected before completion")
+        self.assertIn("無法連線至 OpenAI（Codex）", message)
+        self.assertNotIn("VPN", message)
+        self.assertIn("不支援你目前所在的地區", netcheck.explain(cfg, "unsupported_country_region_territory"))
         self.assertEqual(netcheck.explain(cfg, "模型輸出裡沒有 JSON"), "模型輸出裡沒有 JSON")
 
-    def test_certificate_failure_is_not_reported_as_vpn_problem(self):
+    def test_certificate_failure_is_not_reported_as_a_region_problem(self):
         err = urllib.error.URLError(ssl.SSLCertVerificationError("CERTIFICATE_VERIFY_FAILED"))
         with patch("easyread.netcheck.http.urlopen", side_effect=err) as request:
             message = netcheck.problem({"engine": "codex"})
-        self.assertIn("證書校驗失敗", message)
-        self.assertNotIn("梯子", message)
+        self.assertIn("憑證驗證失敗", message)
+        self.assertNotIn("所在地區", message)
         self.assertTrue(netcheck.offline(message))
         self.assertEqual(request.call_count, 1)
 
@@ -61,13 +63,12 @@ class NetcheckTest(unittest.TestCase):
             "This model is not supported",
             "API returned 403",
             "API returned 404",
-            "介面返回 403",
-            "接口返回 404",
+            "API 回應錯誤（HTTP 403）：denied",
             "余额不足",
         ):
             with self.subTest(msg=msg):
                 self.assertTrue(netcheck.cannot_continue(msg))
-        self.assertFalse(netcheck.cannot_continue("模型沒有譯出任何內容"))
+        self.assertFalse(netcheck.cannot_continue("模型沒有產生任何譯文。"))
 
 
 if __name__ == "__main__":

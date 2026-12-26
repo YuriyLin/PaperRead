@@ -214,14 +214,14 @@ test("detail panel and rowMenu toggle archive accurately and display correct toa
   L.patch(p.id, { archived: willArchive });
   assert.equal(patched.fields.archived, true);
   assert.equal(p.archived, true);
-  assert.equal(willArchive ? "已移至封存區" : "已解除封存，恢復當時狀態", "已移至封存區");
+  assert.equal(willArchive ? "已移至封存區" : "已解除封存，還原當時狀態", "已移至封存區");
 
   // Simulating the archive action on an already archived paper:
   willArchive = !p.archived;
   L.patch(p.id, { archived: willArchive });
   assert.equal(patched.fields.archived, false);
   assert.equal(p.archived, false);
-  assert.equal(willArchive ? "已移至封存區" : "已解除封存，恢復當時狀態", "已解除封存，恢復當時狀態");
+  assert.equal(willArchive ? "已移至封存區" : "已解除封存，還原當時狀態", "已解除封存，還原當時狀態");
 });
 
 test("reading board taskCard renders archive icon button with data-action='archive-task'", () => {

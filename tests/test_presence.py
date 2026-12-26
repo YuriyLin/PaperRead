@@ -1,4 +1,4 @@
-"""關掉頁面後自動退出：WebSocket 握手和斷開、等待時間、有後臺任務時不退。  python -m unittest tests.test_presence"""
+"""關掉頁面後自動退出：WebSocket 握手和斷開、等待時間、有背景任務時不退。  python -m unittest tests.test_presence"""
 import base64
 import os
 import socket

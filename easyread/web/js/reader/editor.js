@@ -1,4 +1,4 @@
-/* 改譯文：雙擊一段或按 E，原地變成編輯框。草稿隨手存在瀏覽器裡，誤關頁面也能找回。 */
+/* 改譯文：按兩下一段或按 E，原地變成編輯框。草稿隨手存在瀏覽器裡，誤關頁面也能找回。 */
 (function (PR) {
   "use strict";
   PR.editingKey = null;
@@ -17,8 +17,8 @@
     const ta = PR.el("textarea", { class: "editor", spellcheck: "false", "aria-label": PR.t("編輯譯文") });
     ta.value = draft != null && draft !== current ? draft : current;
     const bar = PR.el("div", { class: "editor-bar" },
-      "<span>" + (draft != null && draft !== current ? PR.t("已恢復上次沒儲存的草稿 · ") : "") + PR.t("Ctrl+Enter 儲存 · Esc 取消 · 支援 $公式$、**粗體**") + "</span>" +
-      '<span class="grow"></span>' + (edited ? '<button data-e="revert">' + PR.t("恢復譯者稿") + "</button>" : "") +
+      "<span>" + (draft != null && draft !== current ? PR.t("已還原上次沒儲存的草稿 · ") : "") + PR.t("Ctrl+Enter 儲存 · Esc 取消 · 支援 $公式$、**粗體**") + "</span>" +
+      '<span class="grow"></span>' + (edited ? '<button data-e="revert">' + PR.t("還原譯者稿") + "</button>" : "") +
       '<button data-e="cancel">' + PR.t("取消") + '</button><button data-e="save" class="primary">' + PR.t("儲存") + "</button>");
     wrapEl.append(ta, bar);
     zh.replaceChildren(wrapEl);

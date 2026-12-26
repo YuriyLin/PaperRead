@@ -52,9 +52,9 @@ export const listIcons = {
 }
 
 export const listLabels: Record<ListType, string> = {
-  bulletList: window.PR.t("无序列表"),
-  orderedList: window.PR.t("有序列表"),
-  taskList: window.PR.t("待办列表"),
+  bulletList: window.PR.t("項目符號清單"),
+  orderedList: window.PR.t("編號清單"),
+  taskList: window.PR.t("待辦清單"),
 }
 
 export const LIST_SHORTCUT_KEYS: Record<ListType, string> = {

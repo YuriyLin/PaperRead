@@ -1,8 +1,8 @@
-"""成批搬進文獻庫：從 Zotero 遷移、匯入整個資料夾都走這裡。在後臺執行緒裡一條條做，頁面輪詢進度。
+"""成批搬進文獻庫：從 Zotero 遷移、匯入整個資料夾都走這裡。在背景執行緒裡一條條做，頁面輪詢進度。
 
 來源先讀成一串條目（zotero/reader.py、bulk/folder.py），每條：讀 PDF → 建論文（同一個 PDF 已經在庫裡
-就不重建）→ 放進對應分類（可選再加“Zotero 標籤/標籤名”）→ 排隊渲染原頁。不翻譯。
-沒有 PDF 的條目預設跳過；選了“聯網下載”時，有 DOI 或 arXiv 編號的去下載。
+就不重建）→ 放進對應分類（可選再加「Zotero 標籤/標籤名」）→ 排隊渲染原頁。不翻譯。
+沒有 PDF 的條目預設跳過；選了「聯網下載」時，有 DOI 或 arXiv 編號的去下載。
 再做一次是安全的：已經在庫裡的只補分類，不重複建。"""
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from ..zotero.reader import Entry, Snapshot
 from . import folder
 
 SEG = 40     # 分類每一級最多多少字
-PATH = 120   # 整條路徑（頁面校驗 tag 不超過 128）
+PATH = 120   # 整條路徑（頁面檢查 tag 不超過 128）
 SYNC_HISTORY = ".zotero-sync.json"
 
 
@@ -76,7 +76,7 @@ def read(source: str, path: str, base: str = "") -> tuple[Snapshot, str]:
         return reader.read(path, base), str(locate.resolve(path))
     if source == "folder":
         return folder.read(path), str(Path(path).expanduser().resolve())
-    raise ValueError(tr("不認識的來源：{source}", source=source))
+    raise ValueError(tr("未知的來源：{source}", source=source))
 
 
 class Migration:
@@ -125,7 +125,7 @@ class Migration:
     def start(self, source: str, path: str, base: str = "", with_tags: bool = True, fetch: bool = False,
               link: bool = False, sync: bool = False, selected: list[str] | None = None, library_token: str = "") -> dict:
         if link and fetch:
-            raise ValueError(tr("連結匯入只支援本地 PDF 檔案"))
+            raise ValueError(tr("連結匯入僅支援本機 PDF 檔案"))
         if sync and (source != "zotero" or link or fetch):
             raise ValueError(tr("Zotero 同步只複製本機 PDF"))
         if selected is not None and (not isinstance(selected, list) or len(selected) > 10000 or any(not isinstance(x, str) or not re.fullmatch(r"[0-9a-f]{64}", x) for x in selected)):
@@ -136,7 +136,7 @@ class Migration:
             lib, jobs = self.app.lib, self.app.jobs
             if sync and library_token != hashlib.sha256(str(lib.root).encode("utf-8")).hexdigest():
                 raise ValueError(tr("文獻庫已變更，請重新開始同步。"))
-            snap, _ = read(source, path, base)  # 讀不了就在這裡報錯，不進後臺
+            snap, _ = read(source, path, base)  # 讀不了就在這裡報錯，不進背景
             self.cancel.clear()
             self.status = {"state": "running", "source": source, "link": link, "sync": sync, "from_backup": snap.from_backup, "done": 0, "total": len(snap.entries), "imported": 0, "existing": 0,
                            "skipped": [], "failed": [], "message": tr("正在遷移")}

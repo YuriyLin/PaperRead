@@ -421,7 +421,7 @@ html[data-theme="dark"] .rw-evidence-jump,
 
 .rw-keyword-item[hidden] { display:none; } .rw-stale-badge { color:var(--mine); background:var(--mine-soft); border-radius:999px; padding:1px 8px; font-size:11px; white-space:nowrap; } .rw-error { color:var(--mine); font-size:12px; }  @media(max-width:700px){ .rw-keyword-item { flex-wrap:wrap; } .rw-keyword-item .btn { flex:1 1 auto; } }
 
-/* 跨論文關鍵字搜尋佈局 */
+/* 跨論文關鍵字搜尋版面 */
 .rw-kw-layout {
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);
@@ -860,7 +860,7 @@ html[data-theme="dark"] .rw-evidence-jump,
   color: var(--ink-3);
 }
 
-/* 引文卡片列表（Clickable Excerpt Card） */
+/* 引文卡片清單（Clickable Excerpt Card） */
 .rw-kw-excerpts-list {
   display: flex;
   flex-direction: column;

@@ -5,7 +5,7 @@
 
   const EDITOR_SELECTOR = ".ProseMirror, .tiptap, .cm-editor, [data-note-editor]";
   const SEARCH_DEBOUNCE_MS = 150;
-  const DEFAULT_HF_MIRROR = "https://hf-mirror.com";
+  const HF_URL = "https://huggingface.co";
 
   const t = (zh, vars) => {
     if (typeof PR.t === "function") return PR.t(zh, vars);
@@ -68,7 +68,7 @@
           }
         } catch (_) {}
       }
-      throw new Error(data.error || t("請求失敗 {status}", { status: res.status }));
+      throw new Error(data.error || t("請求失敗（HTTP {status}）。", { status: res.status }));
     }
     return data;
   }
@@ -264,7 +264,7 @@
       {
         id: "cmd:open-settings",
         kind: "command",
-        title: t("打開設定"),
+        title: t("開啟設定"),
         subtitle: t("模型、翻譯引擎、閱讀與快捷鍵設定"),
         keywords: "settings config preferences 設定 模型", // i18n-ok
         icon: "settings",
@@ -299,7 +299,7 @@
           id: "cmd:reader-dock-notes",
           kind: "command",
           title: t("側欄：筆記工作區"),
-          subtitle: t("閱讀頁動作：在側欄開啟論文筆記與導圖"),
+          subtitle: t("閱讀頁動作：在側欄開啟論文筆記與心智圖"),
           keywords: "dock notes 筆記", // i18n-ok
           icon: "note",
           badge: t("閱讀頁"),
@@ -318,9 +318,9 @@
         {
           id: "cmd:reader-dock-close",
           kind: "command",
-          title: t("收起閱讀側欄"),
+          title: t("收合閱讀側欄"),
           subtitle: t("閱讀頁動作：關閉右側 Dock 面板"),
-          keywords: "dock close hide 收起 關閉 側欄", // i18n-ok
+          keywords: "dock close hide 收合 收起 關閉 側欄", // i18n-ok
           icon: "panel",
           badge: t("閱讀頁"),
           run: () => runReaderAction("openSide", { panel: "close" }),
@@ -433,9 +433,9 @@
         '<div class="cp-live" id="cpLive" role="status" aria-live="polite"></div>' +
         '<div class="cp-semantic-pop" id="cpSemanticPop" hidden>' +
           '<div class="cp-semantic-title">' + esc(t("啟用語意檢索模型（約 250MB）")) + "</div>" +
-          '<div class="cp-semantic-desc">' + esc(t("下載 multilingual-e5-small 並在背景補算本機向量，與 FTS5 混合排序。可選填 Hugging Face 鏡像：")) + "</div>" +
+          '<div class="cp-semantic-desc">' + esc(t("下載 multilingual-e5-small 並在背景補算本機向量，與 FTS5 混合排序。可改用其他下載網址：")) + "</div>" +
           '<div class="cp-semantic-row">' +
-            '<input class="input" id="cpHfMirror" type="url" aria-label="' + esc(t("Hugging Face 鏡像網址（選填）")) + '" placeholder="' + esc(DEFAULT_HF_MIRROR) + '">' +
+            '<input class="input" id="cpHfMirror" type="url" aria-label="' + esc(t("模型下載網址（選填）")) + '" placeholder="' + esc(HF_URL) + '">' +
             '<button class="btn sm" id="cpSemCancel" type="button">' + esc(t("取消")) + "</button>" +
             '<button class="btn sm accent" id="cpSemConfirm" type="button">' + esc(t("啟用")) + "</button>" +
           "</div>" +
@@ -976,11 +976,11 @@
     if (!state.items.length) {
       const msg = state.query.trim()
         ? t("沒有找到符合條件的結果")
-        : t("輸入關鍵詞搜尋論文、段落或筆記，或輸入 > 查看指令");
+        : t("輸入關鍵字搜尋論文、段落或筆記，或輸入 > 查看指令");
       const hint = !state.query.trim() || isCommandQuery() ? ""
         : state.status.indexing ? t("索引仍在更新，稍候再搜尋可能會有更多結果。")
           : state.filter !== "all" ? t("目前只搜尋「{type}」，可切換到「全部」再試。", { type: FILTERS.find((f) => f.id === state.filter)?.label() || "" })
-            : t("試試較短的關鍵詞，或改用論文裡的英文術語。");
+            : t("試試較短的關鍵字，或改用論文裡的英文術語。");
       box.innerHTML = '<div class="cp-empty"><p>' + esc(msg) + "</p>" + (hint ? "<small>" + esc(hint) + "</small>" : "") + "</div>";
       announce(msg);
       return;

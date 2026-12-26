@@ -203,7 +203,7 @@ test("Zotero sync with from_backup and no deleted papers skips empty review and 
   await PR.openZoteroSync();
   assert.equal(calls.some(x => x.url === "/api/zotero/sync"), true);
   assert.doesNotMatch(box.innerHTML, /勾選要重新匯入/);
-  assert.match(box.innerHTML, /換個資料夾/);
+  assert.match(box.innerHTML, /更換資料夾/);
 
   started = false;
   await handlers.click({ target: { closest: () => ({ disabled: false, dataset: { z: "change-path" } }) } });

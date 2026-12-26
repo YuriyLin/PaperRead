@@ -1,4 +1,4 @@
-/* 把 paper.json 的塊排成正文。譯文優先取“我的修改”，否則取譯者稿。
+/* 把 paper.json 的塊排成正文。譯文優先取「我的修改」，否則取譯者稿。
    只讀原文（不翻譯）整理出來的塊沒有 zh，正文直接排英文；之後翻譯了就地換成中文。 */
 (function (PR) {
   "use strict";
@@ -59,7 +59,7 @@
   }
 
   function staleTag(key) { return PR.isStale(key) ? '<button class="stale-tag" data-t="stale" title="' + PR.t("你改過這段之後，譯者稿又更新了") + '">' + PR.t("譯者稿有更新") + "</button>" : ""; }
-  // 段落和列表項有句子對齊時一句一個 span（sentences.js），沒有就整段
+  // 段落和清單項有句子對齊時一句一個 span（sentences.js），沒有就整段
   const sentMd = (key, side, text) => (PR.sentMd ? PR.sentMd(key, side, text) : PR.md(text, PR.footnoteOptions ? PR.footnoteOptions(key) : undefined));
   function zhDiv(key) {
     const en = PR.isEnKey(key) ? ' lang="en"' : "";
@@ -293,7 +293,7 @@
     const id = PR.esc(b && b.id ? b.id : "unknown");
     console.error("PaperRead block render failed", b && b.id, error);
     return '<section class="blk blk-error" id="b-' + id + '" data-id="' + id + '">' +
-      '<div class="inline-note"><div class="lbl">' + PR.t("這一塊沒能顯示") + '</div><p>' + PR.t("塊 {id} 的資料格式有問題，其他內容仍可閱讀。", { id }) + '</p></div></section>';
+      '<div class="inline-note"><div class="lbl">' + PR.t("這個區塊無法顯示") + '</div><p>' + PR.t("區塊 {id} 的資料格式有問題，其他內容仍可閱讀。", { id }) + '</p></div></section>';
   }
 
   /* 線上演示的署名和許可（CC BY 要求寫明出處），網址做成連結 */
@@ -315,9 +315,9 @@
       : "<b>" + PR.t("譯文") + "</b>　" + (pages ? (done >= pages ? PR.t("全文 {n} 頁", { n: pages }) : PR.t("已譯 {done} / {n} 頁", { done, n: pages })) : PR.t("尚未處理"))) +
       (tr.note ? "　" + PR.esc(tr.note) : "") +
       "";
-    const editBtn = '<button class="title-edit-btn" data-t="edit-title" title="' + PR.t("編輯翻譯標題（也可直接雙擊標題）") + '" aria-label="' + PR.t("編輯翻譯標題") + '">' + PR.icon("edit", "sm") + "</button>";
+    const editBtn = '<button class="title-edit-btn" data-t="edit-title" title="' + PR.t("編輯翻譯標題（亦可直接按兩下標題）") + '" aria-label="' + PR.t("編輯翻譯標題") + '">' + PR.icon("edit", "sm") + "</button>";
     return '<header class="paper-head" id="b-head" data-id="head">' + (kicker ? '<div class="kicker">' + kicker + "</div>" : "") +
-      '<h1 data-title-key="title_zh" title="' + PR.t("雙擊可編輯翻譯標題") + '"><span class="title-text">' + (PR.titleHtml ? PR.titleHtml(m.title_zh || m.title_en || PR.t("（正在識別標題）")) : PR.esc(m.title_zh || m.title_en || PR.t("（正在識別標題）"))) + "</span>" + editBtn + "</h1>" +
+      '<h1 data-title-key="title_zh" title="' + PR.t("按兩下可編輯翻譯標題") + '"><span class="title-text">' + (PR.titleHtml ? PR.titleHtml(m.title_zh || m.title_en || PR.t("（正在識別標題）")) : PR.esc(m.title_zh || m.title_en || PR.t("（正在識別標題）"))) + "</span>" + editBtn + "</h1>" +
       (m.title_zh && m.title_en && m.title_zh !== m.title_en ? '<p class="title-en" lang="' + (m.target === "en" ? "" : "en") + '" data-title-key="title_en">' + (PR.titleHtml ? PR.titleHtml(m.title_en) : PR.esc(m.title_en)) + "</p>" : "") +
       (by ? '<p class="byline">' + by + "</p>" : "") + '<p class="scope">' + scope + "</p>" + creditHtml() + "</header>";
   }
@@ -351,10 +351,10 @@
     if (bad.length) {
       const err = failed[bad[0].n] || "";
       if (/exceeds (?:the )?available context|context length|context size|context_length/i.test(err)) {
-        ctxTip = '<div class="pending-tip">' + PR.t("提示：請求超出模型上下文視窗。建議在 config.json 將 batch_pages 改為 1（改為每次只譯 1 頁），或在本地模型中調大 context size / num_ctx。") + '</div>';
+        ctxTip = '<div class="pending-tip">' + PR.t("提示：請求超出模型上下文視窗。建議在 config.json 將 batch_pages 改為 1（改為每次只譯 1 頁），或在本機模型中調大 context size / num_ctx。") + '</div>';
       }
     }
-    const head = bad.length ? (reading() ? PR.t("{label}沒整理成功：", { label }) : PR.t("{label}沒譯成功：", { label })) + PR.esc(failed[bad[0].n]) + (PR.canAsk() && !running ? '<button class="btn sm line" data-t="retry-failed">' + PR.t("重試") + "</button>" : "") + ctxTip
+    const head = bad.length ? (reading() ? PR.t("{label}整理失敗：", { label }) : PR.t("{label}翻譯失敗：", { label })) + PR.esc(failed[bad[0].n]) + (PR.canAsk() && !running ? '<button class="btn sm line" data-t="retry-failed">' + PR.t("重試") + "</button>" : "") + ctxTip
       : running ? (reading() ? PR.t("{label}還在排隊整理，先放原頁。", { label }) : PR.t("{label}還在排隊翻譯，先放原頁。", { label }))
       : reading() ? PR.t("{label}還沒整理，先放原頁。", { label }) : PR.t("{label}還沒有譯文，先放原頁。", { label });
     return '<div class="pending-pages gap"><div class="pending' + (bad.length ? " bad" : "") + '">' + head + "</div>" + pages.map(origFig).join("") + "</div>";
@@ -364,20 +364,20 @@
     const m = S.paper.meta || {};
     const done = new Set((S.paper.translation || {}).done_pages || []);
     const miss = (m.pages || []).filter((p) => !done.has(p.n) && p.n > lastPage);
-    if (!(m.pages || []).length) return '<div class="pending"><span class="spin"></span> ' + PR.t("正在渲染原頁、抽取文字…") + "</div>";
+    if (!(m.pages || []).length) return '<div class="pending"><span class="spin"></span> ' + PR.t("正在產生原頁影像、擷取文字…") + "</div>";
     if (!miss.length) return "";
     const job = S.job || {};
     const running = ["queued", "running"].includes(job.state);
     const nFailed = miss.filter((p) => failedOf()[p.n]).length;
     const jobMsg = PR.formatJobMessage ? PR.formatJobMessage(job) : (job.message || PR.t("翻譯中"));
     const head = job.state === "confirm" ? PR.t("等待確認期間，仍可閱讀原頁。") : running ? '<span class="spin"></span> ' + PR.esc(jobMsg) + (job.total ? PR.t("（{done}/{total} 頁）", { done: job.done, total: job.total }) : "") + '<span class="hint">' + PR.t("譯好的頁會自動出現在這裡") + (PR.usageShort(job.usage) ? " · " + PR.esc(PR.usageShort(job.usage)) : "") + "</span>"
-      : reading() ? PR.t("下面 {n} 頁還沒整理，先放原頁。", { n: miss.length }) + (nFailed ? PR.t("其中 {n} 頁上次沒整理成功。", { n: nFailed }) : "") +
+      : reading() ? PR.t("下面 {n} 頁還沒整理，先放原頁。", { n: miss.length }) + (nFailed ? PR.t("其中 {n} 頁上次整理失敗。", { n: nFailed }) : "") +
         (PR.canAsk() && job.state !== "error" ? '<button class="btn sm line" data-t="read-rest">' + PR.t("整理剩下的頁") + "</button>" : "")
-      : PR.t("下面 {n} 頁還沒有譯文，先放原頁。", { n: miss.length }) + (nFailed ? PR.t("其中 {n} 頁上次沒譯成功。", { n: nFailed }) : "") +
+      : PR.t("下面 {n} 頁還沒有譯文，先放原頁。", { n: miss.length }) + (nFailed ? PR.t("其中 {n} 頁上次翻譯失敗。", { n: nFailed }) : "") +
         (PR.canAsk() ? '<button class="btn sm line" data-t="translate-rest">' + PR.t("翻譯剩下的頁") + "</button>" : "");
     const errText = job.error || (job.message ? (PR.formatJobMessage ? PR.formatJobMessage(job.message) : job.message) : "");
     const recovery = job.read && job.state === "error" && PR.store.mode === "server"
-      ? '<div class="err">' + PR.esc(errText) + '</div><p class="hint">' + PR.t("整理原文需要可用模型。請檢查模型設定後重試；重試使用當前翻譯模型，已整理的內容會保留。") +
+      ? '<div class="err">' + PR.esc(errText) + '</div><p class="hint">' + PR.t("整理原文需要可用模型。請檢查模型設定後重試；重試使用目前翻譯模型，已整理的內容會保留。") +
         '</p><button class="btn sm line" data-t="model-settings">' + PR.t("模型設定") + '</button> <button class="btn sm accent" data-t="read-rest">' + PR.t("重試整理原文") + "</button>"
       : "";
     return '<div class="pending-pages"><div class="pending">' + head + recovery + "</div>" + miss.map(origFig).join("") + "</div>";
@@ -407,7 +407,7 @@
     }
     if (missingReferences) html += sectionHtml(missingReferences, "", false);
     PR.$("#paper").innerHTML = html + pendingHtml(lastPage);
-    // 一段譯文都沒有（只讀原文）：頂欄的“譯文 / 對照”沒意義，藏起來
+    // 一段譯文都沒有（只讀原文）：頂欄的「譯文 / 對照」沒意義，藏起來
     document.body.classList.toggle("en-only", (S.paper.blocks || []).length > 0 && !(S.paper.blocks || []).some((b) => b && PR.hasZh(b)));
     // 譯文語言決定正文字型（base.css 按 data-target 換字型）；1.3 以前譯的論文沒記語言，都是中文
     const target = (S.paper.meta || {}).target || ((S.paper.blocks || []).some((b) => b && PR.hasZh(b)) ? "zh" : PR.target);
@@ -434,10 +434,10 @@
     PR.emit("block-rendered", id);
   };
 
-  /* 版心放不下的長公式、寬表格：先縮小字號，再不行才橫向滾動。
-     公式原本多寬只和字號、字型有關，量一次記下來；開關側欄、改視窗大小隻是版心變了，不用再把幾百個公式復原重量一遍
-     （復原再量要整頁重排，長論文一兩百毫秒，點“原頁”“筆記”會明顯頓一下）。 */
-  // 記的是 { w, over }：over 為真時 w 是放不下時量到的真實寬度；為假時只知道“寬 w 的版心放得下”，版心變窄得重量
+  /* 內文寬度放不下的長公式、寬表格：先縮小字級，再不行才橫向捲動。
+     公式原本多寬只和字級、字型有關，量一次記下來；開關側欄、改視窗大小隻是內文寬度變了，不用再把幾百個公式復原重量一遍
+     （復原再量要整頁重排，長論文一兩百毫秒，點「原頁」「筆記」會明顯頓一下）。 */
+  // 記的是 { w, over }：over 為真時 w 是放不下時量到的真實寬度；為假時只知道「寬 w 的內文寬度放得下」，內文寬度變窄得重量
   const natural = new WeakMap();
   let typeface = "";
   PR.fitWide = function (scope, remeasure) {  // remeasure：字型剛載入完這類，量過的也不作數

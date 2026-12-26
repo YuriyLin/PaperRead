@@ -1,11 +1,11 @@
-"""檔案讀寫：原子寫、跨程序鎖、使用者修改的合併規則。
+"""檔案讀寫：原子寫、跨行程鎖、使用者修改的合併規則。
 
-一篇論文一個目錄，檔案按“誰寫”分開，這是互不覆蓋的根本保證：
-  paper.json       翻譯方（對話裡的 agent 或後臺翻譯任務）寫：原文、譯文、術語、參考文獻
+一篇論文一個目錄，檔案按「誰寫」分開，這是互不覆蓋的根本保證：
+  paper.json       翻譯方（對話裡的 agent 或背景翻譯任務）寫：原文、譯文、術語、參考文獻
   discussion.json  翻譯方寫：解釋、問答、回覆、原文核對提示
   reader.json      只由頁面經 /api/.../ops 寫：使用者改的譯文、筆記、劃線、論文筆記、進度
   item.json        只由頁面經 /api/items 寫：標籤、閱讀狀態、星標、開啟時間
-  symbols.json     公式透視的後臺任務寫：符號的意思與公式說明（formula_symbols.py）
+  symbols.json     公式透視的背景任務寫：符號的意思與公式說明（formula_symbols.py）
 """
 from __future__ import annotations
 
@@ -74,14 +74,14 @@ def write_json_atomic(path: Path, data) -> None:
         try:
             os.replace(tmp, path)
             return
-        except PermissionError:  # Windows：別的程序正在讀，稍等重試
+        except PermissionError:  # Windows：別的行程正在讀，稍等重試
             time.sleep(0.05 * (attempt + 1))
     os.replace(tmp, path)
 
 
 @contextmanager
 def dir_lock(folder: Path, name: str = ".write.lock", timeout: float = 15.0):
-    """O_EXCL 建鎖檔案做跨程序互斥；超過 30 秒的舊鎖視為殘留。"""
+    """O_EXCL 建鎖檔案做跨行程互斥；超過 30 秒的舊鎖視為殘留。"""
     lock = Path(folder) / name
     start = time.time()
     while True:
@@ -99,7 +99,7 @@ def dir_lock(folder: Path, name: str = ".write.lock", timeout: float = 15.0):
                 continue
             if time.time() - start > timeout:
                 from .i18n import tr
-                raise TimeoutError(tr("等鎖超時：{lock}", lock=lock))
+                raise TimeoutError(tr("等待資料鎖定逾時：{lock}", lock=lock))
             time.sleep(0.05)
     try:
         yield
@@ -202,7 +202,7 @@ def apply_ops(reader: dict, ops: list[dict]) -> list[str]:
             cur = edits.get(block)
             if cur and not _newer(at, cur.get("at")):
                 continue
-            if op.get("zh") is None:  # 恢復譯者稿：留一條撤銷記錄
+            if op.get("zh") is None:  # 還原譯者稿：留一條復原記錄
                 if cur:
                     edits[block] = {"reverted": True, "prev": cur.get("zh"), "at": at}
             else:
@@ -356,14 +356,14 @@ class Workspace:
         path = Path(linked)
         if not path.is_absolute() or not path.is_file():
             from .i18n import tr
-            raise ValueError(tr("連結的 PDF 不存在或不可讀：{path}；請恢復原檔案到此位置", path=str(path)))
+            raise ValueError(tr("連結的 PDF 不存在或無法讀取：{path}；請將原檔案還原到此位置", path=str(path)))
         try:
             with path.open("rb") as stream:
                 if not stream.read(4).startswith(b"%PDF"):
                     raise ValueError
         except (OSError, ValueError):
             from .i18n import tr
-            raise ValueError(tr("連結的 PDF 不存在或不可讀：{path}；請恢復原檔案到此位置", path=str(path))) from None
+            raise ValueError(tr("連結的 PDF 不存在或無法讀取：{path}；請將原檔案還原到此位置", path=str(path))) from None
         return path
 
     def load(self, name: str):
@@ -396,7 +396,7 @@ class Workspace:
                 f.write(json.dumps({"t": now_iso(), "client": client, **op}, ensure_ascii=False) + "\n")
 
     def _snapshot(self, every_seconds: int = 600):
-        """reader.json 每 10 分鐘最多留一份快照，出事可以回滾。"""
+        """reader.json 每 10 分鐘最多留一份快照，出事可以復原。"""
         hist = self.root / "history"
         hist.mkdir(exist_ok=True)
         snaps = sorted(hist.glob("reader-*.json"))

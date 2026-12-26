@@ -133,7 +133,7 @@
         }
       }
     } catch (e) {
-      html = '<code title="' + PR.t("公式渲染失敗") + '">' + PR.esc(tex) + "</code>";
+      html = '<code title="' + PR.t("公式顯示失敗") + '">' + PR.esc(tex) + "</code>";
     }
     mathCache.set(key, html);
     return html;

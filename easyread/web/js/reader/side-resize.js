@@ -1,4 +1,4 @@
-/* 右側面板（PDF 原頁 / 筆記 / 問 AI）寬度：拖面板左邊緣調整，雙擊恢復預設，記在本機。
+/* 右側面板（PDF 原頁 / 筆記 / 問 AI）寬度：拖面板左邊緣調整，按兩下還原預設，記在本機。
    把手單獨掛在 body 上，面板內容重繪不會把它沖掉。 */
 (function (PR) {
   "use strict";
@@ -29,7 +29,7 @@
     if (PR.dockVisible?.("pages") && PR.refreshPages) PR.refreshPages();
   }
 
-  const grip = PR.el("div", { class: "panel-grip", title: PR.t("拖動調整面板寬度（雙擊恢復）"),
+  const grip = PR.el("div", { class: "panel-grip", title: PR.t("拖曳調整面板寬度（按兩下還原）"),
     role: "separator", tabindex: "0", "aria-label": PR.t("調整側欄寬度"), "aria-orientation": "vertical" });
   function describeWidth() {
     grip.setAttribute("aria-valuemin", "320"); grip.setAttribute("aria-valuemax", String(root.clientWidth));

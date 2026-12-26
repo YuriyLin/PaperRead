@@ -1,4 +1,4 @@
-"""介面偏好（字號、版心、主題、快捷鍵……）存在資料目錄的 prefs.json。
+"""介面偏好（字級、內文寬度、主題、快捷鍵……）存在資料目錄的 prefs.json。
 
 以前放在瀏覽器 localStorage 裡，換個瀏覽器或清一下快取就沒了；現在以這份檔案為準，瀏覽器裡只留一份快取。
 """
@@ -11,7 +11,7 @@ ALLOWED = {"reader", "keys", "ui", "library", "import", "research"}  # ui：功�
 
 
 def path():
-    # 測試用的臨時文獻庫各自帶一份，不碰真實偏好
+    # 測試用的暫時文獻庫各自帶一份，不碰真實偏好
     return config.library_dir() / ".prefs.json" if config.temp_library() else config.HOME / "prefs.json"
 
 

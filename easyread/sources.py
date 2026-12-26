@@ -2,13 +2,13 @@
 
 能認的輸入：
 - arXiv 編號或連結（2411.00640、arxiv.org/abs/…），以及 alphaXiv、Hugging Face Papers 等帶 arXiv 編號的論文站連結
-- DOI（10.xxxx/…、doi.org 連結）——查 Semantic Scholar 的開放獲取 PDF，沒有就退到 arXiv 版本
+- DOI（10.xxxx/…、doi.org 連結）——查 Semantic Scholar 的開放取得 PDF，沒有就退到 arXiv 版本
 - OpenReview、ACL Anthology、bioRxiv / medRxiv、PubMed Central 連結
 - 期刊 / 會議的論文頁面——讀頁面裡的 citation_pdf_url 等後設資料（Google Scholar 和 Zotero 都認這套標籤）
 - PDF 直鏈
 - 論文標題——在 Semantic Scholar 裡找最匹配的一篇
 
-本地拖進來的 PDF 也會用這裡的 enrich()：從第一頁找 arXiv 編號或 DOI，補上作者、年份、出處。
+本機拖進來的 PDF 也會用這裡的 enrich()：從第一頁找 arXiv 編號或 DOI，補上作者、年份、出處。
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ class SourceError(ValueError):
 
 # ---------- 網路 ----------
 def _get(url: str, accept: str = "*/*", timeout: int = 60, limit: int = MAX_PDF) -> tuple[bytes, str, str]:
-    """返回 (內容, Content-Type, 最終地址)。"""
+    """返回 (內容, Content-Type, 最終位址)。"""
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept, "Accept-Language": "en,zh;q=0.8"})
     try:
         with http.urlopen(req, timeout=timeout) as r:
@@ -158,7 +158,7 @@ def fetch_cited_text(text: str) -> tuple[bytes, str, dict]:
 
 def _from_s2(p: dict | None, what: str) -> tuple[bytes, str, dict]:
     if not p:
-        raise SourceError(tr("在 Semantic Scholar 上沒找到 {what}", what=what))
+        raise SourceError(tr("在 Semantic Scholar 上找不到 {what}", what=what))
     meta = _s2_meta(p)
     ext = p.get("externalIds") or {}
     if ext.get("ArXiv"):  # arXiv 版最穩
@@ -171,7 +171,7 @@ def _from_s2(p: dict | None, what: str) -> tuple[bytes, str, dict]:
         except SourceError:
             data, name, page_meta = _from_page(oa)
             return data, name, {**meta, **{k: v for k, v in page_meta.items() if k not in meta}}
-    raise SourceError(tr("找到了《{title}》，但沒有公開的 PDF。請從出版社或學校圖書館下載後拖進來", title=meta.get("title_en", what)))
+    raise SourceError(tr("找到《{title}》，但沒有可公開下載的 PDF。請從出版社或學校圖書館下載後，再將檔案拖曳至 PaperRead。", title=meta.get("title_en", what)))
 
 
 # ---------- 網頁裡的 PDF 連結 ----------
@@ -191,7 +191,7 @@ def _page_meta(page: str) -> dict[str, list[str]]:
 
 
 def _first_last(name: str) -> str:
-    """“Vaswani, Ashish” → “Ashish Vaswani”。"""
+    """「Vaswani, Ashish」 → 「Ashish Vaswani」。"""
     last, sep, first = name.partition(",")
     return f"{first.strip()} {last.strip()}" if sep and first.strip() else name.strip()
 
@@ -230,7 +230,7 @@ def _from_page(url: str) -> tuple[bytes, str, dict]:
 def fetch(ref: str) -> tuple[bytes, str, dict]:
     ref = (ref or "").strip().strip("<>")
     if not ref:
-        raise SourceError(tr("填一個連結、arXiv 編號、DOI 或論文標題"))
+        raise SourceError(tr("請輸入連結、arXiv 編號、DOI 或論文標題"))
     low = ref.lower()
     is_url = bool(re.match(r"https?://", ref, re.I))
 
@@ -274,12 +274,12 @@ def fetch(ref: str) -> tuple[bytes, str, dict]:
 
     # 其餘當作標題
     if len(ref) < 8:
-        raise SourceError(tr("認不出來。可以填 arXiv 編號、DOI、論文連結、PDF 直鏈，或者完整的論文標題"))
+        raise SourceError(tr("無法辨識。可輸入 arXiv 編號、DOI、論文連結、PDF 直接連結，或完整的論文標題"))
     return _from_s2(s2_search_title(ref), f"“{ref}”")
 
 
 def enrich(first_page_text: str, meta: dict) -> dict:
-    """本地 PDF：從第一頁文字裡找 arXiv 編號或 DOI，補全後設資料。只補空著的欄位。"""
+    """本機 PDF：從第一頁文字裡找 arXiv 編號或 DOI，補全後設資料。只補空著的欄位。"""
     if meta.get("authors") and meta.get("year"):
         return {}
     text = first_page_text[:6000]

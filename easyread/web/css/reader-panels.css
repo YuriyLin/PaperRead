@@ -44,7 +44,7 @@ body.drawer-open #scrim { opacity: 1; pointer-events: auto; }
 .side-panel { position: fixed; top: var(--bar-h); right: 0; bottom: 0; z-index: 40; width: var(--side-w); background: var(--surface); border-left: 1px solid var(--rule); transform: translateX(102%); transition: transform .22s cubic-bezier(.2, .8, .2, 1); display: flex; flex-direction: column; }
 body.dock-left .side-panel { left: 0; right: auto; border-left: 0; border-right: 1px solid var(--rule); transform: translateX(-102%); }
 body.pv-open #pageview, body.np-open #notespanel, body.rp-open #researchpanel { transform: none; }
-/* 面板左邊緣的拖動把手（side-resize.js）；窄屏面板是固定寬度，不顯示 */
+/* 面板左邊緣的拖曳把手（side-resize.js）；窄屏面板是固定寬度，不顯示 */
 .panel-grip { display: none; position: fixed; top: var(--bar-h); bottom: 0; right: calc(var(--side-w) - 3px); width: 6px; cursor: col-resize; z-index: 41; }
 body.dock-left .panel-grip { left: calc(var(--side-w) - 3px); right: auto; }
 @media (min-width: 1180px) { body.side-open .panel-grip { display: block; } }
@@ -52,7 +52,7 @@ body.dock-left .panel-grip { left: calc(var(--side-w) - 3px); right: auto; }
 body.resizing { cursor: col-resize; user-select: none; }
 body.resizing .side-panel { transition: none; }
 @media (min-width: 1180px) {
-  /* 右側開著面板：邊注收進正文（頁邊的小數字），版心在剩下的地方居中，放不下就變窄 */
+  /* 右側開著面板：邊注收進正文（頁邊的小數字），內文寬度在剩下的地方居中，放不下就變窄 */
   body.side-open #stage { grid-template-columns: var(--gutter) minmax(0, var(--measure)) var(--gutter); width: min(calc(var(--measure) + 2 * var(--gutter)), calc(100vw - var(--side-w) - 24px));
     margin-right: calc(var(--side-w) + 8px); margin-left: max(12px, calc((100vw - var(--side-w) - var(--measure) - 2 * var(--gutter)) / 2)); }
   body.dock-left.side-open #stage { margin-left: calc(var(--side-w) + 8px); margin-right: max(12px, calc((100vw - var(--side-w) - var(--measure) - 2 * var(--gutter)) / 2)); }
@@ -136,7 +136,7 @@ body.pv-open .blk.pv-pair::before { background: rgba(214, 160, 40, .8); opacity:
 .smart-edit-field textarea { width:100%; border:1px solid var(--rule); border-radius:7px; background:var(--bg); color:var(--ink); padding:7px 8px; font:13px/1.55 var(--ui); }
 .smart-edit-actions { display:flex; justify-content:flex-end; gap:6px; margin-top:10px; }
 
-/* 智慧標註彈窗最佳化 */
+/* 智慧標註對話框最佳化 */
 #readerDlg .dialog h2 { margin:0 0 12px; }
 .smart-alert-banner { display:flex; align-items:center; gap:8px; padding:7px 11px; border-radius:8px; background:var(--surface-2); border:1px solid var(--rule-2); color:var(--ink-2); font-size:12px; line-height:1.45; margin:0 0 8px; }
 .smart-alert-icon { display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; background:var(--accent-soft-2); color:var(--accent); font-size:10px; font-weight:700; flex:none; }
@@ -272,7 +272,7 @@ body.pv-open .blk.pv-pair::before { background: rgba(214, 160, 40, .8); opacity:
 .pv-page.loading { min-height: 60vh; background: linear-gradient(100deg, var(--surface) 30%, var(--surface-2) 50%, var(--surface) 70%) 0 0 / 300% 100%; animation: pv-shimmer 1.2s linear infinite; }
 @keyframes pv-shimmer { to { background-position: -300% 0; } }
 
-/* 跳轉後的“返回剛才讀的地方” */
+/* 跳轉後的「返回剛才讀的地方」 */
 .jump-back { position: fixed; left: 20px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 45; display: inline-flex; align-items: center; gap: 2px; max-width: min(440px, calc(100vw - 40px)); height: 38px; padding: 0 5px 0 0; border-radius: 19px; font-size: 13px; color: #fff; background: var(--accent); box-shadow: var(--shadow); }
 .jump-back[hidden] { display: none; }
 .jump-back .jb-go { display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 100%; padding: 0 6px 0 11px; border: 0; border-radius: 19px 0 0 19px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
@@ -475,7 +475,7 @@ body.pv-open .blk.pv-pair::before { background: rgba(214, 160, 40, .8); opacity:
 .figure-translation-label { font-size: 12px; font-weight: 600; color: var(--ink-3); margin-bottom: 4px; }
 .fig-missing { display: inline-flex; align-items: center; justify-content: center; padding: 14px 18px; border-radius: 8px; border: 1px dashed var(--rule); background: var(--surface-2, var(--bg)); color: var(--ink-2); cursor: pointer; font: inherit; }
 
-/* 本地引用樹與一鍵入庫 */
+/* 本機引用樹與一鍵入庫 */
 .cite-tree-group { margin: 14px 0; }
 .cite-tree-group > summary { font-weight: 600; cursor: pointer; color: var(--ink); }
 .cite-tree-node, .cite-tree-entry, .cite-tree-leaf { margin: 8px 0; line-height: 1.5; overflow-wrap: anywhere; }

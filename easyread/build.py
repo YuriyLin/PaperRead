@@ -1,6 +1,6 @@
 """把閱讀頁和一篇論文打成單個 HTML：離線開啟、發給別人看。
 
-單檔案裡的修改存在瀏覽器；在頁面“說明”裡匯出後，用 `easyread merge ID --from 匯出.json` 並回文獻庫。
+單檔案裡的修改存在瀏覽器；在頁面「說明」裡匯出後，用 `easyread merge ID --from 匯出.json` 並回文獻庫。
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from .config import WEB
 from .store import Workspace
 
 _LINK = re.compile(r'<link rel="stylesheet" href="/web/([^"]+)"\s*/?>')
-_SCRIPT = re.compile(r'<script src="/web/([^"]+)"></script>')
+_SCRIPT = re.compile(r'<script src="/web/([^"?]+)(?:\?[^"]*)?"></script>')  # a ?v= query only refreshes the browser cache
 RENDER_TEX = Path(__file__).with_name("render_tex.js")
 KATEX = WEB / "vendor" / "katex" / "katex.min.js"
 
@@ -496,7 +496,7 @@ def _prerender_paper(paper: dict, reader: dict, images: dict, mobile: bool = Fal
 
 
 def build(ws: Workspace, out: Path | None = None, assets: Path | None = None, extra: dict | None = None, lang: str | None = None, mobile: bool = False) -> Path:
-    """assets：圖片不內嵌、另存到這個目錄（放到網站上時頁面小很多，圖按需載入）；extra：額外寫進頁面資料的內容；lang：介面語言，預設跟當前設定。
+    """assets：圖片不內嵌、另存到這個目錄（放到網站上時頁面小很多，圖按需載入）；extra：額外寫進頁面資料的內容；lang：介面語言，預設跟目前設定。
     mobile：手機版，只讀；不帶 PDF 原頁圖（沒譯的頁除外，正文裡要用它），體積小很多。"""
     page = i18n.inject((WEB / "reader.html").read_text(encoding="utf-8"), lang)
     if mobile:

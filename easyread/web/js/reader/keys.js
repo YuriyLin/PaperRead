@@ -1,5 +1,5 @@
-/* 閱讀頁快捷鍵的執行。鍵位、總開關和功能開關在 common/features.js，改鍵在“設定 → 快捷鍵”。
-   選中文字後的 1–4 劃線、N 筆記、Q 提問，和 Esc 關閉，只受總開關控制。 */
+/* 閱讀頁快捷鍵的執行。鍵位、總開關和功能開關在 common/features.js，改鍵在「設定 → 快捷鍵」。
+   選取文字後的 1–4 劃線、N 筆記、Q 提問，和 Esc 關閉，只受總開關控制。 */
 (function (PR) {
   "use strict";
   PR.runAction = function (id) {

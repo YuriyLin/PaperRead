@@ -448,7 +448,7 @@ def summary_trash_restore(root: Path, trash_id: str) -> bool:
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT * FROM paper_summary_trash WHERE trash_id=?", (trash_id,)).fetchone()
         if not row:
-            raise ValueError(tr("回收站裡沒有這份摘要"))
+            raise ValueError(tr("回收桶裡沒有這份摘要"))
         if db.execute("SELECT 1 FROM paper_summaries WHERE paper_key=?", (row["paper_key"],)).fetchone():
             raise ValueError(tr("這篇論文已有摘要；請先移除目前的摘要，再還原這份摘要。"))
         db.execute("INSERT INTO paper_summaries(paper_key,metadata_json,summary_markdown,summary_model,created,updated) VALUES(?,?,?,?,?,?)",
@@ -581,7 +581,7 @@ def delete_milestone(root: Path, mid: str, whole_series: bool = False):
 
 def add_follow(root: Path, kind: str, value: str, label: str = "") -> dict:
     if kind not in ("topic", "author") or not value.strip():
-        raise ValueError("追蹤專案需要主題或作者資料")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+        raise ValueError("追蹤項目需要主題或作者資料")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
     if kind == "author":
         value = value.rstrip("/").split("/")[-1]
         if not re.fullmatch(r"A\d+", value):
@@ -1025,69 +1025,6 @@ def delete_comparison(root: Path, comp_id: str) -> bool:
             "UPDATE comparisons SET status='deleted', updated=? WHERE id=? AND status != 'deleted'",
             (now, str(comp_id)),
         )
-        db.commit()
-        return bool(cur.rowcount)
-
-
-def _library_chat_row(row, *, include_messages: bool = False) -> dict:
-    messages = json.loads(row["messages_json"] or "[]")
-    result = {
-        "id": row["id"],
-        "title": row["title"] or "",
-        "scope": json.loads(row["scope_json"] or "{}"),
-        "message_count": len(messages),
-        "created": row["created"],
-        "updated": row["updated"],
-    }
-    if include_messages:
-        result["messages"] = messages
-    return result
-
-
-def list_library_chats(root: Path) -> list[dict]:
-    with _db(root) as db:
-        rows = db.execute("SELECT * FROM library_chats ORDER BY updated DESC, created DESC").fetchall()
-        return [_library_chat_row(row, include_messages=False) for row in rows]
-
-
-def get_library_chat(root: Path, chat_id: str) -> dict | None:
-    with _db(root) as db:
-        row = db.execute("SELECT * FROM library_chats WHERE id=?", (str(chat_id),)).fetchone()
-        return _library_chat_row(row, include_messages=True) if row else None
-
-
-def save_library_chat(root: Path, chat_id: str | None, *, title: str | None = None,
-                      scope: dict | None = None, messages: list[dict] | None = None) -> dict:
-    cid = str(chat_id or f"lchat-{uuid4().hex[:12]}")
-    now = _now()
-    with _db(root) as db:
-        existing = db.execute("SELECT * FROM library_chats WHERE id=?", (cid,)).fetchone()
-        next_title = str(title if title is not None else (existing["title"] if existing else "")).strip()[:120]
-        next_scope = scope if scope is not None else (json.loads(existing["scope_json"] or "{}") if existing else {})
-        next_messages = messages if messages is not None else (json.loads(existing["messages_json"] or "[]") if existing else [])
-        created = existing["created"] if existing else now
-        db.execute(
-            """INSERT INTO library_chats(id,title,scope_json,messages_json,created,updated)
-               VALUES(?,?,?,?,?,?)
-               ON CONFLICT(id) DO UPDATE SET
-                 title=excluded.title, scope_json=excluded.scope_json,
-                 messages_json=excluded.messages_json, updated=excluded.updated""",
-            (
-                cid,
-                next_title,
-                json.dumps(next_scope, ensure_ascii=False),
-                json.dumps(next_messages, ensure_ascii=False),
-                created,
-                now,
-            ),
-        )
-        db.commit()
-    return get_library_chat(root, cid) or {}
-
-
-def delete_library_chat(root: Path, chat_id: str) -> bool:
-    with _db(root) as db:
-        cur = db.execute("DELETE FROM library_chats WHERE id=?", (str(chat_id),))
         db.commit()
         return bool(cur.rowcount)
 

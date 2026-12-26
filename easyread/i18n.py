@@ -14,7 +14,7 @@ from pathlib import Path
 
 # 不匯入 config：config 間接匯入了很多用 tr 的模組，這裡保持沒有套件內依賴
 EN_PATH = Path(__file__).resolve().parent / "web" / "i18n" / "en.json"
-CHOICES = ("auto", "zh-TW", "zh", "en")
+CHOICES = ("auto", "zh-TW", "en")  # an older saved "zh" falls back to zh-TW
 
 
 @lru_cache(maxsize=1)
@@ -36,16 +36,12 @@ def _is_zh(tag: str | None) -> bool:
 
 def _locale(tag: str | None) -> str:
     tag = (tag or "").strip().lower().replace("_", "-")
-    if tag.startswith(("zh-tw", "zh-hk", "zh-mo", "zh-hant")):
-        return "zh-TW"
-    if _is_zh(tag):
-        return "zh"
-    return "en" if tag else "zh-TW"
+    return "en" if tag and not _is_zh(tag) else "zh-TW"
 
 
 @lru_cache(maxsize=1)
 def system_lang() -> str:
-    # 桌面版由 Electron 傳進來（macOS 從啟動台打開時拿不到 LANG）
+    # 桌面版由 Electron 傳進來（macOS 從啟動台開啟時拿不到 LANG）
     tag = os.environ.get("EASYREAD_SYSTEM_LANG")
     if tag:
         return _locale(tag)
@@ -57,9 +53,7 @@ def system_lang() -> str:
         try:
             import ctypes
             lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
-            if (lang_id & 0x3FF) == 0x04:
-                return "zh-TW" if lang_id in (0x0404, 0x0C04, 0x1404) else "zh"
-            return "en"
+            return "zh-TW" if (lang_id & 0x3FF) == 0x04 else "en"
         except (AttributeError, OSError):
             pass
     if sys.platform == "darwin":
@@ -73,7 +67,7 @@ def system_lang() -> str:
 
 
 def choice() -> str:
-    forced = os.environ.get("EASYREAD_LANG")  # 測試、排查問題時臨時指定，優先於設定
+    forced = os.environ.get("EASYREAD_LANG")  # 測試、排查問題時暫時指定，優先於設定
     if forced in CHOICES and forced != "auto":
         return forced
     from . import prefs
@@ -88,7 +82,6 @@ def lang() -> str:
 
 def tr(text: str, /, **kw) -> str:
     """Translate one interface string, keeping Chinese content and variables intact."""
-    # 原始碼已統一為繁體中文，zh-TW 與 zh 皆直接回傳原始字串
     if lang() == "en":
         text = en_dict().get(text) or text
     return text.format(**kw) if kw else text
@@ -115,8 +108,8 @@ def inject(page: str, language: str | None = None) -> str:
     language = language or lang()
     from . import config, langs  # 用到時再匯入，見檔案開頭
     target = langs.valid(config.load().get("target"))  # 設定裡的譯文語言：按鈕文字、沒譯過的論文用它
-    html_lang = {"zh-TW": "zh-TW", "zh": "zh-CN", "en": "en"}.get(language, "zh-TW")
-    page = page.replace('<html lang="zh-CN">', f'<html lang="{html_lang}" data-lang-choice="{picked}" data-target="{target}">', 1)
+    html_lang = "en" if language == "en" else "zh-TW"
+    page = page.replace('<html lang="zh-TW">', f'<html lang="{html_lang}" data-lang-choice="{picked}" data-target="{target}">', 1)
     if language == "en":
         payload = json.dumps(en_dict(), ensure_ascii=False).replace("<", "\\u003c")
         page = page.replace("</title>", f'</title>\n<script id="pr-i18n" type="application/json">{payload}</script>', 1)

@@ -35,7 +35,7 @@
       '<details class="cite-tree-group" open><summary>' + PR.t('本文引用的文獻（{n}）', {n: data.references.length}) + '</summary>' +
       (refs || '<p class="hint">' + PR.t('沒有已整理的參考文獻。') + '</p>') + '</details>' +
       '<details class="cite-tree-group" open><summary>' + PR.t('庫中引用本文的論文（{n}）', {n: data.cited_by.length}) + '</summary>' +
-      (citing || '<p class="hint">' + PR.t('沒有發現匹配的庫內論文。') + '</p>') + '</details>';
+      (citing || '<p class="hint">' + PR.t('找不到相符的庫內論文。') + '</p>') + '</details>';
   }
   async function fill(details) {
     const container = details.querySelector(':scope > .cite-tree-children');
@@ -46,7 +46,7 @@
       container.innerHTML = groups(d, details.dataset.path);
       container.dataset.loaded = '1';
     } catch (_) {
-      container.textContent = PR.t('載入引用關係失敗，收起後重新展開可重試。');
+      container.textContent = PR.t('載入引用關係失敗，收合後重新展開可重試。');
     }
   }
   PR.citationsDrawer = function (box, reopened) {

@@ -43,7 +43,7 @@ def extract(files):
     if files is None:
         return []
     if not isinstance(files, list) or len(files) > 2:
-        raise ValueError(tr("每次最多新增 2 個檔案"))
+        raise ValueError(tr("每次最多加入 2 個檔案"))
     documents = []
     for file in files:
         if not isinstance(file, dict):
@@ -74,7 +74,7 @@ def extract(files):
             truncated = len(text) > MAX_CHARS
             text = text[:MAX_CHARS]
         if not text.strip():
-            raise ValueError(tr("附件沒有可讀取的文字，掃描版 PDF 請先做文字識別"))
+            raise ValueError(tr("附件沒有可讀取的文字，掃描版 PDF 請先進行文字辨識"))
         documents.append({"name": name, "text": text, "truncated": truncated})
     return documents
 

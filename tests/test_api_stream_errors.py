@@ -39,7 +39,7 @@ class APIStreamErrorsTest(unittest.TestCase):
         for end, message in [({"choices": [{"finish_reason": "length"}]}, "截斷"),
                              ({"choices": [{"finish_reason": "content_filter"}]}, "過濾"),
                              ({"error": {"message": "quota exceeded"}}, "quota exceeded"),
-                             (None, "提前結束")]:
+                             (None, "連線中斷")]:
             response = sse([first] + ([end] if end else []), done=bool(end))
             with self.subTest(end=end), self.assertRaisesRegex(EngineError, message):
                 self.run_stream(response)
@@ -51,7 +51,7 @@ class APIStreamErrorsTest(unittest.TestCase):
                              ({"type": "response.incomplete", "response": {"incomplete_details": {"reason": "content_filter"}}}, "未完成"),
                              ({"type": "response.failed", "response": {"error": {"message": "upstream failed"}}}, "upstream failed"),
                              ({"type": "error", "message": "bad request"}, "bad request"),
-                             (None, "提前結束")]:
+                             (None, "連線中斷")]:
             response = sse([first] + ([end] if end else []), done=bool(end))
             with self.subTest(end=end), self.assertRaisesRegex(EngineError, message):
                 self.run_stream(response, "responses")
