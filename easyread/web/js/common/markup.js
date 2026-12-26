@@ -57,6 +57,7 @@
   const INTERNAL = /^#(fig|tab|eq|sec|alg|lst):(.+)$/;
   function tokenHtml(t, block, opts) {
     if (t.footnote != null) return footnoteAnchor(t.footnote, opts || {});
+    if (t.stars) return '<sup class="sig">' + t.stars + "</sup>";
     if (t.link && /^#b-[\w-]+$/.test(t.link)) return '<a href="' + PR.esc(t.link) + '">' + PR.esc(t.text) + "</a>";
     if (t.link && t.link.startsWith("#")) {
       opts = opts || {};
@@ -106,12 +107,31 @@
   PR.mathOf = (text) => tokens(String(text || ""), false).values.filter((v) => v.link == null && !v.code)
     .map((v) => ({ tex: v.display ? v.text.trim() : v.text, raw: v.raw, at: v.at }));
 
+  /* Models write units and chemistry as \text{ M H_2SO_4}, but KaTeX rejects _ and ^ in text mode. The same words in
+     \mathrm look alike and may carry them. An exponent right after \text{…_{Pt}} joins that subscript.
+     check_tex.js and render_tex.js load this file for the same rule. */
+  PR.fixTex = function (tex) {
+    return String(tex).replace(/\\(?:text|textrm|mbox)\{((?:[^{}]|\{[^{}]*\})*)\}(\^(?:\{[^{}]*\}|[^\s{}\\]))?/g, (whole, words, power) => {
+      if (words.includes("$") || !/(?<!\\)[_^]/.test(words)) return whole;
+      const joins = power && /_(?:\{[^{}]*\}|\w)$/.test(words);
+      return "\\mathrm{" + words.replace(/ /g, "\\ ") + (joins ? power : "") + "}" + (joins ? "" : power || "");
+    });
+  };
+
   PR.tex = function (tex, display) {
     const key = (display ? "D" : "I") + tex;
     if (mathCache.has(key)) return mathCache.get(key);
     let html;
+    const draw = (source, throwOnError) => katex.renderToString(source, { displayMode: !!display, throwOnError, strict: "ignore", trust: false });
     try {
-      html = katex.renderToString(tex, { displayMode: !!display, throwOnError: false, strict: "ignore", trust: false });
+      const fixed = PR.fixTex(tex);
+      if (fixed === tex) html = draw(tex, false);
+      else {
+        try { html = draw(tex, true); }
+        catch (e) {
+          try { html = draw(fixed, true); } catch (e2) { html = draw(tex, false); }
+        }
+      }
     } catch (e) {
       html = '<code title="' + PR.t("公式渲染失敗") + '">' + PR.esc(tex) + "</code>";
     }
@@ -272,6 +292,73 @@
     });
   }
 
+  /* Where the stars in a text mark significance (0.25***, *p < .05) instead of bold or italic: [[start, length], …].
+     expand(text) puts back the formula a piece of text ends or starts with; block: "* " can start a list item.
+     Same rule as easyread/significance.py; both are tested with tests/fixtures/significance_stars.json. */
+  PR.significanceStars = function (text, expand, block) {
+    const found = [];
+    let base = 0;
+    for (const part of text.split(/(\n[ \t]*\n|\|)/)) {  // emphasis never crosses a paragraph or a table cell
+      const at0 = base, open = [];
+      base += part.length;
+      const runs = [...part.matchAll(/\\[^]|\*+/g)].filter((m) => m[0][0] === "*").map((m) => {
+        const end = m.index + m[0].length;
+        return { at: m.index, n: m[0].length, end, prev: part[m.index - 1] || " ", next: part[end] || " ",
+          before: expand(part.slice(Math.max(0, m.index - 120), m.index)), after: expand(part.slice(end, end + 120)) };
+      });
+      runs.forEach((r, i) => {
+        const touches = /\S/.test(r.prev), number = /[\d)）%][})\]]*$/.test(r.before);
+        const mark = (n) => found.push([at0 + r.at, n]);
+        if (open.length && touches) {
+          const all = open.reduce((a, b) => a + b, 0), top = open[open.length - 1];
+          if (r.n === all) { open.length = 0; return; }
+          if (r.n === top) { open.pop(); return; }
+          if (number && r.n > all && r.n - all <= 3) { mark(r.n - all); open.length = 0; return; }  // **0.25***** ends the bold too
+        }
+        const later = runs.slice(i + 1), following = later[0];
+        // *p < .05, **p < .01; the p itself may be italic: ***p* < .001
+        if (!/[A-Za-z0-9]/.test(r.prev)) {
+          const isP = (x) => /^\s*[pP]\s*(?:\\(?:l|g)(?:t|eq?)\b|[<>=≤≥＜＞])/.test(x.after);
+          const isItalicP = (x) => x.n > 1 && /^[pP]\*\s*[<>=≤≥＜＞]/.test(x.after);
+          const plain = r.n <= 3 && isP(r), italic = r.n <= 4 && isItalicP(r);
+          const bold = plain && following && following.n === r.n && /\S/.test(r.next) && /[^\s,，;；、]/.test(following.prev)
+            && !isP(following) && !isItalicP(following);
+          const bullet = block && r.n === 1 && /\s/.test(r.next) && /(?:^|\n)[ \t]*$/.test(part.slice(0, r.at));
+          if (plain && !bold && !bullet) { mark(r.n); return; }
+          if (italic) { mark(r.n - 1); open.push(1); return; }
+        }
+        const times = /[A-Za-z0-9_\uE000]/.test(r.next) || (r.n === 1 && /^\((?!\s*[-−–]?\s*[\d.])/.test(r.after));
+        if (number && r.n <= 3 && !times) {
+          const end = later.find((x) => x.n === r.n && /\S/.test(x.prev));
+          const opens = end && /[^\s，。；、：！？,.;:!?)）\]%…]/.test(r.next);
+          // "表 3**重點**" starts bold; "0.25**與 0.31**" does not
+          const pair = opens && /\d[)）%]*$/.test(end.before) && /\.\d+\s*%?[)）]?$/.test(r.before);
+          if (!opens || pair) { mark(r.n); return; }
+        }
+        if (r.n <= 3 && /\S/.test(r.next) && later.some((x) => x.n >= r.n && /\S/.test(x.prev))) open.push(r.n);
+      });
+    }
+    return found;
+  };
+
+  function maskStars(saved, block) {
+    if (!saved.text.includes("*")) return;
+    const math = (raw, i) => {
+      const t = saved.values[i];
+      return t.code || t.link || t.footnote != null ? raw : t.text.trim();
+    };
+    const token = saved.prefix + "(\\d+)I\\uE001", ends = new RegExp(token + "$"), starts = new RegExp("^" + token);
+    const found = PR.significanceStars(saved.text, (s) => s.replace(ends, math).replace(starts, math), block);
+    let out = "", from = 0;
+    for (const [at, n] of found) {
+      const stars = saved.text.slice(at, at + n);
+      saved.values.push({ raw: stars, text: stars, stars });
+      out += saved.text.slice(from, at) + saved.prefix + (saved.values.length - 1) + "I\uE001";
+      from = at + n;
+    }
+    saved.text = out + saved.text.slice(from);
+  }
+
   function applySuperscriptNotes(saved, opts) {
     // Some older translations have literal superscripts instead of [^n]. Only use a
     // same-page note after prose. Keep standalone powers, units, code and full TeX intact.
@@ -430,6 +517,7 @@
     const saved = tokens(text, false);
     applySuperscriptNotes(saved, opts);
     maskFootnotes(saved);
+    maskStars(saved, false);
     const md = markdown();
     const html = md ? md.renderInline(saved.text, { saved, opts }) : fallbackInline(saved.text, opts);
     return restore(html, saved, false, opts);
@@ -442,6 +530,7 @@
     if (!src) return "";
     const saved = tokens(src, true);
     maskFootnotes(saved);
+    maskStars(saved, true);
     const md = markdown();
     const html = md
       ? md.render(prepareBlockMarkdown(saved), { saved, opts })
@@ -453,6 +542,7 @@
   /* 去掉標記的純文字，給目錄、列表摘要用 */
   PR.plain = (text) => {
     const saved = tokens(String(text || ""), false);
-    return saved.text.replace(saved.inline, (m, i) => saved.values[i].text).replace(/\*\*|`/g, "");
+    maskStars(saved, false);
+    return saved.text.replace(/\*\*|`/g, "").replace(saved.inline, (m, i) => saved.values[i].text);
   };
 })(window.PR);

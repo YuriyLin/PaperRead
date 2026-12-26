@@ -2,8 +2,15 @@
 // 命令列引數：process.argv[2] 為 katex.min.js 的絕對路徑
 // 輸入（stdin）：JSON 陣列，格式為 [{"key": "D0", "tex": "...", "display": true}, ...]
 // 輸出（stdout）：JSON 物件，格式為 {"D0": "<span class=\"katex-display\">...</span>", ...}
+const fs = require("fs");
 const path = require("path");
+const vm = require("vm");
 const katex = require(path.resolve(process.argv[2]));
+
+// The reading page repairs \text{…_…} before drawing (PR.fixTex in markup.js). Use the same rule here.
+const markup = { window: { PR: {} } };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "web/js/common/markup.js"), "utf8"), markup);
+const fixTex = markup.window.PR.fixTex;
 
 let input = "";
 process.stdin.setEncoding("utf8");
@@ -24,12 +31,17 @@ process.stdin.on("end", () => {
     if (!item || typeof item.tex !== "string") continue;
     const key = item.key || ((item.display ? "D" : "I") + item.tex);
     try {
-      result[key] = katex.renderToString(item.tex, {
+      const draw = (source, throwOnError) => katex.renderToString(source, {
         displayMode: !!item.display,
-        throwOnError: false,
+        throwOnError,
         strict: "ignore",
         trust: false,
       });
+      try {
+        result[key] = draw(item.tex, true);
+      } catch (e) {
+        try { result[key] = draw(fixTex(item.tex), true); } catch (e2) { result[key] = draw(item.tex, false); }
+      }
     } catch (e) {
       const esc = item.tex
         .replace(/&/g, "&amp;")

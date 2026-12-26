@@ -13,7 +13,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import headings, i18n
+from . import headings, i18n, significance
 from .config import WEB
 from .store import Workspace
 
@@ -182,6 +182,15 @@ def _inline_md(text: str, math_map: dict[str, str] | None = None, ref_ids: set[s
     math_map = math_map or {}
     ref_ids = ref_ids or set()
     placeholders: list[str] = []
+    formulas: dict[int, str] = {}
+
+    def stash(html: str) -> str:
+        placeholders.append(html)
+        return f"\x00{len(placeholders) - 1}\x01"
+
+    def expand(part: str) -> str:
+        """Put back the formula next to a star, so 0.25 in $0.25$*** counts as a number."""
+        return re.sub(r"\x00(\d+)\x01$|^\x00(\d+)\x01", lambda m: formulas.get(int(m.group(1) or m.group(2)), m.group(0)), part)
 
     def repl_token(m):
         g1, g2, g3, g4, g5, g6, g7, g8 = m.groups()
@@ -214,11 +223,12 @@ def _inline_md(text: str, math_map: dict[str, str] | None = None, ref_ids: set[s
         else:
             return m.group(0)
 
-        idx = len(placeholders)
-        placeholders.append(html)
-        return f"\x00{idx}\x01"
+        if g3 or g4 or g5 or g6:
+            formulas[len(placeholders)] = tex.strip()
+        return stash(html)
 
     s = _TOKENS.sub(repl_token, text)
+    s = significance.mask(s, lambda stars: stash(f'<sup class="sig">{stars}</sup>'), expand)
     s = htmllib.escape(s)
 
     # Footnote references [^1]

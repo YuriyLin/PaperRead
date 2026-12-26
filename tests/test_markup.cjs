@@ -279,3 +279,44 @@ test("markdown-it integration preserves HTML/URL XSS protection and fenced code 
   assert.ok(html.includes("<ol>"));
   assert.ok(html.includes("<pre><code>x = 1\n</code></pre>"));
 });
+
+test("words, units and chemistry with subscripts inside \\text render instead of turning red", () => {
+  const PR = markup(true);
+  for (const tex of [String.raw`0.5\text{ M H_2SO_4}`, String.raw`2.16\text{ A mg_{Pt}}^{-1}`, String.raw`10\text{ mA cm^{-2}}`]) {
+    const html = PR.tex(tex, false);
+    assert.ok(!html.includes("katex-error"), tex);
+    assert.ok(html.includes("msup") || html.includes("msub"), tex);
+  }
+  assert.equal(PR.fixTex(String.raw`2.16\text{ A mg_{Pt}}^{-1}`), String.raw`2.16\mathrm{\ A\ mg_{Pt}^{-1}}`);
+  // Working formulas are drawn as written; a broken one still shows its own source
+  for (const tex of [String.raw`x \text{ if } y`, String.raw`\text{where $x_i$ is}`, String.raw`\text{a\_b}`]) assert.equal(PR.fixTex(tex), tex);
+  assert.ok(PR.tex(String.raw`\frac{a_1`, false).includes("katex-error"));
+});
+
+const starCases = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/significance_stars.json"), "utf8"));
+test("significance stars are told apart from bold and italic marks", () => {
+  const PR = markup();
+  for (const [text, expected] of starCases) {
+    let out = "", from = 0;
+    for (const [at, n] of PR.significanceStars(text, (s) => s, false)) {
+      out += text.slice(from, at) + "⟦" + text.slice(at, at + n) + "⟧";
+      from = at + n;
+    }
+    assert.equal(out + text.slice(from), expected);
+  }
+});
+
+test("significance stars show as superscripts in prose, blocks, tables and next to formulas", () => {
+  const PR = markup(true);
+  const sig = (stars) => '<sup class="sig">' + stars + "</sup>";
+  assert.equal(PR.md("0.25*** 與 0.31***"), "0.25" + sig("***") + " 與 0.31" + sig("***"));
+  assert.equal(PR.md("*p < .05, **p < .01"), sig("*") + "p &lt; .05, " + sig("**") + "p &lt; .01");
+  assert.equal(PR.md("**最佳 0.25*****"), "<strong>最佳 0.25" + sig("***") + "</strong>");
+  assert.equal(PR.md("***p* < .01"), sig("**") + "<em>p</em> &lt; .01");
+  const math = PR.md("$\\beta = 0.25$*** 且 $0.18$**，*$p < .05$");
+  assert.ok(math.includes("</span>" + sig("***")) && math.includes("</span>" + sig("**") + "，" + sig("*") + '<span class="katex">'));
+  assert.ok(PR.mdBlocks("|A|B|\n|-|-|\n|0.25***|0.31***|").includes("<td>0.31" + sig("***") + "</td>"));
+  assert.ok(PR.mdBlocks("* p < .05 的結果\n* 其他").includes("<li>p &lt; .05 的結果</li>"));
+  assert.equal(PR.md("`0.25*** 0.3***`"), "<code>0.25*** 0.3***</code>");
+  assert.equal(PR.plain("**係數** 0.25***"), "係數 0.25***");
+});

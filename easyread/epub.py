@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import headings
+from . import headings, significance
 from .i18n import tr
 from .store import Workspace
 from .epub_math import render_equation
@@ -1068,6 +1068,17 @@ class _EpubBuilder:
         while prefix in raw:
             prefix += "\uE000"
         saved: list[str] = []
+        formulas: dict[str, str] = {}
+
+        def _stash_math(html_snippet: str, tex: str) -> str:
+            token = _stash(html_snippet)
+            formulas[token] = tex.strip()
+            return token
+
+        def _expand(part: str) -> str:
+            """Put back the formula next to a star, so 0.25 in $0.25$*** counts as a number."""
+            token = re.escape(prefix) + r"\d+\uE001"
+            return re.sub(f"{token}$|^{token}", lambda m: formulas.get(m.group(0), m.group(0)), part)
 
         def _stash(html_snippet: str) -> str:
             idx = len(saved)
@@ -1081,10 +1092,11 @@ class _EpubBuilder:
             if m.group(3):  # inline code
                 return _stash(f"<code>{_esc(m.group(4))}</code>")
             if m.group(5) is not None or m.group(7) is not None:
-                math = self._math(m.group(5) or m.group(7) or "", display=True)
-                return _stash(f'<span class="math-display">{math}</span>')
+                tex = m.group(5) or m.group(7) or ""
+                return _stash_math(f'<span class="math-display">{self._math(tex, display=True)}</span>', tex)
             if m.group(6) is not None or m.group(8) is not None:
-                return _stash(self._math(m.group(6) or m.group(8) or ""))
+                tex = m.group(6) or m.group(8) or ""
+                return _stash_math(self._math(tex), tex)
             if m.group(9) is not None:  # [label](url)
                 label = re.sub(r"\\([\[\]\\])", r"\1", m.group(9))
                 url = m.group(10)
@@ -1101,6 +1113,7 @@ class _EpubBuilder:
             return _stash(_esc(m.group(0)))
 
         masked = _INLINE_TOKENS.sub(_replace_token, raw)
+        masked = significance.mask(masked, lambda stars: _stash(f"<sup>{stars}</sup>"), _expand)
         escaped = _esc(masked)
         escaped = _BOLD_RE.sub(r"<strong>\1</strong>", escaped)
         escaped = _ITALIC_RE.sub(r"<em>\1</em>", escaped)

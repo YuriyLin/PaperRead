@@ -250,3 +250,5 @@ input[type=range] { accent-color: var(--accent); }
 .type-value input::-webkit-inner-spin-button, .type-value input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .btn.icon.lang-btn { font: 600 12.5px/1 var(--ui); letter-spacing: .02em; }  /* 頂欄的 中 / EN */
+/* Significance stars (0.25***): the glyph already sits high, so raise it less than other superscripts */
+sup.sig { font-size: .85em; line-height: 0; vertical-align: .15em; }
