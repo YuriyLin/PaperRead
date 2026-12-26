@@ -6,6 +6,7 @@
   PR.applyTheme(prefs.theme);
 
   PR.$("#importBtn").innerHTML = PR.icon("plus", "sm") + "<span>" + PR.t("匯入論文") + "</span>";
+  PR.$("#importBtn").title = PR.t("匯入論文");  // the only name left once a narrow screen hides the text
   const helpBtn = PR.$("#helpBtn");
   if (helpBtn) {
     helpBtn.innerHTML = PR.icon("question");
