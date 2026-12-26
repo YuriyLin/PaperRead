@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 from easyread import config, server
 from easyread.epub import build_epub
@@ -347,6 +348,10 @@ class EpubExportTest(unittest.TestCase):
         self.assertNotIn("OEBPS/paper-note.xhtml", files)
 
     def test_http_endpoint_returns_epub(self):
+        # The delayed index sync would outlive this test and open its database inside a later test's temp folder.
+        sync = mock.patch("easyread.research.index.schedule_sync")
+        sync.start()
+        self.addCleanup(sync.stop)
         old_env = os.environ.get("EASYREAD_LIBRARY")
         old_app = getattr(server.Handler, "app", None)
         os.environ["EASYREAD_LIBRARY"] = self.tmp.name

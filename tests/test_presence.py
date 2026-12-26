@@ -6,6 +6,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 from easyread import launch, presence, server
 
@@ -56,6 +57,10 @@ class PresenceRuleTest(unittest.TestCase):
 
 class ServerExitTest(unittest.TestCase):
     def setUp(self):
+        # The delayed index sync would outlive this test and open its database inside a later test's temp folder.
+        sync = mock.patch("easyread.research.index.schedule_sync")
+        sync.start()
+        self.addCleanup(sync.stop)
         os.environ["EASYREAD_LIBRARY"] = tempfile.mkdtemp()
         self.app = server.App(server.config.load())
         server.Handler.app = self.app

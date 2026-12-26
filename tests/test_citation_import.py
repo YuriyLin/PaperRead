@@ -24,6 +24,10 @@ def pdf(width):
 
 class CitationImportTest(unittest.TestCase):
     def setUp(self):
+        # The delayed index sync would outlive this test and open its database inside a later test's temp folder.
+        sync = patch("easyread.research.index.schedule_sync")
+        sync.start()
+        self.addCleanup(sync.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.lib = Library(Path(self.tmp.name))

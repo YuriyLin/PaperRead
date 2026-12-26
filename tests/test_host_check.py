@@ -4,6 +4,7 @@ import os
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 from easyread import launch, server
 
@@ -32,6 +33,10 @@ class HostHeaderTest(unittest.TestCase):
     """DNS rebinding: an attacker domain resolving to 127.0.0.1 still sends its own Host header."""
 
     def setUp(self):
+        # The delayed index sync would outlive this test and open its database inside a later test's temp folder.
+        sync = mock.patch("easyread.research.index.schedule_sync")
+        sync.start()
+        self.addCleanup(sync.stop)
         self.library = tempfile.TemporaryDirectory()
         os.environ["EASYREAD_LIBRARY"] = self.library.name
         self.previous_app = getattr(server.Handler, "app", None)

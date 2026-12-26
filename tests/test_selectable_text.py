@@ -1,5 +1,6 @@
 """Selectable PDF text preserves synthetic whitespace and refreshes stale caches."""
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -27,7 +28,10 @@ class SelectableTextTest(unittest.TestCase):
 
     def test_changed_source_invalidates_cache(self):
         cache = page_file(self.root, self.source, 1)
+        before = self.source.stat().st_mtime_ns
         self.source.write_bytes(probe_pdf().replace(b"packaging", b"selection"))
+        # Same size, and both writes can land in one Windows clock tick: move the timestamp explicitly.
+        os.utime(self.source, ns=(before + 10**9, before + 10**9))
         page_file(self.root, self.source, 1)
         rows = json.loads(cache.read_text(encoding="utf-8"))
         self.assertIn("PaperRead selection smoke test.", "".join(row[0] for row in rows))

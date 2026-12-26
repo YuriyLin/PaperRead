@@ -15,6 +15,12 @@ class LibrarySearchTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="er-libsearch-"))
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        # Keep the search index out of the real data folder.
+        state = Path(tempfile.mkdtemp(prefix="er-libsearch-state-"))
+        self.addCleanup(shutil.rmtree, state, ignore_errors=True)
+        state_dir = mock.patch("easyread.research.index.state_dir", return_value=state)
+        state_dir.start()
+        self.addCleanup(state_dir.stop)
         self.lib = Library(self.root)
         self._make_paper("paper-1", "Quantum Hardware Scaling", ["hw"], [
             {"id": "b1", "type": "para", "en": "Cryogenic CMOS controllers reduce wiring overhead.", "zh": "低溫 CMOS 控制器可減少佈線開銷。"},
