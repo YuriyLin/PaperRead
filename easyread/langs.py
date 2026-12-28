@@ -13,6 +13,7 @@ TARGETS = {
     "es": ("Español", "西班牙語（Español）", "Spanish"),  # i18n-ok
     "fr": ("Français", "法語（Français）", "French"),  # i18n-ok
     "de": ("Deutsch", "德語（Deutsch）", "German"),  # i18n-ok
+    "pt-BR": ("Português (Brasil)", "葡萄牙語（巴西，Português do Brasil）", "Portuguese (Brazil)"),  # i18n-ok
 }
 DEFAULT = "zh-TW"
 
@@ -62,7 +63,14 @@ def reply_lang(meta: dict | None) -> str:
     if meta.get("title_zh"):  # 1.3 以前譯的論文沒記語言，都是中文
         return prompt_name(DEFAULT)
     from . import i18n
-    return prompt_name(DEFAULT) if i18n.lang() == "zh-TW" else prompt_name("zh") if i18n.lang() == "zh" else "英文（English）"  # i18n-ok
+    lang = i18n.lang()
+    if lang == "zh-TW":
+        return prompt_name(DEFAULT)
+    if lang == "zh":
+        return prompt_name("zh")
+    if lang == "pt-BR":
+        return prompt_name("pt-BR")
+    return "英文（English）"  # i18n-ok
 
 
 def reply_language_rule(meta: dict | None) -> str:
@@ -70,4 +78,6 @@ def reply_language_rule(meta: dict | None) -> str:
     language = reply_lang(meta)
     if language == prompt_name("zh-TW"):
         return "用繁體中文（臺灣用語），不可使用簡體字"  # i18n-ok
+    if language == prompt_name("pt-BR"):
+        return "用巴西葡萄牙語（Português do Brasil），使用自然流暢的巴西學術用語，不要使用歐洲葡萄牙語用語"  # i18n-ok
     return "用" + language  # i18n-ok

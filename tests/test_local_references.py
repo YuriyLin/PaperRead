@@ -231,6 +231,10 @@ class LocalReferencesUnitTest(unittest.TestCase):
         plan = local_references.analyze_paper(self.ws, [1, 2, 3])
         self.assertEqual(plan.pure_ref_pages, [2])
 
+    def test_pt_br_references_heading(self):
+        self.assertEqual(local_references._references_heading_zh("pt-BR"), "Referências")
+        self.assertEqual(local_references._references_heading_zh("zh-TW"), "參考文獻")
+
 
 if __name__ == "__main__":
     unittest.main()

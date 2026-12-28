@@ -239,7 +239,12 @@
     if (!n) return;
     const answered = PR.repliesTo(nid).length > 0;
     if (n.kind === "question" && answered) return PR.chatAsk({ anchor: n.anchor, quote: n.quote, draft: "" });
-    const text = n.kind === "question" ? n.body : "這是我閱讀這段內容時寫的筆記，請點評：我的理解是否正確、是否遺漏或誤解，還可以從哪些方向思考。\n\n我的筆記：" + n.body;  // i18n-ok 發給模型的提示詞
+    const notePrompt = PR.lang === "pt-BR"
+      ? "Estas são as anotações que fiz ao ler este trecho. Avalie-as: minha compreensão está correta? Há omissões ou equívocos? Que outros aspectos vale a pena considerar?\n\nMinha anotação: "
+      : (PR.lang === "en"
+        ? "Here are my notes on this passage. Please review them: is my understanding accurate, did I miss or misread anything, and what else is worth considering?\n\nMy note: "
+        : "這是我閱讀這段內容時寫的筆記，請點評：我的理解是否正確、是否遺漏或誤解，還可以從哪些方向思考。\n\n我的筆記：");  // i18n-ok 發給模型的提示詞
+    const text = n.kind === "question" ? n.body : notePrompt + n.body;
     PR.chatAsk({ anchor: n.anchor, quote: n.quote, text, note: nid });
   };
   PR.on("job-finished", (j) => {

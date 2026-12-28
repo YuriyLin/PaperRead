@@ -145,7 +145,14 @@ def _marks(ws: Workspace, colors: set[str] | None = None) -> str:
             + "\n".join(parts) + ("\n（標記太多，只列出一部分；Claude Code 可以 Read reader.json 檢視全部）" if used > MARKS_BUDGET else ""))  # i18n-ok
 
 
-MARK_WORDS = re.compile(r"[标標][红紅黄黃绿綠蓝藍记記了过過的出注]|划线|劃線|划过|劃過|划的|劃的|画线|畫線|高亮|涂|塗|颜色|顏色|[红紅黄黃绿綠蓝藍][色的]|笔记|筆記|批注|批註|标记|標記|我的问题|我的問題|highlight", re.I)  # i18n-ok
+MARK_WORDS = re.compile(
+    r"[标標][红紅黄黃绿綠蓝藍记記了过過的出注]|划线|劃線|划过|劃過|划的|劃的|画线|畫線|高亮|涂|塗|颜色|顏色|"  # i18n-ok
+    r"[红紅黄黃绿綠蓝藍][色的]|笔记|筆記|批注|批註|标记|標記|我的问题|我的問題|highlight|"  # i18n-ok
+    r"\b(?:destac\w*|destaqu\w*|grif\w*|sublinh\w*|marcaç\w*|marcad\w*|marqu\w*|anotaç\w*|anotei)\b|"
+    r"\b(?:minhas?\s+(?:notas?|perguntas?|d[úu]vidas?)|meus?\s+coment[áa]rios?)\b|"
+    r"\b(?:(?:em|na|no|de)\s+(?:vermelh[oa]s?|amarel[oa]s?|verdes?|azu(?:l|is)))\b",
+    re.I,
+)  # i18n-ok
 
 
 def wants_marks(text: str) -> tuple[bool, set[str] | None]:
@@ -157,7 +164,17 @@ def wants_marks(text: str) -> tuple[bool, set[str] | None]:
     for source, output in color_pairs.items():
         if re.search(source + "[色的]|[标標]" + source, text):  # i18n-ok
             colors.add(output)
-    return True, (colors | {"無顏色"} if colors and re.search(r"笔记|筆記|问题|問題|批注|批註", text) else colors or None)  # i18n-ok
+    latin_colors = [
+        (r"\bvermelh[oa]s?\b|\bred\b", "紅"),  # i18n-ok
+        (r"\bamarel[oa]s?\b|\byellow\b", "黃"),  # i18n-ok
+        (r"\bverdes?\b|\bgreen\b", "綠"),  # i18n-ok
+        (r"\bazu(?:l|is)\b|\bblue\b", "藍"),  # i18n-ok
+    ]
+    for pattern, output in latin_colors:
+        if re.search(pattern, text, re.I):
+            colors.add(output)
+    has_uncolored = re.search(r"笔记|筆記|问题|問題|批注|批註|\b(?:anotaç\w*|anotei|notas?|perguntas?|d[úu]vidas?|coment[áa]rios?)\b", text, re.I)  # i18n-ok
+    return True, (colors | {"無顏色"} if colors and has_uncolored else colors or None)  # i18n-ok
 
 
 def _marks_summary(ws: Workspace) -> str:

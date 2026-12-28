@@ -120,6 +120,11 @@ class AnswerStyleTest(unittest.TestCase):
         self.assertIn("Respond in English.", english)
         self.assertIn("Close-reading (Paper X-Ray) mode is active.", english)
         self.assertNotIn("只輸出繁體中文", english)
+        with patch("easyread.i18n.lang", return_value="pt-BR"):
+            pt_br_xray = chat.prompt(self.ws, [{"role": "user", "content": "Explique"}], "b", "", "openai", answer_style="xray")
+            pt_br_ste = answer_styles.ste100_instructions({})
+        self.assertIn("用巴西葡萄牙語", pt_br_xray)
+        self.assertIn("只輸出自然流暢的巴西葡萄牙語", pt_br_ste)
 
     def test_ste_prompt_follows_paper_target_language(self):
         # Korean target

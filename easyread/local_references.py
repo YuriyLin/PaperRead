@@ -406,6 +406,8 @@ def _references_heading_zh(target: str) -> str:
         return "參考文獻"  # i18n-ok
     if target == "zh":
         return "參考文獻"  # i18n-ok
+    if target == "pt-BR":
+        return "Referências"
     return "References"
 
 

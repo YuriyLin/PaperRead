@@ -84,6 +84,12 @@ class ChatStreamTest(unittest.TestCase):
             red = chat.prompt(ws, [{"role": "user", "content": "我標紅的那些有什麼聯絡"}], None, "", "openai")
             self.assertIn("紅色重點", red)
             self.assertNotIn("黃色句子", red)              # 只帶問到的顏色
+            self.assertEqual(chat.wants_marks("Como se conectam meus destaques em vermelho e minhas anotações?"), (True, {"紅", "無顏色"}))
+            self.assertEqual(chat.wants_marks("Explique meus grifos em amarelo"), (True, {"黃"}))
+            self.assertEqual(chat.wants_marks("O que é esse método?"), (False, None))
+            pt_red = chat.prompt(ws, [{"role": "user", "content": "Como se conectam meus destaques em vermelho?"}], None, "", "openai")
+            self.assertIn("紅色重點", pt_red)
+            self.assertNotIn("黃色句子", pt_red)
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
