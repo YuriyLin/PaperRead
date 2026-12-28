@@ -179,6 +179,23 @@ class ReleaseI18nTest(unittest.TestCase):
                     self.assertEqual(set(re.findall(r"\{\w+\}", key)), set(re.findall(r"\{\w+\}", en[key])))
                     self.assertIsNone(re.search("[一-鿿]", en[key]))
 
+    def test_pt_br_dictionary_has_no_duplicate_keys_and_matches_en(self):
+        import re
+        en_pairs = json.loads((ROOT / "easyread/web/i18n/en.json").read_text(encoding="utf-8"), object_pairs_hook=list)
+        pt_pairs = json.loads((ROOT / "easyread/web/i18n/pt-BR.json").read_text(encoding="utf-8"), object_pairs_hook=list)
+        pt_keys = [key for key, _ in pt_pairs]
+        self.assertEqual(len(pt_keys), len(set(pt_keys)))
+        en = dict(en_pairs)
+        pt_br = dict(pt_pairs)
+        self.assertEqual(set(pt_br.keys()), set(en.keys()))
+        ph_re = re.compile(r"\{[A-Za-z0-9_]+\}")
+        for key, en_val in en.items():
+            pt_val = pt_br[key]
+            self.assertIsInstance(pt_val, str)
+            self.assertTrue(pt_val.strip(), msg=f"Empty pt-BR translation for {key!r}")
+            self.assertEqual(sorted(ph_re.findall(en_val)), sorted(ph_re.findall(pt_val)), msg=key)
+            self.assertIsNone(re.search("[一-鿿]", pt_val), msg=f"CJK character in pt-BR for {key!r}")
+
 
 if __name__ == "__main__":
     unittest.main()
