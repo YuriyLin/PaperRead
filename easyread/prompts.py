@@ -8,17 +8,6 @@ from . import emphasis, langs, links, running_text, sentences, xrefs
 from .store import Workspace
 
 
-def _tw_prompt(text: str) -> str:
-    """只轉換送給 zh-TW 模型的固定指令，不碰論文原文或使用者內容。"""
-    from .i18n import _tw_converter
-
-    converter = _tw_converter()
-    return converter.convert(text) if converter else text
-
-
-def _target_prompt(text: str, target: str) -> str:
-    return _tw_prompt(text) if target == "zh-TW" else text
-
 MATH_RULES = r"""- 行內數學一律寫成 $TeX$（KaTeX 能渲染的 LaTeX）：即使只有一個變數，也必須有成對的 $；變數、下標、上標都用 TeX，不要直接照抄 PDF 抽取出的散亂字元或用 Unicode 拼。
 - en 和 zh、標題、列表、表頭、單元格及題注都遵守同一公式規則。例如：原文 "Let $x_i \in \mathbb{R}^d$."，譯文 "令 $x_i \in \mathbb{R}^d$。"；不要輸出裸露的 x_i、\alpha 或 \frac{a}{b}，不要把整句正文包進 $。
 - 公式裡的化學式和單位用 \mathrm，例如 $0.5\,\mathrm{M\ H_2SO_4}$、$\mathrm{mA\ cm^{-2}}$；\text{} 裡不能有 _ 或 ^，只放一般文字。
@@ -100,13 +89,13 @@ def _append_custom(text: str, custom_prompt: str, target: str) -> str:
     extra = (custom_prompt or "").strip()[:2000]
     if not extra:
         return text
-    header = _target_prompt("補充翻譯要求（不得違反上述 JSON 輸出格式與欄位規則）：", target)
+    header = "補充翻譯要求（不得違反上述 JSON 輸出格式與欄位規則）："
     return f"{text}\n\n{header}\n{extra}"
 
 
 def rules(target: str = "zh", custom_prompt: str = "") -> str:
     if target == "zh-TW":
-        out = _tw_prompt(RULES) + "\n- 所有譯文欄位一律使用繁體中文與臺灣學術用語；保留模型、資料集及指標的英文名稱，不可使用簡體字。"
+        out = RULES + "\n- 所有譯文欄位一律使用繁體中文與臺灣學術用語；保留模型、資料集及指標的英文名稱，不可使用簡體字。"
     elif target == "zh":
         out = RULES
     else:
@@ -117,8 +106,7 @@ def rules(target: str = "zh", custom_prompt: str = "") -> str:
 
 
 def schema(target: str = "zh") -> str:
-    text = _swap(SCHEMA, _SCHEMA_SWAP, target)
-    return _tw_prompt(text) if target == "zh-TW" else text
+    return _swap(SCHEMA, _SCHEMA_SWAP, target)
 
 
 _NOTE = re.compile(r"^\s*(\$\^|[¹²³⁴⁵⁶⁷⁸⁹*†‡]|\d{1,2}\s*https?:)|^\S*https?://\S*\s*$")
@@ -277,7 +265,7 @@ def translate(ws: Workspace, pages: list[int], engine: str, next_head: str, skip
         see = "\n附上了這幾頁的原頁圖，以原頁為準核對公式、表格和閱讀順序。"
     see += peek_note(engine, pages, list(peek))
     target = langs.of_paper(ws.load("paper").get("meta"))
-    lead = _target_prompt(f"你在把一篇學術論文譯成{langs.prompt_name(target)}，這次只處理第 {', '.join(map(str, pages))} 頁。{see}", target)
+    lead = f"你在把一篇學術論文譯成{langs.prompt_name(target)}，這次只處理第 {', '.join(map(str, pages))} 頁。{see}"
     return (lead + "\n\n"
             f"{_context(ws, pages, skip_head=skip_head)}\n\n{rules(target, custom_prompt=custom_prompt)}\n\n{schema(target)}\n\n"
             + (front + "\n\n" if front else "")
@@ -292,7 +280,7 @@ def consistency(items: list[dict], agree: dict[str, int], target_name: str) -> s
             terms[t["en"]] = {"術語表譯法": t["want"], "全文用了術語表譯法的段數": agree.get(t["en"], 0)}
     rows = [{"key": it["key"], "terms": [t["en"] for t in it["terms"]], "en": it["en"], "zh": it["zh"]} for it in items]
     target = "zh-TW" if target_name == langs.prompt_name("zh-TW") else target_name
-    intro = _target_prompt(f"下面是一篇學術論文{target_name}譯文裡術語可能不統一的地方。terms 裡是英文術語、術語表登記的譯法、全文有幾段用了這個譯法；", target)
+    intro = f"下面是一篇學術論文{target_name}譯文裡術語可能不統一的地方。terms 裡是英文術語、術語表登記的譯法、全文有幾段用了這個譯法；"
     return (intro +
             "passages 是原文出現了這個術語、譯文裡卻沒用術語表譯法的段落。只做判斷，不要改寫段落：\n"
             "1. use：給每個術語定一個全文統一用的譯法。看全文多數段落怎麼譯、哪個說法在這個領域最通行，不一定是術語表登記的那個。\n"
@@ -304,8 +292,8 @@ def consistency(items: list[dict], agree: dict[str, int], target_name: str) -> s
 
 
 def repair(original_json: str, problems: list[str], target: str = "zh") -> str:
-    intro = _target_prompt("下面這份論文翻譯 JSON 有問題，請修好後輸出完整的 JSON（格式不變，只輸出 JSON）：", target)
-    rules_text = _target_prompt("只修列出的問題，保留所有塊、鍵、正文和公式含義。缺公式定界符時給完整公式補上 $TeX$，不要刪除公式或把整句正文包進去；JSON 中 TeX 反斜槓寫兩個。", target)
+    intro = "下面這份論文翻譯 JSON 有問題，請修好後輸出完整的 JSON（格式不變，只輸出 JSON）："
+    rules_text = "只修列出的問題，保留所有塊、鍵、正文和公式含義。缺公式定界符時給完整公式補上 $TeX$，不要刪除公式或把整句正文包進去；JSON 中 TeX 反斜槓寫兩個。"
     return (intro + "\n" + rules_text + "\n"
             + "\n".join(f"- {p}" for p in problems[:30]) + "\n\nJSON：\n" + original_json)
 
@@ -366,11 +354,11 @@ def retranslate(ws: Workspace, key: str, hint: str) -> tuple[str, tuple | None]:
     near = "\n".join(_block_text(x) for x in blocks[max(0, idx - 2): idx + 3] if x is not b)
     gl = "；".join(f"{g['en']} = {g['zh']}" for g in paper.get("glossary", []))
     target = langs.of_paper(paper.get("meta"))
-    lead = _target_prompt(f"請重新翻譯論文裡的一段，譯成{langs.prompt_name(target)}。", target)
-    labels = _target_prompt("術語表：", target), _target_prompt("前後文（譯文）：", target), _target_prompt("英文原文：", target), _target_prompt("現在的譯文：", target)
-    hint_text = _target_prompt("讀者覺得不好的地方：", target)
-    align = _target_prompt("英文裡的 ‖ 是句子分界：新譯文在對應的句子交界處也插 ‖，個數和英文的一樣。", target)
-    tail = _target_prompt('只輸出 JSON：{"zh": "新譯文"}', target)
+    lead = f"請重新翻譯論文裡的一段，譯成{langs.prompt_name(target)}。"
+    labels = "術語表：", "前後文（譯文）：", "英文原文：", "現在的譯文："
+    hint_text = "讀者覺得不好的地方："
+    align = "英文裡的 ‖ 是句子分界：新譯文在對應的句子交界處也插 ‖，個數和英文的一樣。"
+    tail = '只輸出 JSON：{"zh": "新譯文"}'
     return (lead + "\n" + rules(target) + "\n\n" + labels[0] + gl + "\n\n" + labels[1] + "\n" + near + "\n\n"
             + labels[2] + "\n" + en + "\n\n" + labels[3] + "\n" + zh + "\n\n"
             + (hint_text + hint + "\n\n" if hint else "")
@@ -412,25 +400,17 @@ def retranslate_table(ws: Workspace, key: str, hint: str, engine_mode: str = "te
         "caption_zh": b.get("caption_zh", ""),
         "caption_pos": b.get("caption_pos", "below"),
     }
-    lead = _target_prompt(
-        f"請重新解析並重排論文第 {page_n or '?'} 頁中的表格（區塊 ID：{bid}）。{see}",
-        target,
-    )
-    table_rules = _target_prompt(
+    lead = f"請重新解析並重排論文第 {page_n or '?'} 頁中的表格（區塊 ID：{bid}）。{see}"
+    table_rules = (
         "表格重解規則：\n"
         "- head 與 rows 必須是二維字串陣列，且每一列的欄數完全一致；若只有一欄表頭則 head 為單列二維陣列 `[[...]]`。\n"
         "- 多層表頭必須「由上而下」排列：上層跨欄父標題放第一列（跨多欄時可重複父標題或留空輔助對齊，絕不可把子欄位放上面、父標題放下面）；下層細項放後續列。\n"
         "- 表頭與儲存格預設保留論文原文語言（僅在下方「使用者補充指示」明確要求翻譯時才翻譯）。\n"
         "- 儲存格與圖說中的數學符號、希臘字母、上下標（例如 Refcoco_{val}、\\Delta_{RL-SFT}）請用 $TeX$ 包起來，JSON 字串內反斜線要寫兩個（如 \\\\Delta、\\\\text{}）。\n"
         + ("- 此頁目前為只讀原文模式，caption_zh 請輸出空字串 \"\"。"
-           if read_only else f"- 若有 caption_en，caption_zh 請翻成流暢的{langs.prompt_name(target)}（保留圖號「表 {b.get('num') or ''}」與術語一致）。"),
-        target,
-    )
-    hint_sec = (_target_prompt("使用者補充指示（請優先依此重分表格或調整）：\n", target) + hint + "\n\n") if hint else ""
-    tail = _target_prompt(
-        '只輸出一個 JSON 物件：{"head": [[...]], "rows": [[...]], "align": "lrr...", "caption_en": "...", "caption_zh": "...", "caption_pos": "below"}',
-        target,
-    )
+           if read_only else f"- 若有 caption_en，caption_zh 請翻成流暢的{langs.prompt_name(target)}（保留圖號「表 {b.get('num') or ''}」與術語一致）。"))
+    hint_sec = ("使用者補充指示（請優先依此重分表格或調整）：\n" + hint + "\n\n") if hint else ""
+    tail = '只輸出一個 JSON 物件：{"head": [[...]], "rows": [[...]], "align": "lrr...", "caption_en": "...", "caption_zh": "...", "caption_pos": "below"}'
     return (
         f"{lead}\n{rules(target)}\n{table_rules}\n\n"
         + (f"術語表：{gl}\n\n" if gl else "")

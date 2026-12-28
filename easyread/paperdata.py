@@ -231,13 +231,13 @@ def fill_zh(ws: Workspace, data: dict, pages: list[int], keys: set[str], sents: 
     from . import langs, traditional
     if langs.of_paper((ws.load("paper") or {}).get("meta")) == "zh-TW":
         original = dict(data.get("zh") or {})
-        traditional.normalize(data)
+        choose = traditional.normalize(data)
         for key, pairs in (sents or {}).items():
             text = original.get(key)
             if isinstance(text, str):
                 for pair in pairs:
                     prefix = text.encode("utf-16-le")[:pair[1] * 2].decode("utf-16-le")
-                    pair[1] = len(traditional.convert(prefix).encode("utf-16-le")) // 2
+                    pair[1] = len(choose(text)(prefix).encode("utf-16-le")) // 2
     got = {k: v for k, v in (data.get("zh") or {}).items() if k in keys and v}
 
     def apply(paper):

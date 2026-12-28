@@ -89,21 +89,6 @@ def tr(text: str, /, **kw) -> str:
     return text.format(**kw) if kw else text
 
 
-_TW = None
-
-
-@lru_cache(maxsize=1)
-def _tw_converter():
-    global _TW
-    if _TW is None:
-        try:
-            from opencc import OpenCC
-            _TW = OpenCC("s2twp")
-        except ImportError:
-            _TW = False
-    return _TW
-
-
 def inject(page: str, language: str | None = None) -> str:
     """回傳頁面時寫上語言，英文時把詞典也塞進去，前端同步就能用。"""
     picked = choice() if language is None else language  # 設定裡的「介面語言」要顯示目前選的是哪項

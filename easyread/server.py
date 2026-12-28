@@ -394,6 +394,7 @@ class Handler(BaseHTTPRequestHandler):
                 if config.load().get("target") == "zh-TW" and app.location.status == "idle" and (ws.load("job") or {}).get("state") not in ("queued", "running"):
                     from . import traditional
                     traditional.migrate(ws)
+                    traditional.repair_terms(ws)
                 # 舊版智慧標註可能仍以英文原文為定位。讀取閱讀頁時，
                 # 以穩定的英文來源重新對齊目前的繁中譯文；只更新 AI
                 # 標註，不會碰使用者手動建立的筆記或標註。

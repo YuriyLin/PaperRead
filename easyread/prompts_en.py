@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 
 from . import langs, links
-from .prompts import MATH_RULES, TABLE_NOTES, _context, _page_texts, _target_prompt, peek_note, rules
+from .prompts import MATH_RULES, TABLE_NOTES, _context, _page_texts, peek_note, rules
 from .store import Workspace
 
 RULES_EN = """整理要求（不翻譯）：
@@ -54,9 +54,9 @@ def structure(ws: Workspace, pages: list[int], engine: str, next_head: str, skip
     see += peek_note(engine, pages, list(peek))
     look = ("\n===== 下一頁開頭（本批末句沒說完就只補到那一句結束。後面的新句即使在同一段也歸下一批）=====\n" + next_head) if next_head else ""
     target = langs.of_paper(ws.load("paper").get("meta"))
-    lead = _target_prompt(f"你在把一篇學術論文的 PDF 整理成便於閱讀的結構化原文（讀者要直接讀英文，不要翻譯），這次只處理第 {', '.join(map(str, pages))} 頁。{see}", target)
-    rules_text = _target_prompt(RULES_EN, target)
-    schema_text = _target_prompt(SCHEMA_EN, target)
+    lead = f"你在把一篇學術論文的 PDF 整理成便於閱讀的結構化原文（讀者要直接讀英文，不要翻譯），這次只處理第 {', '.join(map(str, pages))} 頁。{see}"
+    rules_text = RULES_EN
+    schema_text = SCHEMA_EN
     if isinstance(page_text_override, dict):
         body_text = _page_texts(ws, pages, overrides=page_text_override)
     elif page_text_override is not None:
@@ -97,14 +97,14 @@ def fill(ws: Workspace, pages: list[int], items: dict[str, object], custom_promp
     name = langs.prompt_name(target)
     meta = ('  "meta": {"title_zh": "", "short_zh": "' + ("不超過 12 字的短標題" if target in ("zh", "zh-TW") else "不超過 6 個詞的短標題") + '"},   // 論文英文標題：'
             + json.dumps(ws.load("paper").get("meta", {}).get("title_en", ""), ensure_ascii=False) + "\n") if first else ""
-    lead = _target_prompt(f"你在把一篇學術論文譯成{name}。原文已經整理成塊，這次只翻譯第 {', '.join(map(str, pages))} 頁上下面這些鍵對應的文字。", target)
-    sentence_rule = _target_prompt(f"- 英文裡的 ‖ 是句子分界：譯文在對應的句子交界處也插 ‖，個數和這條英文的一樣。兩句英文在{name}裡要合成一句時，也在合併後最接近的位置插上。", target)
-    output_rule = _target_prompt("輸出格式：只輸出一個 JSON 物件，不要任何別的文字。", target)
-    glossary = _target_prompt("本批新出現的核心術語", target)
-    checks = _target_prompt("原文有問題時才寫", target)
-    keys_rule = _target_prompt("下面每個鍵都要有，一個不漏", target)
-    tex_rule = _target_prompt("注意 JSON 裡 TeX 的反斜槓要寫兩個（\\\\frac、\\\\text、\\\\bar）。", target)
-    content_rule = _target_prompt("要翻譯的內容（鍵 → 英文）：", target)
+    lead = f"你在把一篇學術論文譯成{name}。原文已經整理成塊，這次只翻譯第 {', '.join(map(str, pages))} 頁上下面這些鍵對應的文字。"
+    sentence_rule = f"- 英文裡的 ‖ 是句子分界：譯文在對應的句子交界處也插 ‖，個數和這條英文的一樣。兩句英文在{name}裡要合成一句時，也在合併後最接近的位置插上。"
+    output_rule = "輸出格式：只輸出一個 JSON 物件，不要任何別的文字。"
+    glossary = "本批新出現的核心術語"
+    checks = "原文有問題時才寫"
+    keys_rule = "下面每個鍵都要有，一個不漏"
+    tex_rule = "注意 JSON 裡 TeX 的反斜槓要寫兩個（\\\\frac、\\\\text、\\\\bar）。"
+    content_rule = "要翻譯的內容（鍵 → 英文）："
     return (lead + "\n\n" + f"{_context(ws, pages, new_blocks=False)}\n\n{rules(target, custom_prompt=custom_prompt)}\n"
             + (sentence_rule + "\n" if any(isinstance(v, str) and "‖" in v for v in items.values()) else "") + "\n"
             + output_rule + "\n{\n" + meta +
