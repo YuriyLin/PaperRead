@@ -10,6 +10,7 @@ import time
 import zipfile
 from pathlib import Path
 
+from .. import i18n
 from .store import atomic_replace, sha256_text, vault_path
 
 
@@ -21,6 +22,22 @@ EXPORT_FOLDERS = {
     "comparison": "05-跨論文比較",
     "summary": "06-論文摘要",
 }
+PT_BR_EXPORT_FOLDERS = {
+    "analysis": "01-Analise-de-Artigos",
+    "mindmap": "02-Mapas-Mentais",
+    "annotations": "03-Anotacoes-de-Leitura",
+    "deep-analysis": "04-Analise-Profunda",
+    "comparison": "05-Comparacao-entre-Artigos",
+    "summary": "06-Resumos-de-Artigos",
+}
+
+
+def export_folders(lang: str | None = None) -> dict[str, str]:
+    return PT_BR_EXPORT_FOLDERS if (lang or i18n.lang()) == "pt-BR" else EXPORT_FOLDERS
+
+
+def _msg(zh: str, pt_br: str) -> str:
+    return pt_br if i18n.lang() == "pt-BR" else zh
 MANAGED_START = "<!-- paperread:managed:start -->"
 MANAGED_END = "<!-- paperread:managed:end -->"
 INDEX_NAME = ".paperread-index.json"
@@ -112,7 +129,7 @@ def _existing_path(root: Path, identity: str, index: dict) -> Path | None:
 def _identity(doc: dict) -> str:
     raw = str(doc.get("id") or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9:_-]{1,180}", raw):
-        raise ValueError("匯出資料缺少有效的穩定 ID。")  # i18n-ok: export validation message is fixed Traditional Chinese.
+        raise ValueError(_msg("匯出資料缺少有效的穩定 ID。", "Um item de exportação está sem ID estável válido."))  # i18n-ok
     return raw
 
 
@@ -127,20 +144,22 @@ def _links_for(doc: dict, paths: dict[str, str]) -> list[str]:
 
 def _managed_body(doc: dict, paths: dict[str, str]) -> str:
     body = str(doc.get("body") or "").strip()
-    title = re.sub(r"[\r\n]+", " ", str(doc.get("title") or "未命名研究筆記")).strip() or "未命名研究筆記"
+    default_title = _msg("未命名研究筆記", "Nota de pesquisa sem título")
+    title = re.sub(r"[\r\n]+", " ", str(doc.get("title") or default_title)).strip() or default_title
     links = _links_for(doc, paths)
     parts = [f"# {title}"]
     if body:
         parts.extend(["", body])
     if links:
-        parts.extend(["", "## 相關筆記", "", *[f"- {link}" for link in links]])
+        parts.extend(["", _msg("## 相關筆記", "## Notas relacionadas"), "", *[f"- {link}" for link in links]])
     return "\n".join(parts).rstrip()
 
 
 def _frontmatter(doc: dict, identity: str) -> str:
     kind = str(doc.get("kind") or "analysis")
     paper_id = str(doc.get("paper_id") or "")
-    title = re.sub(r"[\r\n]+", " ", str(doc.get("title") or "未命名研究筆記")).strip() or "未命名研究筆記"
+    default_title = _msg("未命名研究筆記", "Nota de pesquisa sem título")
+    title = re.sub(r"[\r\n]+", " ", str(doc.get("title") or default_title)).strip() or default_title
     def quote(value: str) -> str:
         return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
     lines = ["---", f"research_id: {quote(identity)}", f"type: {quote(kind)}", 'schema_version: "2"']
@@ -171,15 +190,16 @@ def _plan(root: Path, documents: list[dict], index: dict) -> tuple[list[dict], d
     paths: dict[str, str] = {}
     planned = []
     used = set()
+    folders = export_folders()
     for doc in documents:
         identity = _identity(doc)
         kind = str(doc.get("kind") or "")
-        if kind not in EXPORT_FOLDERS:
-            raise ValueError("匯出資料類型不受支援。")  # i18n-ok: export validation message is fixed Traditional Chinese.
+        if kind not in folders:
+            raise ValueError(_msg("匯出資料類型不受支援。", "Tipo de dado não suportado para exportação."))  # i18n-ok
         body = str(doc.get("body") or "")
         if len(body.encode("utf-8")) > MAX_DOCUMENT_SIZE:
-            raise ValueError("單一匯出檔案過大，請拆分後再匯出。")  # i18n-ok: export validation message is fixed Traditional Chinese.
-        folder = root / "Research" / EXPORT_FOLDERS[kind]
+            raise ValueError(_msg("單一匯出檔案過大，請拆分後再匯出。", "Um arquivo exportado é grande demais. Divida antes de exportar."))  # i18n-ok
+        folder = root / "Research" / folders[kind]
         subfolder = _safe_subfolder(doc.get("subfolder"))
         if subfolder:
             folder /= subfolder
@@ -196,7 +216,7 @@ def _plan(root: Path, documents: list[dict], index: dict) -> tuple[list[dict], d
                 candidate = candidate.with_name(candidate.stem + "-" + identity.replace(":", "-")[-12:] + candidate.suffix)
             rel = _relative(root, candidate)
         if rel in used:
-            raise ValueError("同一匯出中出現重複的檔案位置。")  # i18n-ok: export validation message is fixed Traditional Chinese.
+            raise ValueError(_msg("同一匯出中出現重複的檔案位置。", "A exportação contém caminhos de arquivo duplicados."))  # i18n-ok
         used.add(rel)
         paths[identity] = rel
         planned.append({"doc": doc, "id": identity, "path": rel, "existing": existing})
@@ -242,17 +262,17 @@ def register_document(root: Path, identity: str, kind: str, title: str, path: st
 
 def _validate_documents(value) -> list[dict]:
     if not isinstance(value, list) or not value or len(value) > MAX_DOCUMENTS:
-        raise ValueError("請至少選擇一項匯出內容。")  # i18n-ok: export validation message is fixed Traditional Chinese.
+        raise ValueError(_msg("請至少選擇一項匯出內容。", "Selecione pelo menos um item para exportar."))  # i18n-ok
     documents = [item for item in value if isinstance(item, dict)]
     if not documents:
-        raise ValueError("請至少選擇一項匯出內容。")  # i18n-ok: export validation message is fixed Traditional Chinese.
+        raise ValueError(_msg("請至少選擇一項匯出內容。", "Selecione pelo menos um item para exportar."))  # i18n-ok
     return documents
 
 
 def export_to_vault(documents: list[dict]) -> dict:
     root = vault_path()
     if root is None:
-        raise ValueError("請先設定 Obsidian Vault 資料夾。")  # i18n-ok: export validation message is fixed Traditional Chinese.
+        raise ValueError(_msg("請先設定 Obsidian Vault 資料夾。", "Configure a pasta do Obsidian Vault primeiro."))  # i18n-ok
     docs = _validate_documents(documents)
     index = _load_index(root)
     planned, paths = _plan(root, docs, index)

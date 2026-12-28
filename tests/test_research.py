@@ -260,5 +260,30 @@ class ProposalConflictTest(unittest.TestCase):
             self.assertEqual(note.read_text(encoding="utf-8"), changed)
 
 
+class PtBrResearchLocalizationTest(unittest.TestCase):
+    def test_pt_br_workflows_and_citations(self):
+        from easyread.research import workflows
+        with mock.patch("easyread.i18n.lang", return_value="pt-BR"):
+            prompt = workflows._prompt("Qual é a contribuição?", "question", [])
+            self.assertIn("Brazilian Portuguese", prompt)
+            self.assertIn("Não informado", prompt)
+            cited = workflows._cite_body("Afirmação [S1].", [{"title": "A", "page": 2, "href": "easyread://open?sha256=" + "a" * 64}])
+            self.assertIn("## Fontes de evidência", cited)
+            self.assertIn("Voltar ao PaperRead", cited)
+            self.assertIn("parágrafo", cited)
+
+    def test_pt_br_create_topic_template(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            state = root / ".research-os"
+            with mock.patch("easyread.i18n.lang", return_value="pt-BR"), \
+                 mock.patch.object(proposals, "vault_path", lambda: root), \
+                 mock.patch.object(proposals, "state_dir", lambda: state):
+                proposal = proposals.create_topic("Visão Computacional")
+            self.assertIn("## Escopo do tema", proposal["content"])
+            self.assertIn("## Matriz de pesquisa do tema", proposal["content"])
+            self.assertEqual(proposal["task"], "Criar modelo vazio de nota de tema")
+
+
 if __name__ == "__main__":
     unittest.main()

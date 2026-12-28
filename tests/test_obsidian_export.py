@@ -205,6 +205,24 @@ class ObsidianExportTest(unittest.TestCase):
             archive = zipfile.ZipFile(io.BytesIO(base64.b64decode(zip_res['content_base64'])))
             self.assertIn('Research/04-論文深度剖析/test-paper-deep-analysis.md', archive.namelist())
 
+    def test_export_uses_pt_br_folders_and_headings(self):
+        docs = [
+            {'id': 'paper:p1:analysis', 'kind': 'analysis', 'paper_id': 'p1', 'title': 'Artigo 1', 'filename': 'artigo-1', 'body': 'Resumo.', 'links': ['paper:p1:mindmap']},
+            {'id': 'paper:p1:mindmap', 'kind': 'mindmap', 'paper_id': 'p1', 'title': 'Mapa', 'filename': 'mapa', 'body': 'Nós.'},
+            {'id': 'paper:p1:deep_analysis', 'kind': 'deep-analysis', 'paper_id': 'p1', 'title': 'Análise', 'filename': 'analise', 'body': 'Detalhes.'},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with mock.patch.object(obsidian_export, 'vault_path', lambda: root), \
+                 mock.patch('easyread.i18n.lang', return_value='pt-BR'):
+                result = obsidian_export.export_to_vault(docs)
+            self.assertIn('Research/01-Analise-de-Artigos/artigo-1.md', result['written'])
+            self.assertIn('Research/02-Mapas-Mentais/mapa.md', result['written'])
+            self.assertIn('Research/04-Analise-Profunda/analise.md', result['written'])
+            analysis_text = (root / 'Research/01-Analise-de-Artigos/artigo-1.md').read_text(encoding='utf-8')
+            self.assertIn('## Notas relacionadas', analysis_text)
+            self.assertIn('[[Research/02-Mapas-Mentais/mapa]]', analysis_text)
+
 
 if __name__ == "__main__":
     unittest.main()

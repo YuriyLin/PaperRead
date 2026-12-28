@@ -169,7 +169,7 @@
     const { pick, order, chat, mindmap } = prepared, m = S.paper.meta || {}, paperId = PR.pid;
     const analysisId = "paper:" + paperId + ":analysis", mindmapId = "paper:" + paperId + ":mindmap";
     const notesId = "paper:" + paperId + ":notes", highlightsId = "paper:" + paperId + ":highlights", chatAllId = "paper:" + paperId + ":chat_all";
-    const bibliography = ["## 書目資料", "", m.title_en ? "- English title: " + m.title_en : "", m.authors ? "- " + PR.t("作者") + "：" + m.authors : "", m.date ? "- " + PR.t("年份") + "：" + m.date : "", m.doi ? "- DOI: " + m.doi : "", m.url ? "- URL: " + m.url : ""].filter(Boolean).join("\n"); // i18n-ok: exported Markdown content headings are data, not interface copy.
+    const bibliography = ["## " + PR.t("書目資料"), "", m.title_en ? "- English title: " + m.title_en : "", m.authors ? "- " + PR.t("作者") + PR.t("：") + m.authors : "", m.date ? "- " + PR.t("年份") + PR.t("：") + m.date : "", m.doi ? "- DOI: " + m.doi : "", m.url ? "- URL: " + m.url : ""].filter(Boolean).join("\n"); // i18n-ok: exported Markdown content headings are data, not interface copy.
     const note = (S.reader.paper_note || {}).body;
     const analysis = [bibliography, pick.paper && note ? "## " + PR.t("論文筆記") + "\n\n" + note : "", prepared.warning].filter(Boolean).join("\n\n");
     const result = [];

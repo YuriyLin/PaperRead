@@ -2732,5 +2732,6 @@
   "模型下載網址（選填）": "Model download address (optional)",
   "模型下載網址必須以 http:// 或 https:// 開頭。": "The model download address must start with http:// or https://.",
   "PaperRead 正在關閉，請重新開啟後再修改": "PaperRead is closing. Reopen it before making changes.",
-  "葡萄牙語（巴西）": "Portuguese (Brazil)"
+  "葡萄牙語（巴西）": "Portuguese (Brazil)",
+  "書目資料": "Bibliography"
 }

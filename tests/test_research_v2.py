@@ -986,6 +986,34 @@ class ResearchV2Test(unittest.TestCase):
                 proposals.decide(prop_id, True)
             iv.assert_called_once_with(rebuild=False, semantic=False)
 
+    def test_pt_br_mindmap_summary_and_ai_endpoints(self):
+        with mock.patch("easyread.i18n.lang", return_value="pt-BR"):
+            target_lang, guide = research_v2._mindmap_language_guide({})
+            self.assertEqual(target_lang, "pt-BR")
+            self.assertIn("português do Brasil", guide["lang_rule"])
+            doc = research_v2._summary_export_document({
+                "paper_key": "doi:10.1000/xyz",
+                "paper": {"title_en": "Test Paper", "authors": "A. Silva", "year": 2025},
+                "summary_markdown": "## Problema\nTexto.",
+            })
+            self.assertIn("## Referências bibliográficas", doc["body"])
+            self.assertIn("- Autor(es): A. Silva", doc["body"])
+            self.assertTrue(doc["title"].endswith(" - Resumo"))
+
+            captured = []
+            def fake_run(cfg, prompt, root, tools, cb, meter):
+                captured.append(prompt)
+                return json.dumps(["video understanding"])
+
+            with mock.patch("easyread.chat_models.engine_cfg", return_value=({}, {"name": "test-model"})), \
+                 mock.patch("easyread.engines.for_translation", return_value={}), \
+                 mock.patch("easyread.engines.run", side_effect=fake_run):
+                research_v2.post(self.app, "/ai-summary", {"papers": [{"title": "P", "abstract": "Some abstract."}]})
+                research_v2.post(self.app, "/ai-query", {"query": "compreensão de vídeo longo"})
+            self.assertIn("português do Brasil", captured[0])
+            self.assertIn("OpenAlex", captured[1])
+            self.assertIn("português", captured[1])
+
 
 if __name__ == "__main__":
     unittest.main()
