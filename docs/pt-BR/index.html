@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaperRead · Uma forma mais confortável de ler artigos</title>
+<meta name="description" content="Traduza artigos em inglês para português do Brasil, chinês, japonês, coreano, espanhol, francês ou alemão. Leia com equações, tabelas e a página original ao lado; destaque, anote, exporte para o Obsidian e gere citações ABNT. Local, gratuito e código aberto.">
+<meta property="og:title" content="PaperRead · Uma forma mais confortável de ler artigos">
+<meta property="og:description" content="Leia artigos em inglês traduzidos para português do Brasil e outros idiomas, com a página original ao lado. Destaque, anote, pergunte à IA e exporte citações ABNT (NBR 6023). Local, gratuito e código aberto.">
+<meta property="og:image" content="../images/en/hero.png">
+<link rel="alternate" hreflang="zh-TW" href="../index.html">
+<link rel="alternate" hreflang="en" href="../en/index.html">
+<link rel="icon" href="../images/paperread-mark.png">
+<link rel="stylesheet" href="../site.css">
+<style>
+body { font-family: "Segoe UI", -apple-system, "Helvetica Neue", var(--sans); }
+.hero h1 { letter-spacing: 0; }
+.notice { max-width: 720px; margin: 0 auto 26px; padding: 12px 18px; border-radius: 12px; background: var(--accent-soft); color: var(--ink); font-size: 14.5px; text-align: left; }
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <header class="top">
+    <a class="brand" href="index.html"><img src="../images/paperread-mark.png" width="30" height="30" alt=""><span>Easy<b>Read</b></span></a>
+    <span class="grow"></span>
+    <nav><a href="#features">Recursos</a><a href="#engines">Modelos</a><a href="#install">Instalação</a><a href="#faq">FAQ</a><a class="gh" href="https://github.com/YuriyLin/PaperRead">GitHub</a><a class="lang" href="../index.html" hreflang="zh-TW">中文</a><a class="lang" href="../en/index.html" hreflang="en">EN</a></nav>
+  </header>
+</div></div>
+
+<div class="wrap">
+  <div class="hero">
+    <h1>PaperRead<br>Uma forma mais confortável<br>de <mark>ler artigos</mark></h1>
+    <p class="sub">Importe um PDF e deixe o Claude Code, Codex ou um modelo gratuito traduzir página por página em segundo plano. Equações e tabelas mantêm o layout original, o PDF fica sempre ao lado e você pode destacar, anotar e perguntar à IA enquanto lê.</p>
+    <p class="notice">Leia o original em inglês ou traduza para português do Brasil, chinês, japonês, coreano, espanhol, francês ou alemão. A interface oferece suporte completo a Português (Brasil), com citações <strong>ABNT (NBR 6023)</strong> por padrão.</p>
+    <div class="cta">
+      <a class="btn primary" href="../demo/index.html">Testar demonstração →</a>
+      <a class="btn line" href="https://github.com/YuriyLin/PaperRead">Download gratuito · GitHub</a>
+    </div>
+    <p class="note">Gratuito e código aberto · Execução local · Sincronização opcional em nuvem</p>
+    <figure class="shot"><img src="../images/en/hero.png" alt="Texto do artigo e equações lado a lado com o PDF original" loading="eager"></figure>
+  </div>
+</div>
+
+<section id="features"><div class="wrap">
+  <h2>Muito além de “jogar o PDF no tradutor”</h2>
+  <p class="lead">Leia uma tradução bem diagramada, confira sempre com o original e mantenha suas notas e dúvidas junto ao artigo.</p>
+  <div class="feat">
+    <div><h3>Conforto de livro diagramado</h3><p>Tipografia agradável e largura de linha equilibrada. Equações renderizadas com KaTeX, tabelas limpas e referências preservadas no original.</p></div>
+    <div><h3>Original sempre à mão</h3><p>Ative o modo bilíngue para ver o inglês abaixo de cada parágrafo; a página original acompanha sua leitura e destaca o trecho atual.</p></div>
+    <div><h3>Tradução ≠ comentário</h3><p>O texto principal traz apenas a tradução fiel. Explicações da IA e alertas de possíveis erros no original ficam na margem.</p></div>
+    <div><h3>Pergunte à IA durante a leitura</h3><p>Cite vários parágrafos na mesma pergunta. Pergunte por “meus destaques em vermelho” e o sistema encontra suas marcações.</p></div>
+    <div><h3>Destaques, notas e perguntas</h3><p>Quatro cores de marca-texto ou sublinhado. Envie uma dúvida à IA com um clique. Tudo organizado na ordem de leitura e exportável para Markdown ou Obsidian.</p></div>
+    <div><h3>Não apenas arXiv</h3><p>Arraste qualquer PDF ou cole um ID do arXiv, DOI, título ou link do OpenReview / ACL / bioRxiv. Os metadados são preenchidos automaticamente.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="row">
+    <div class="text">
+      <h3>Perguntar à IA: cite vários trechos de uma só vez</h3>
+      <p>Arraste o texto selecionado para a caixa de entrada ou clique em “Perguntar à IA” em um parágrafo. Cada citação vira um cartão junto com o contexto de leitura.</p>
+      <p>Suas marcações não poluem todas as perguntas. Somente quando você menciona “em vermelho”, “sublinhados” ou “minhas anotações” o sistema busca por cor.</p>
+      <div class="quote">“Como se conectam os trechos que destaquei em vermelho e minhas anotações?”<small>A demonstração online traz um exemplo real de conversa.</small></div>
+    </div>
+    <figure class="shot"><img src="../images/en/chat.png" alt="Painel Perguntar à IA com exemplo de resposta sobre um trecho citado" loading="lazy"></figure>
+  </div>
+  <div class="row flip">
+    <div class="text">
+      <h3>No seu idioma, com o original ao lado</h3>
+      <p>Traduza para português do Brasil, chinês, japonês, coreano, espanhol, francês ou alemão. A página original vira automaticamente e enquadra o parágrafo no PDF. Ficou em dúvida sobre uma equação ou tabela? Basta olhar ao lado.</p>
+    </div>
+    <figure class="shot"><img src="../images/en/japanese.png" alt="Resumo traduzido ao lado do PDF original em inglês" loading="lazy"></figure>
+  </div>
+  <div class="row">
+    <div class="text">
+      <h3>Todas as anotações na ordem de leitura</h3>
+      <ul>
+        <li>Seus destaques, notas e perguntas</li>
+        <li>Possíveis inconsistências apontadas durante a leitura</li>
+        <li>Respostas da IA</li>
+      </ul>
+      <p>Escolha o que deseja e exporte em Markdown direto para o Obsidian ou Notion.</p>
+    </div>
+    <figure class="shot"><img src="../images/en/reading.png" alt="Destaques e anotações organizados na ordem de leitura" loading="lazy"></figure>
+  </div>
+  <div class="row flip">
+    <div class="text">
+      <h3>Sua biblioteca sob seu controle</h3>
+      <p>Os arquivos ficam salvos localmente em pastas comuns fáceis de fazer backup. Exporte citações em <strong>ABNT (NBR 6023)</strong>, APA, GB/T 7714, BibTeX ou Zotero RDF.</p>
+      <p>Fixe artigos e pastas, arraste PDFs para categorias, acompanhe progresso e favoritos, copie referências com um clique e exporte páginas HTML offline para compartilhar. Itens excluídos vão para uma Lixeira recuperável.</p>
+    </div>
+    <figure class="shot"><img src="../images/en/library.png" alt="Biblioteca com status de leitura e progresso dos artigos" loading="lazy"></figure>
+  </div>
+  <div class="row">
+    <div class="text">
+      <h3>Funciona também no celular</h3>
+      <p>As exportações HTML offline e a demonstração online são responsivas: continue lendo no caminho, com seus destaques incluídos.</p>
+    </div>
+    <div class="phone"><figure class="shot"><img src="../images/en/phone.png" alt="Leitura de artigo em dispositivo móvel" loading="lazy"></figure></div>
+  </div>
+</div></section>
+
+<section id="engines"><div class="wrap">
+  <h2>Escolha seu modelo de tradução</h2>
+  <p class="lead">As Configurações detectam automaticamente o que está instalado; “Testar tradução” confirma se funciona na hora. Páginas com erro são tentadas novamente e o uso de tokens fica registrado por tradução.</p>
+  <div class="tablebox"><table class="engines">
+    <tr><th>Fonte</th><th>Requisitos</th><th>Observações</th></tr>
+    <tr><td><b>Claude Code</b><span class="tag">Recomendado</span></td><td>Claude Code instalado e autenticado</td><td>Sem chave de API; usa sua assinatura e confere equações na imagem da página. Melhor qualidade</td></tr>
+    <tr><td><b>Codex CLI</b></td><td>Codex instalado e autenticado</td><td>Sem chave de API; usa sua conta ChatGPT</td></tr>
+    <tr><td><b>API · Internacional</b></td><td>Chave de API</td><td>OpenAI, Anthropic, Gemini, OpenRouter, Groq, Cerebras; as quatro últimas oferecem cotas gratuitas</td></tr>
+    <tr><td><b>API · China</b></td><td>Chave de API</td><td>DeepSeek, Zhipu, Alibaba Bailian, Kimi, SiliconFlow, ModelScope</td></tr>
+    <tr><td><b>API · Local</b><span class="tag">Gratuito</span></td><td>Ollama ou LM Studio instalado</td><td>Totalmente offline. Recomenda-se qwen3.5:9b (4b para GPUs menores)</td></tr>
+    <tr><td><b>API · Personalizada</b></td><td>URL + chave</td><td>Qualquer API ou proxy compatível com OpenAI; “Buscar modelos” carrega a lista automaticamente</td></tr>
+  </table></div>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <h2>Pronto para usar em três passos</h2>
+  <p class="lead">O jeito mais fácil é baixar o instalador. Não precisa de Python no Windows, macOS (Apple Silicon) ou Linux.</p>
+  <div class="steps">
+    <div><h3>Baixe e instale</h3><p>Pegue o <code>.exe</code> (Windows), <code>.dmg</code> (macOS) ou <code>.AppImage</code> (Linux) em <a href="https://github.com/YuriyLin/PaperRead/releases/latest">Releases</a>. Ou <a href="#run-from-source">execute pelo código-fonte</a> (Python 3.10+).</p></div>
+    <div><h3>Escolha um modelo</h3><p>Abra Configurações (canto superior direito), selecione Claude Code, Codex CLI ou uma API (Gemini, OpenAI, DeepSeek, Ollama local…) e clique em “Testar tradução”.</p></div>
+    <div><h3>Importe um artigo e leia</h3><p>Arraste um PDF ou cole um ID do arXiv ou link. As páginas traduzidas já podem ser lidas enquanto o restante carrega.</p></div>
+  </div>
+  <h3 id="run-from-source">Executar a partir do código-fonte</h3>
+  <p>Requer Python 3.10+. Baixe o código-fonte em <a href="https://github.com/YuriyLin/PaperRead/releases/latest">Releases</a> e extraia. No Windows, clique em <code>start.cmd</code>; no macOS/Linux, execute <code>./start.sh</code>. Ou instale via pip:</p>
+  <pre><code>pip install git+https://github.com/YuriyLin/PaperRead
+EASYREAD_LANG=pt-BR PaperRead</code></pre>
+</div></section>
+
+<section id="faq" class="faq"><div class="wrap">
+  <h2>Perguntas frequentes</h2>
+  <details><summary>O que acontece ao importar um artigo muito longo?</summary><p>Traduções acima de 60 páginas pedem confirmação por padrão: traduzir tudo, apenas as primeiras 60 ou pular por enquanto. Você pode alterar esse limite em Configurações → Modelos (0 desativa o aviso).</p></details>
+  <details><summary>O que é o estilo de resposta ASD-STE100?</summary><p>Um modo opcional de Perguntar à IA focado em explicações claras, frases curtas e listas objetivas, preservando equações, números e condições experimentais sem inventar informações.</p></details>
+  <details><summary>Qual é o custo?</summary><p>O PaperRead é gratuito e de código aberto. A tradução usa o seu próprio modelo: Claude Code/Codex aproveitam sua assinatura, modelos locais e faixas gratuitas não custam nada, e APIs pagas cobram conforme o uso.</p></details>
+  <details><summary>Onde ficam meus artigos e notas?</summary><p>Por padrão, tudo fica no seu computador, em uma pasta por artigo contendo o PDF original, imagens e arquivos JSON. Ao usar tradução ou IA em nuvem, apenas o trecho necessário é enviado ao provedor escolhido.</p></details>
+  <details><summary>Como exportar referências em ABNT?</summary><p>Com o idioma definido como Português (Brasil), o formato <strong>ABNT (NBR 6023)</strong> já vem selecionado como padrão ao exportar citações na biblioteca ou nos detalhes do artigo, além de APA, GB/T 7714, BibTeX e Zotero RDF.</p></details>
+  <details><summary>Posso compartilhar um artigo com quem não usa o PaperRead?</summary><p>Sim. Clique com o botão direito no artigo → “Exportar HTML offline” para gerar um único arquivo web contendo tradução, equações, páginas originais, destaques e notas.</p></details>
+</div></section>
+
+<footer>
+  <div class="wrap">Contribuidores: <a href="https://github.com/Wang-auspicious">@Wang-auspicious</a> · <a href="https://github.com/bisuwuss-netizen">@bisuwuss-netizen</a> · <a href="https://github.com/MeshedPoto">@MeshedPoto</a> · <a href="https://github.com/Lzy22301093">@Lzy22301093</a></div>
+  <div class="wrap">PaperRead · Licença MIT · <a href="https://github.com/YuriyLin/PaperRead">GitHub</a> · Artigo da demonstração: Rafailov et al., <i>Direct Preference Optimization</i> (<a href="https://arxiv.org/abs/2305.18290">arXiv:2305.18290</a>, CC BY 4.0)</div>
+  <div class="wrap">As capturas de tela utilizam uma biblioteca de demonstração. Destaques, notas e respostas de IA são exemplos ilustrativos.</div>
+</footer>
+<script src="../site.js"></script>
+</body>
+</html>

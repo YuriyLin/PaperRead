@@ -5,10 +5,10 @@ const vm = require("node:vm");
 const { EventEmitter } = require("node:events");
 const { test } = require("node:test");
 
-async function desktop(platform = "darwin", lock = true, ready = true, argv = []) {
+async function desktop(platform = "darwin", lock = true, ready = true, argv = [], locale = "zh-CN") {
   const app = new EventEmitter();
   Object.assign(app, {
-    setPath() {}, getPath: () => "/tmp", getLocale: () => "zh-CN", isPackaged: true,
+    setPath() {}, getPath: () => "/tmp", getLocale: () => locale, isPackaged: true,
     requestSingleInstanceLock: () => lock, whenReady: () => Promise.resolve(), isReady: () => true,
     setAsDefaultProtocolClient(scheme) { this.protocol = scheme; },
     quit() { this.quitCalled = true; this.emit("before-quit", { preventDefault() {} }); },
@@ -265,3 +265,19 @@ test("preload reports a failed or rejected tab save to the main process", async 
   await listener();
   assert.equal(sent.at(-1)[1].ok, true);
 });
+
+test("startup loading screen supports pt-BR and preserves boolean backward compatibility", async () => {
+  const { loadingUrl } = require("../electron/startup-feedback.cjs");
+  const decode = (u) => decodeURIComponent(u.replace(/^data:text\/html;charset=utf-8,/, ""));
+  assert.match(decode(loadingUrl("pt-BR")), /<html lang="pt-BR">.*Abrindo o PaperRead.*Preparando sua biblioteca/s);
+  assert.match(decode(loadingUrl(true)), /<html lang="zh-TW">.*正在開啟 PaperRead/s);
+  assert.match(decode(loadingUrl(false)), /<html lang="en">.*Opening PaperRead/s);
+
+  const d = await desktop("win32", true, false, [], "pt-BR");
+  assert.match(decode(d.windows[0].url), /<html lang="pt-BR">.*Abrindo o PaperRead/s);
+  assert.equal(d.launches[0].options.env.EASYREAD_SYSTEM_LANG, "pt-BR");
+  d.launches[0].child.stdout.emit("data", "PaperRead 已啟動：http://127.0.0.1:9876\n");
+  await d.settled();
+  d.app.quit();
+});
+

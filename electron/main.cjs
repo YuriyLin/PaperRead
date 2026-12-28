@@ -23,7 +23,58 @@ app.setPath("userData", paperReadUserData);
 startup.mark(app, "electron-entry");
 
 // 桌面版自己的幾句報錯跟系統語言走（介面語言由後端決定，見 easyread/i18n.py）
-const isZh = () => true; // PaperRead desktop defaults to Traditional Chinese.
+function desktopLocale() {
+  const envLang = String(process.env.EASYREAD_LANG || "").trim().toLowerCase();
+  if (envLang === "pt-br" || envLang === "pt_br") return "pt-BR";
+  if (envLang === "en") return "en";
+  if (envLang === "zh-tw" || envLang === "zh") return "zh-TW";
+  const sys = String((app && typeof app.getLocale === "function" ? app.getLocale() : "") || "").trim().toLowerCase();
+  if (sys.startsWith("pt")) return "pt-BR";
+  if (sys.startsWith("en")) return "en";
+  return "zh-TW";
+}
+
+function desktopText(key, vars = {}) {
+  const lang = desktopLocale();
+  const table = {
+    backendNotFound: {
+      "pt-BR": `Não foi possível encontrar o backend empacotado do PaperRead: ${vars.executable}`,
+      en: `Bundled PaperRead backend not found: ${vars.executable}`,
+      "zh-TW": `找不到打包後的 PaperRead 後端：${vars.executable}`,
+    },
+    startupCancelled: {
+      "pt-BR": "Inicialização cancelada",
+      en: "Startup cancelled",
+      "zh-TW": "啟動已取消",
+    },
+    backendTimeout: {
+      "pt-BR": "Tempo limite excedido ao iniciar o backend do PaperRead. ",
+      en: "PaperRead backend timed out while starting. ",
+      "zh-TW": "PaperRead 後端啟動逾時。",
+    },
+    backendExited: {
+      "pt-BR": `O backend do PaperRead foi encerrado (code=${vars.code}, signal=${vars.signal}). `,
+      en: `PaperRead backend exited (code=${vars.code}, signal=${vars.signal}). `,
+      "zh-TW": `PaperRead 後端退出（code=${vars.code}, signal=${vars.signal}）。`,
+    },
+    shutdownTimeout: {
+      "pt-BR": "Tempo limite excedido ao encerrar o backend. Tente novamente mais tarde.",
+      en: "Backend shutdown timed out. Try again later.",
+      "zh-TW": "後端關閉逾時，請稍後重試",
+    },
+    notExited: {
+      "pt-BR": "O backend ainda não foi encerrado. Tente novamente mais tarde.",
+      en: "The backend has not exited yet. Try again later.",
+      "zh-TW": "後端尚未退出，請稍後重試",
+    },
+    startupFailedTitle: {
+      "pt-BR": "Falha ao iniciar o PaperRead",
+      en: "PaperRead failed to start",
+      "zh-TW": "PaperRead 啟動失敗",
+    },
+  };
+  return table[key][lang] || table[key]["zh-TW"];
+}
 let backend;
 let mainWindow;
 let backendReady;
@@ -48,7 +99,7 @@ function backendCommand() {
   if (app.isPackaged) {
     const executable = packagedBackend();
     if (!fs.existsSync(executable)) {
-      throw new Error(isZh() ? `找不到打包後的 PaperRead 後端：${executable}` : `Bundled PaperRead backend not found: ${executable}`);
+      throw new Error(desktopText("backendNotFound", { executable }));
     }
     return { command: executable, args: ["serve", "--port", "0"], cwd: os.homedir() };
   }
@@ -73,7 +124,7 @@ function startBackend() {
   startup.mark(app, "shell-path-start");
   const shellPath = await startup.loginShellPath(process.platform);
   startup.mark(app, "shell-path-ready");
-  if (quitting) throw new Error(isZh() ? "啟動已取消" : "Startup cancelled");
+  if (quitting) throw new Error(desktopText("startupCancelled"));
   if (shellPath) {
     env.PATH = [...new Set([...shellPath.split(":"), ...(env.PATH || "").split(":")].filter(Boolean))].join(":");
   }
@@ -88,7 +139,7 @@ function startBackend() {
     const spawned = Date.now();
     // Same folder as HOME in easyread/config.py
     const home = env.EASYREAD_HOME || (app.isPackaged ? path.join(os.homedir(), "PaperRead") : projectRoot());
-    const failure = message => new Error(message + output.slice(-500) + startup.logTail(home, spawned, isZh()));
+    const failure = message => new Error(message + output.slice(-500) + startup.logTail(home, spawned, desktopLocale()));
     const finish = (fn, value) => {
       if (settled) return;
       settled = true;
@@ -96,7 +147,7 @@ function startBackend() {
       fn(value);
     };
     const timer = setTimeout(() => {
-      finish(reject, failure(isZh() ? "PaperRead 後端啟動逾時。" : "PaperRead backend timed out while starting. "));
+      finish(reject, failure(desktopText("backendTimeout")));
       stopBackend();
     }, 120000);  // a slow disk or a virus scan of the unpacked backend can take over 30 seconds
 
@@ -117,7 +168,7 @@ function startBackend() {
     });
     backend.once("error", (error) => finish(reject, error));
     backend.once("exit", (code, signal) => {
-      if (!settled) finish(reject, failure(isZh() ? `PaperRead 後端退出（code=${code}, signal=${signal}）。` : `PaperRead backend exited (code=${code}, signal=${signal}). `));
+      if (!settled) finish(reject, failure(desktopText("backendExited", { code, signal })));
       backend = undefined;
       backendReady = undefined;
       backendUrl = undefined;
@@ -145,7 +196,7 @@ function backendJson(endpoint, token) {
         } catch (error) { reject(error); }
       });
     });
-    req.setTimeout(8000, () => req.destroy(new Error(isZh() ? "後端關閉逾時，請稍後重試" : "Backend shutdown timed out. Try again later.")));
+    req.setTimeout(8000, () => req.destroy(new Error(desktopText("shutdownTimeout"))));
     req.on("error", reject);
     req.end(token ? "{}" : undefined);
   });
@@ -159,7 +210,7 @@ async function stopBackendGracefully() {
   // 後端清掉佔用標記、關閉 HTTP 服務後才啟動新程式。
   if (backend !== child) return;
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { child.removeListener("exit", exited); reject(new Error(isZh() ? "後端尚未退出，請稍後重試" : "The backend has not exited yet. Try again later.")); }, 8000);
+    const timer = setTimeout(() => { child.removeListener("exit", exited); reject(new Error(desktopText("notExited"))); }, 8000);
     function exited() { clearTimeout(timer); resolve(); }
     child.once("exit", exited);
   });
@@ -441,7 +492,7 @@ async function createWindow() {
   });
   mainWindow.on("closed", () => { mainWindow = undefined; });
   try {
-    await openingWindow.loadURL(startup.loadingUrl(isZh()));
+    await openingWindow.loadURL(startup.loadingUrl(desktopLocale()));
     if (mainWindow !== openingWindow || quitting) return;
     if (state.maximized) openingWindow.maximize();
     openingWindow.show();
@@ -455,7 +506,7 @@ async function createWindow() {
   } catch (error) {
     if (mainWindow !== openingWindow || quitting) return;
     startup.mark(app, "startup-failed");
-    dialog.showErrorBox(isZh() ? "PaperRead 啟動失敗" : "PaperRead failed to start", error.message);
+    dialog.showErrorBox(desktopText("startupFailedTitle"), error.message);
     app.quit();
   } finally {
     windowOpening = false;

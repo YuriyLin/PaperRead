@@ -88,7 +88,8 @@
       "artifactName": "PaperRead-Setup-${version}.exe",
       "installerLanguages": [
         "zh_TW",
-        "en_US"
+        "en_US",
+        "pt_BR"
       ],
       "language": "1028"
     },
