@@ -1,6 +1,7 @@
 """Technical deep audit / X-Ray analysis for library papers."""
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -8,9 +9,12 @@ from typing import Any
 from .. import chat_models, config, engines, headings, usage
 from ..i18n import tr
 from ..store import write_json_atomic
-from . import tasks, obsidian_export
+from . import quotes, tasks, obsidian_export
 
 MAX_TEXT_CHARS = 48000
+MAX_CLAIMS = 6
+VERDICTS = {"supported": "充分支持", "partial": "部分支持", "leap": "存在推論跳躍"}  # i18n-ok: translated where shown
+_CLAIMS_BLOCK = re.compile(r"\n*(?:^[ \t]*(?:-{3,}|#{1,6}[^\n]*)[ \t]*\n+)*^[ \t]*(?:```(?:json)?[ \t]*\n?)?\s*\{\s*\"claims\"[\s\S]*\Z", re.M)
 
 
 def _safe_report(report, phase: str, done: int, total: int, message: str, **kwargs):
@@ -47,7 +51,7 @@ def build_audit_prompt(meta: dict | None, text: str = "", focus: str = "") -> st
 
 ## 1. 核心假說與實證對齊
 - 精確提煉作者在摘要與引言中提出的 1~3 項核心假說（Core Claims）與方法創新點。
-- 逐一對照正文論證與實驗結果，評估每項主張的實證支援強度（「充分支援」、「部分支援」或「存在推論跳躍」）。
+- 逐一對照正文論證與實驗結果，評估每項主張的實證支持強度（「充分支持」、「部分支持」或「存在推論跳躍」）。
 - 指出作者是否有論述過於寬泛、宣傳性評價或未經直接實驗檢驗之處。
 
 ## 2. 消融實驗審計 (Ablation Audit)
@@ -72,7 +76,63 @@ def build_audit_prompt(meta: dict | None, text: str = "", focus: str = "") -> st
     prompt = base + (f"\n\n【論文全文內容】\n{text}" if text else "")
     if focus.strip():
         prompt += f"\n\n【讀者特別關注的審查重點】\n讀者提出了本次剖析的特別焦點：{focus.strip()}\n請在完成上述 5 大維度分析的同時，在文末增加「## 6. 特別焦點深度回應」，專門針對讀者的焦點進行深度剖析。"
-    return prompt
+    return prompt + _claims_instruction(lang_rule)
+
+
+def _claims_instruction(lang_rule: str) -> str:
+    return (
+        "\n\n【最後輸出：主張與證據】\n"  # i18n-ok: model prompt
+        "整份報告寫完後，在最末尾輸出一個 ```json 程式碼區塊，之後不要再寫任何文字。內容是作者的 2～5 項核心主張，格式：\n"  # i18n-ok: model prompt
+        '{"claims":[{"claim":"…","verdict":"supported","reason":"…","evidence":[{"block_id":"p3-2","quote":"…"}]}]}\n'
+        "- claim：作者聲稱的事，一句話；reason：為什麼這樣判定，一句話。語言規則同報告："  # i18n-ok: model prompt
+        f"{lang_rule.split('. ', 1)[-1]}\n"
+        "- verdict：supported（實驗或推導直接支持）、partial（只支持一部分或條件有限）、leap（證據不足以推出結論）三選一。\n"  # i18n-ok: model prompt
+        "- evidence：1～3 筆。quote 必須從上方論文全文逐字照抄一句（保留原文語言與數字），不翻譯、不改寫、不用省略號；block_id 填該段開頭方括號內的編號。"  # i18n-ok: model prompt
+        "系統會逐句比對，找不到的會標成待核對；真的沒有原文依據就給空陣列，不要編造。\n"  # i18n-ok: model prompt
+        "- JSON 字串裡的反斜線要寫成兩個。"  # i18n-ok: model prompt
+    )
+
+
+def _text(value, limit: int) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip()[:limit]
+
+
+def split_claims(answer: str) -> tuple[str, list[dict]]:
+    """Take the claim list off the end of the report. A report without a readable list is still a report."""
+    found = _CLAIMS_BLOCK.search(answer)
+    if not found:
+        return answer.strip(), []
+    markdown = answer[:found.start()].strip()
+    try:
+        raw = engines.parse_json(found.group(0))
+    except engines.EngineError:
+        return markdown, []
+    claims = []
+    for row in raw.get("claims") if isinstance(raw, dict) and isinstance(raw.get("claims"), list) else []:
+        claim = _text(row.get("claim"), 300) if isinstance(row, dict) else ""
+        if not claim or row.get("verdict") not in VERDICTS:
+            continue
+        evidence = [{"block_id": _text(e.get("block_id"), 80), "quote": _text(e.get("quote"), quotes.MAX_QUOTE)}
+                    for e in (row.get("evidence") if isinstance(row.get("evidence"), list) else []) if isinstance(e, dict)]
+        claims.append({"claim": claim, "verdict": row["verdict"], "reason": _text(row.get("reason"), 400),
+                       "evidence": [e for e in evidence if e["quote"]][:3]})
+    return markdown, claims[:MAX_CLAIMS]
+
+
+def _claims_markdown(claims: list[dict]) -> str:
+    lines = ["## " + tr("主張與證據"), ""]
+    for number, claim in enumerate(claims, 1):
+        lines.append(f"{number}. **{claim['claim']}** — {tr(VERDICTS[claim['verdict']])}")
+        if claim["reason"]:
+            lines.append(f"   {claim['reason']}")
+        for item in claim["evidence"]:
+            where = tr("第 {page} 頁", page=item["page"]) if item.get("page") else ""
+            note = tr("引句待核對") if item["check"] in (quotes.MISSING, quotes.NO_QUOTE) else ""
+            lines += ["", f"   > {item['quote']}" + "".join(f" ({x})" for x in (where, note) if x)]
+        if not claim["evidence"]:
+            lines += ["", "   > " + tr("沒有附上原文依據")]
+        lines.append("")
+    return "\n".join(lines).strip()
 
 
 AUDIT_PROMPT_SYSTEM = build_audit_prompt({"target": "zh-TW"})
@@ -248,9 +308,16 @@ def get_report(ws) -> dict | None:
     if not ws:
         return None
     rep = ws.load("report")
-    if rep and isinstance(rep, dict) and rep.get("markdown"):
+    if not (rep and isinstance(rep, dict) and rep.get("markdown")):
+        return None
+    claims = [c for c in rep.get("claims") or [] if isinstance(c, dict) and c.get("verdict") in VERDICTS]
+    if not claims:
         return rep
-    return None
+    passages = quotes.passages(ws)  # compared on every read: the paper may have been translated again since
+    claims = [{**c, "evidence": passages.check(c.get("evidence"))} for c in claims]
+    title = re.match(r"\s*# [^\n]*\n+", rep["markdown"])  # the report's own title stays on top
+    head, rest = (title.group(0).strip() + "\n\n", rep["markdown"][title.end():]) if title else ("", rep["markdown"])
+    return {**rep, "claims": claims, "full_markdown": head + _claims_markdown(claims) + "\n\n" + rest}
 
 
 def list_reports(lib) -> list[dict]:
@@ -329,7 +396,7 @@ def start_deep_analysis_task(app, pid: str, model: str = "", focus: str = "") ->
 
         prompt = build_audit_prompt(meta, text, focus)
 
-        answer = engines.run(engines.for_translation(model_cfg), prompt, app.lib.root, [], cancel, meter).strip()
+        answer, claims = split_claims(engines.run(engines.for_translation(model_cfg), prompt, app.lib.root, [], cancel, meter))
 
         _safe_report(report, "save", 3, 4, tr("正在儲存深度剖析報告…"),
                      stage_label=tr("產生剖析報告"),
@@ -346,6 +413,8 @@ def start_deep_analysis_task(app, pid: str, model: str = "", focus: str = "") ->
             "focus": focus,
             "markdown": answer,
         }
+        if claims:
+            result_data["claims"] = claims
         write_json_atomic(ws.root / "report.json", result_data)
 
         _safe_report(report, "done", 4, 4, tr("深度剖析報告已完成！"),
@@ -380,7 +449,7 @@ def export_to_obsidian(ws, report_data: dict) -> dict:
     markdown = str(report_data.get("markdown") or "").strip()
     if not markdown:
         saved = get_report(ws)
-        markdown = (saved or {}).get("markdown") or ""
+        markdown = (saved or {}).get("full_markdown") or (saved or {}).get("markdown") or ""
     if not markdown:
         raise ValueError(tr("目前尚無可匯出的深度剖析報告"))
     stem = obsidian_export._safe_title(meta.get("title_en") or meta.get("title_zh") or ws.id, "Paper")

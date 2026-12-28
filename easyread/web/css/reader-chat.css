@@ -214,7 +214,11 @@ body.ch-open #chatpanel { transform: none; }
 .ch-menu.ch-style-menu { min-width: 0; width: 174px; box-sizing: border-box; }
 .ch-style-menu button { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; font-size: 13px; }
 .ch-style-menu button[aria-pressed=true] { color: var(--accent); }
-#chatTemplateDialog { width: min(460px, calc(100vw - 24px)); padding: 18px 20px; }
+#chatTemplateDialog {
+  width: min(460px, calc(100vw - 24px)); padding: 18px 20px;
+  border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); color: var(--ink);
+}
+#chatTemplateDialog::backdrop { background: rgba(25, 24, 22, .35); }
 #chatTemplateDialog header, #chatTemplateDialog .template-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 #chatTemplateDialog h2 { margin: 0; font: 600 16px var(--ui); }
 #chatTemplateDialog [data-close] { margin-left: auto; }

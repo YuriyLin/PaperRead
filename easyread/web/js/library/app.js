@@ -104,7 +104,12 @@
     }
   };
   function apply(d, cached = false) {
-    const changed = cached || L.loadStatus !== "ready" ||
+    // Newest first; only the latest quick look of a paper counts
+    const looks = {};
+    if (!cached) for (const j of d.jobs || []) if (j.kind === "overview" && !looks[j.pid]) looks[j.pid] = { id: j.id, state: j.state, message: j.message, cancelling: !!j.cancelling };
+    const looksChanged = JSON.stringify(looks) !== JSON.stringify(L.overviewJobs || {});
+    L.overviewJobs = looks;
+    const changed = cached || looksChanged || L.loadStatus !== "ready" ||
       JSON.stringify([L.items, L.engine, L.engineLabel, L.firstRun, L.version, L.trashCount, L.statuses]) !==
       JSON.stringify([d.items, d.engine, d.engine_label, d.first_run, d.version, d.trash || 0, d.research_statuses || []]);
     L.lastData = d;
@@ -129,7 +134,8 @@
 
   function schedule() {
     clearTimeout(pollT);
-    const busy = L.items.some((i) => i.job && ["queued", "running"].includes(i.job.state));
+    const busy = L.items.some((i) => i.job && ["queued", "running"].includes(i.job.state)) ||
+      Object.values(L.overviewJobs || {}).some((j) => ["queued", "running"].includes(j.state));
     pollT = setTimeout(() => L.load(), busy ? 2500 : 15000);
   }
 
@@ -155,6 +161,8 @@
     if (i.archived) return '<span class="pill archived">' + PR.t("已封存") + "</span>" + basePill;
     return basePill;
   }
+  L.look = (i) => (L.overviewJobs || {})[i.id] || {};
+  L.looking = (i) => ["queued", "running"].includes(L.look(i).state);
   L.jobLine = function (i) {
     if (i.load_error) return '<span class="stat err">' + PR.t("資料檔案無法讀取") + "</span>";
     const j = i.job;
@@ -164,6 +172,10 @@
       const msg = PR.formatJobMessage ? PR.formatJobMessage(j) : (j.state === "queued" ? PR.t("排隊中") : (j.message || PR.t("處理中")));
       return '<span class="stat job"><span class="spin"></span>' + PR.esc(msg) + pct + "</span>";
     }
+    const look = L.look(i);
+    if (look.state === "queued") return '<span class="stat">' + PR.t("速覽排隊中…") + "</span>";
+    if (look.state === "running") return '<span class="stat job"><span class="spin"></span>' + (look.cancelling ? PR.t("正在取消") : PR.t("正在產生速覽")) + "</span>";
+    if (look.state === "error" && !i.overview && !i.done_pages) return '<span class="stat err" title="' + PR.esc(look.message) + '">' + PR.t("速覽沒有完成") + "</span>";
     if (j && j.state === "error") return '<span class="stat err">' + (j.read ? PR.t("整理原文出錯") : PR.t("翻譯出錯")) + "</span>";
     if (j && j.state === "partial") return '<span class="stat err">' + (j.boundary_failed?.length ? PR.esc(j.message || "") : j.read ? PR.t("{n} 頁整理失敗", { n: Object.keys(j.failed || {}).length }) : PR.t("{n} 頁翻譯失敗", { n: Object.keys(j.failed || {}).length })) + "</span>";
     const tr = i.done_pages - (i.en_pages || 0);
@@ -181,9 +193,11 @@
     const notes = i.notes + i.highlights ? '<span class="stat">' + PR.icon("note", "sm") + (i.notes + i.highlights) + (i.open_questions ? " · " + PR.t("{n} 問待答", { n: i.open_questions }) : "") + "</span>" : "";
     const prog = i.progress ? '<div class="meter" title="' + PR.t("閱讀進度 {p}%", { p: Math.round(i.progress * 100) }) + '"><i style="width:' + Math.round(i.progress * 100) + '%"></i></div>' : "";
     const picked = L.picked.has(i.id);
+    // Not translated yet: one line on what it is about, so a batch can be sorted without opening each paper
+    const look = !i.done_pages && i.overview ? '<div class="t-look">' + (PR.md ? PR.md(i.overview.about) : PR.esc(i.overview.about)) + "</div>" : "";
     return '<div class="row' + (L.selected === i.id ? " on" : "") + (picked ? " picked" : "") + '" data-id="' + i.id + '" role="option" draggable="true"' + (L.picking ? ' aria-selected="' + picked + '"' : "") + ">" +
       '<span class="pick" data-pick title="' + PR.t("勾選（批次操作）") + '">' + PR.icon("check", "sm") + "</span>" + thumb +
-      '<div><div class="t1">' + (i.starred ? '<span class="star">' + PR.icon("star") + "</span>" : "") + "<span>" + (PR.titleHtml ? PR.titleHtml(title) : PR.esc(title)) + "</span></div>" + sub +
+      '<div><div class="t1">' + (i.starred ? '<span class="star">' + PR.icon("star") + "</span>" : "") + "<span>" + (PR.titleHtml ? PR.titleHtml(title) : PR.esc(title)) + "</span></div>" + sub + look +
       '<div class="t3">' + bits.map((b) => "<span>" + PR.esc(String(b)) + "</span>").join("<span>·</span>") + tags + "</div></div>" +
       '<div class="side-info">' + statusPill(i) + prog + L.jobLine(i) + notes + "</div></div>";
   }
@@ -327,7 +341,7 @@
     else if (e.ctrlKey || e.metaKey || e.altKey) return;
     else if (e.key === "ArrowDown" || e.key === "j") { e.preventDefault(); const r = rows[Math.min(rows.length - 1, idx + 1)]; if (r) { L.select(r.dataset.id); r.scrollIntoView({ block: "nearest" }); } }
     else if (e.key === "ArrowUp" || e.key === "k") { e.preventDefault(); const r = rows[Math.max(0, idx - 1)]; if (r) { L.select(r.dataset.id); r.scrollIntoView({ block: "nearest" }); } }
-    else if (e.key === "Enter" && L.selected) L.openReader(L.selected);
+    else if (e.key === "Enter" && L.selected && !e.target.closest("button, a, summary")) L.openReader(L.selected);
     else if (e.key === "Escape") L.select(null);
     else if (e.key === "s" && L.selected) { const it = L.byId(L.selected); L.patch(it.id, { starred: !it.starred }); }
   });

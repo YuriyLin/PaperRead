@@ -14,6 +14,7 @@ PaperRead 的核心資料結構以檔案與標準 SQLite 為核心，兼顧單�
 | `discussion.json` | 引擎寫入 | 保存於頁邊的 AI 解釋、問答與即時追問記錄 |
 | `reader.json` | 使用者寫入 | 讀者劃線、邊注、智慧標註、手寫筆跡（Ink）、圖章貼紙、全文心得與閱讀進度 |
 | `report.json` | 引擎寫入 | 論文深度技術剖析（五維技術審查報告） |
+| `overview.json` | 引擎寫入 | 速覽：只依前幾頁整理的 `about`、`problem`、`approach`、`finding`、`audience`，`pages` 為讀取的頁數，`0` 表示只依摘要整理 |
 | `symbols.json` | 引擎寫入 | 公式透視的符號說明與公式拆解；`inferred` 表示論文沒有明說、由模型推測；同一個 `key` 可有多筆，各自從 `anchor` 段落開始適用 |
 | `layout.json` | 系統生成 | PDF 字元座標與區塊歸一化邊界框（Bounding Box），供原頁燈箱高亮 |
 | `item.json` | 系統/使用者 | 閱讀狀態、星標、自定義分類標籤與中繼資料覆蓋 |
@@ -150,12 +151,22 @@ PaperRead 的核心資料結構以檔案與標準 SQLite 為核心，兼顧單�
   "schema": 1,
   "paper_id": "a1b2c3d4e5f6",
   "markdown": "## 1. 核心主張與證據對照\n...\n## 2. 消融實驗審查 (Ablation Audit)\n...\n## 3. 關鍵公式拆解與數值示範 (Formula & Toy Example)\n...\n## 4. 基準線公平性與數據審查\n...\n## 5. 局限性、邊界與盲點\n...",
+  "claims": [
+    {
+      "claim": "作者聲稱的事",
+      "verdict": "supported | partial | leap",
+      "reason": "判定理由",
+      "evidence": [{ "block_id": "p3-2", "quote": "逐字照抄的原文" }]
+    }
+  ],
   "focus": "重點檢視 Transformer 注意力層的計算量瓶頸",
   "model": "claude-3-7-sonnet",
   "created_at": "2026-10-31T10:00:00Z",
   "updated_at": "2026-10-31T10:00:00Z"
 }
 ```
+
+`claims` 可能不存在（舊報告，或模型沒有回傳可讀的清單）。讀取報告時，每筆 `evidence` 會與目前的原文比對，並加上 `check`（`found`、`missing`、`none`）與 `page`；這兩個欄位不寫入檔案。文獻矩陣的 `evidence` 也以同樣方式比對；讀者看過原文並標為已確認的項目會儲存 `confirmed: true`，讀取時 `check` 為 `confirmed`，重新抽取後即清除。
 
 ---
 

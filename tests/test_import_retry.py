@@ -53,4 +53,26 @@ class ImportRetryTest(unittest.TestCase):
                 self.assertEqual(result["queued"], expected)
                 self.assertEqual(handler.app.jobs.enqueue.call_count, int(expected))
                 if expected:
-                    handler.app.jobs.enqueue.assert_called_with(self.ws, translate_after=False, scope="range:1-1", read=False, model="")
+                    handler.app.jobs.enqueue.assert_called_with(self.ws, translate_after=False, scope="range:1-1", read=False, model="", overview=False)
+
+    def test_quick_look_is_made_for_a_paper_already_in_the_library(self):
+        handler = object.__new__(Handler)
+        handler.app = types.SimpleNamespace(jobs=Mock())
+        handler._json = lambda code, obj: obj
+        paper = self.ws.load("paper")
+        paper["meta"]["pages"] = [{"n": 1}]
+        write_json_atomic(self.ws.paper_path, paper)
+        write_json_atomic(self.ws.root / "job.json", {"state": "done"})
+
+        def ask(engine="codex", translate=False):
+            handler.app.jobs.reset_mock()
+            with patch("easyread.server.config.load", return_value={"engine": engine}):
+                result = handler._import_result(self.ws, False, translate, "all", overview=True)
+            handler.app.jobs.enqueue.assert_not_called()
+            self.assertEqual(handler.app.jobs.submit_small.call_count, int(bool(result.get("overview"))))
+            return bool(result.get("overview"))
+        self.assertTrue(ask())
+        self.assertFalse(ask(engine="none"))
+        self.assertFalse(ask(translate=True))
+        write_json_atomic(self.ws.root / "overview.json", {"about": "x"})
+        self.assertFalse(ask())

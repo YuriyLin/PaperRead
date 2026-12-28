@@ -140,6 +140,12 @@
     return { num: Number.MAX_SAFE_INTEGER, str: text };
   }
 
+  // The server looks every quote up in the paper; a quote it could not find must not look confirmed.
+  const unchecked = (ev) => ev?.check === "missing" || ev?.check === "none";
+  const uncheckedTip = (list) => (list.some((ev) => ev?.check === "missing")
+    ? PR.t("這句引文在論文原文中找不到，可能被改寫過，請前往原文確認。")
+    : PR.t("這處證據沒有附上引句，請前往原文確認。"));
+
   function renderInlineCites(pid, refs) {
     const list = Array.isArray(refs) ? refs : [];
     if (!list.length) return "";
@@ -151,13 +157,14 @@
       const key = pg ? "p:" + pg : "b:" + ev.block_id;
       let group = pageMap.get(key);
       if (!group) {
-        group = { page: pg, firstBid: ev.block_id, bids: [], quotes: [] };
+        group = { page: pg, firstBid: ev.block_id, bids: [], quotes: [], unchecked: [] };
         pageMap.set(key, group);
         byPage.push(group);
       }
       if (!group.bids.includes(ev.block_id)) group.bids.push(ev.block_id);
       const qt = String(ev.quote || "").replace(/\s+/g, " ").trim();
       if (qt && !group.quotes.includes(qt)) group.quotes.push(qt);
+      if (unchecked(ev)) group.unchecked.push(ev);
     }
     if (!byPage.length) return "";
     byPage.sort((a, b) => {
@@ -167,13 +174,14 @@
     });
     return '<span class="rw-m-cites">' + byPage.map((g) => {
       const label = g.page
-        ? "[p." + g.page + (g.bids.length > 1 ? " (" + g.bids.length + ")" : "") + "]"
-        : "[#" + g.firstBid + "]";
-      const href = "/read/" + encodeURIComponent(pid) + "#b-" + encodeURIComponent(g.firstBid);
+        ? "[p." + g.page + (g.bids.length > 1 ? " (" + g.bids.length + ")" : "") + (g.unchecked.length ? " ?" : "") + "]"
+        : "[#" + g.firstBid + (g.unchecked.length ? " ?" : "") + "]";
+      const href = "/read/" + encodeURIComponent(pid) + "#b-" + encodeURIComponent(g.unchecked[0]?.block_id || g.firstBid);
       const head = (g.page ? "p." + g.page + " · " : "") + g.bids.join(", ");
       const quoteText = g.quotes.slice(0, 2).join(" / ") || PR.t("點選前往原文段落");
-      return '<a class="rw-m-cite" href="' + escAttr(href) + '">' + esc(label) +
-        '<span class="rw-m-cite-tip" role="tooltip"><strong>' + esc(head) + "</strong><span>" + esc(quoteText) + "</span></span></a>";
+      return '<a class="rw-m-cite' + (g.unchecked.length ? " is-unchecked" : "") + '" href="' + escAttr(href) + '">' + esc(label) +
+        '<span class="rw-m-cite-tip" role="tooltip"><strong>' + esc(head) + "</strong><span>" + esc(quoteText) + "</span>" +
+        (g.unchecked.length ? '<em>' + esc(uncheckedTip(g.unchecked)) + "</em>" : "") + "</span></a>";
     }).join("") + "</span>";
   }
 
@@ -190,6 +198,7 @@
     let fillableCount = 0;
     let filledEditable = 0;
     let verifiedEditable = 0;
+    let uncheckedCells = 0;
     for (const pid of pids) {
       const pCells = cells[pid] || {};
       const missing = isPaperMissing(pid);
@@ -202,6 +211,7 @@
         if (c.status === "filled" && !c.edited_by_user) {
           filledEditable++;
           if ((c.evidence || []).length > 0) verifiedEditable++;
+          if (!missing && (c.evidence || []).some(unchecked)) uncheckedCells++;
         }
       }
     }
@@ -214,6 +224,7 @@
       filledEditable,
       verifiedEditable,
       unverifiedCount: Math.max(0, filledEditable - verifiedEditable),
+      uncheckedCells,
     };
   }
 
@@ -668,12 +679,17 @@
         let footStatus = '<span class="rw-m-foot-st"></span>';
         if (cell.edited_by_user) {
           footStatus = '<span class="rw-m-foot-st is-locked" title="' + escAttr(PR.t("已手動編輯鎖定，背景補格不會覆寫")) + '">' + mxIcon("lock") + "<span>" + PR.t("手動編修 · 已鎖定") + "</span></span>";
+        } else if (status === "filled" && evList.some(unchecked)) {
+          footStatus = '<span class="rw-m-foot-st is-warn" title="' + escAttr(uncheckedTip(evList.filter(unchecked))) + '">' + mxIcon("warn") + "<span>" + PR.t("{n} 處引句待核對", { n: evList.filter(unchecked).length }) + "</span></span>";
+        } else if (status === "filled" && !missing && evList.some((ev) => ev?.check === "confirmed")) {
+          footStatus = '<span class="rw-m-foot-st is-verified">' + mxIcon("check") + "<span>" + PR.t("{n} 處證據 · 已由你確認", { n: evList.length }) + "</span></span>";
         } else if (status === "filled" && evList.length > 0) {
           const uniquePages = new Set(evList.map((e) => (e && e.page != null && e.page !== "" ? String(e.page).trim() : "")).filter(Boolean));
           const evLabel = uniquePages.size > 0 && uniquePages.size !== evList.length
             ? PR.t("{n} 處段落 · {pages} 頁", { n: evList.length, pages: uniquePages.size })
             : PR.t("{n} 處證據已核對", { n: evList.length });
-          footStatus = '<span class="rw-m-foot-st is-verified">' + mxIcon("check") + "<span>" + evLabel + "</span></span>";
+          // A paper that left the library cannot be compared any more, so it gets no check mark
+          footStatus = '<span class="rw-m-foot-st' + (missing ? "" : " is-verified") + '">' + (missing ? "" : mxIcon("check")) + "<span>" + evLabel + "</span></span>";
         } else if (status === "filled") {
           footStatus = '<span class="rw-m-foot-st">' + PR.t("尚未附證據") + "</span>";
         } else if (status === "not_reported") {
@@ -689,12 +705,16 @@
         const reExtractBtn = !missing && !cell.edited_by_user && status !== "running" && !isCellEmpty(cell)
           ? '<button type="button" class="rw-m-cellbtn" data-action="matrix-fill-cell" data-paper-id="' + escAttr(pid) + '" data-col-id="' + escAttr(cid) + '" data-force="1" data-tip="' + escAttr(reExtractTip) + '" aria-label="' + escAttr(reExtractTip) + '">' + mxIcon("refresh") + "</button>"
           : "";
+        const pending = status === "filled" && !cell.edited_by_user && !missing && evList.some(unchecked);
+        const confirmBtn = pending
+          ? '<button type="button" class="rw-m-inline-btn" data-action="matrix-confirm-quotes" data-paper-id="' + escAttr(pid) + '" data-col-id="' + escAttr(cid) + '" title="' + escAttr(PR.t("我已看過原文，標為已確認")) + '">' + PR.t("標為已確認") + "</button>"
+          : "";
         const editBtn = '<button type="button" class="rw-m-cellbtn" data-action="matrix-edit-cell" data-paper-id="' + escAttr(pid) + '" data-col-id="' + escAttr(cid) + '" data-tip="' + escAttr(editTip) + '" aria-label="' + escAttr(editTip) + '">' + mxIcon("edit") + "</button>";
 
-        return '<td class="' + cls + '" data-paper-id="' + escAttr(pid) + '" data-col-id="' + escAttr(cid) + '">' +
+        return '<td class="' + cls + '"' + (pending ? " data-unchecked" : "") + ' data-paper-id="' + escAttr(pid) + '" data-col-id="' + escAttr(cid) + '">' +
           '<div class="rw-m-cell-inner">' +
           '<div class="rw-m-cell-body">' + bodyHtml + "</div>" +
-          '<div class="rw-m-foot">' + footStatus + '<span class="rw-m-foot-acts">' + reExtractBtn + editBtn + "</span></div>" +
+          '<div class="rw-m-foot">' + footStatus + '<span class="rw-m-foot-acts">' + confirmBtn + reExtractBtn + editBtn + "</span></div>" +
           "</div></td>";
       }).join("");
 
@@ -786,17 +806,19 @@
 
     const verifiedLabel = stats.filledEditable === 0 && stats.emptyCount === stats.totalCells
       ? PR.t("尚未開始抽取")
-      : stats.unverifiedCount === 0
-        ? PR.t("證據均已核對")
-        : PR.t("待補充證據 {n} 格", { n: stats.unverifiedCount });
+      : stats.uncheckedCells > 0
+        ? PR.t("引句待核對 {n} 格", { n: stats.uncheckedCells })
+        : stats.unverifiedCount === 0
+          ? PR.t("證據均已核對")
+          : PR.t("待補充證據 {n} 格", { n: stats.unverifiedCount });
 
     const summaryStrip = '<div class="rw-matrix-summary">' +
       esc(PR.t("{papers} 篇論文 · {dims} 個維度 · 尚有 {empty} 個空白格 · {verified}", {
         papers: stats.paperCount,
         dims: stats.colCount,
         empty: stats.emptyCount,
-        verified: verifiedLabel,
-      })) +
+        verified: stats.uncheckedCells > 0 ? "\u0001" : verifiedLabel,
+      })).replace("\u0001", () => '<button type="button" class="rw-m-inline-btn is-warn" data-action="matrix-next-unchecked" title="' + escAttr(PR.t("前往下一個待核對的格子")) + '">' + mxIcon("warn") + "<span>" + esc(verifiedLabel) + "</span></button>") +
       "</div>";
 
     return '<div class="rw-matrix-bar">' +
@@ -1130,6 +1152,30 @@
     });
   }
 
+  let lastUnchecked = "";
+  function nextUnchecked() {
+    const list = [...document.querySelectorAll(".rw-m-cell[data-unchecked]")];
+    if (!list.length) return;
+    const key = (td) => td.dataset.paperId + "/" + td.dataset.colId;
+    const td = list[(list.findIndex((el) => key(el) === lastUnchecked) + 1) % list.length];
+    lastUnchecked = key(td);
+    document.querySelector(".rw-m-cell.is-target")?.classList.remove("is-target");
+    td.classList.add("is-target");
+    td.scrollIntoView({ block: "center", inline: "nearest" });
+    td.querySelector(".rw-m-cite.is-unchecked")?.focus({ preventScroll: true });
+  }
+
+  async function confirmQuotes(paperId, columnId, on, button) {
+    const mid = MS.activeId;
+    await once("confirm:" + paperId + ":" + columnId, button, async () => {
+      const res = await post(matrixUrl(mid, "/cells"), { paper_id: paperId, column_id: columnId, confirm_quotes: on });
+      if (MS.activeId === mid) applyMatrix(res.matrix);
+      rerender();
+      focusCell(paperId, columnId);
+      if (on) toast(PR.t("已標為由你確認；重新抽取後會再核對一次。"), { label: PR.t("復原"), fn: () => confirmQuotes(paperId, columnId, false).catch((err) => toast(err.message)) }, 6000);
+    });
+  }
+
   async function unlockCell(button) {
     const edit = MS.editingCell;
     if (!edit) return;
@@ -1308,6 +1354,12 @@
         return true;
       case "matrix-cell-save":
         await saveCell(b);
+        return true;
+      case "matrix-next-unchecked":
+        nextUnchecked();
+        return true;
+      case "matrix-confirm-quotes":
+        await confirmQuotes(b.dataset.paperId, b.dataset.colId, true, b);
         return true;
       case "matrix-cell-unlock":
         await unlockCell(b);

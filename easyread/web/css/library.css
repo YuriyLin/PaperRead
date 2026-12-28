@@ -67,6 +67,7 @@
 .row .t1 .star svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
 .row .t2 { font: italic 13.5px/1.5 var(--serif-en); color: var(--ink-2); margin-top: 1px; }
 .row .t2:not([lang="en"]), .detail .title-sub:not([lang="en"]) { font-style: normal; font-family: var(--serif-zh); }  /* 譯文標題放第二行時不要斜體 */
+.row .t-look { font-size: 13px; line-height: 1.6; color: var(--ink-2); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .row .t3 { font-size: 12.5px; color: var(--ink-3); margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 .row .t3 .chip { height: 20px; font-size: 11.5px; }
 .row .side-info { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; min-width: 120px; padding-top: 3px; }
@@ -109,6 +110,16 @@
 .abstract.open { max-height: none; }
 .abstract:not(.open)::after { content: ""; position: absolute; inset: auto 0 0 0; height: 3em; background: linear-gradient(transparent, var(--surface)); }
 .linkish { font-size: 12.5px; color: var(--accent); margin-top: 4px; }
+.overview-lead { margin: 0 0 10px; font-size: 14.5px; line-height: 1.7; color: var(--ink); overflow-wrap: anywhere; }
+.overview dl { margin: 0; }
+.overview dt { font: 600 12px/1.5 var(--ui); color: var(--ink-2); }
+.overview dd { margin: 1px 0 10px; font-size: 13.5px; line-height: 1.7; color: var(--ink); overflow-wrap: anywhere; }
+.overview .hint { margin: 0 0 8px; color: var(--ink-2); }
+.overview .err { margin: 0 0 8px; color: var(--danger); font-size: 12.5px; overflow-wrap: anywhere; }
+.overview .row2 { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.overview-run [aria-disabled="true"] { opacity: .55; cursor: default; }
+.overview-run { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--ink-2); }
+.overview-run .btn { margin-left: auto; }
 .jobbox { padding: 12px 14px; border-radius: 10px; background: var(--bg); font-size: 13px; color: var(--ink-2); }
 .jobbox .bar { height: 4px; border-radius: 2px; background: var(--rule); margin: 8px 0 10px; overflow: hidden; }
 .jobbox .bar i { display: block; height: 100%; background: var(--accent); transition: width .4s; }

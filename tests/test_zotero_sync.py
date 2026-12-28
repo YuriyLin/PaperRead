@@ -34,6 +34,7 @@ class ZoteroSyncTest(unittest.TestCase):
                 self.assertEqual(migration.status['state'], 'done')
             run()
             self.assertEqual(old_ws.load('item')['tags'], ['Personal'])
+            self.assertFalse(jobs.enqueue.call_args.kwargs['overview'])
             self.assertEqual(migration.status['imported'], 1)
             lib.trash(old_ws.id)
             with mock.patch('easyread.bulk.runner.read', return_value=(snap, str(root))):
@@ -52,7 +53,49 @@ class ZoteroSyncTest(unittest.TestCase):
             other = Library(root / 'other-library')
             other_migration = Migration(SimpleNamespace(lib=other, jobs=jobs))
             with mock.patch('easyread.bulk.runner.read', return_value=(snap, str(root))):
-                self.assertEqual(other_migration.sync_preview(str(root))['deleted'], [])
+                preview = other_migration.sync_preview(str(root))
+            self.assertEqual((preview['deleted'], preview['new']), ([], 2))
+
+    def test_quick_looks_are_only_asked_for_new_papers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entries = []
+            for name in ('old', 'new'):
+                pdf = root / f'{name}.pdf'; pdf.write_bytes(f'%PDF-1.4 {name}\n%%EOF'.encode())
+                entries.append(Entry(key=name, meta={'title_en': name}, pdf=pdf))
+            for sync in (True, False):
+                with self.subTest(sync=sync):
+                    jobs = SimpleNamespace(enqueue=mock.Mock())
+                    target = Library(root / f'library-{sync}')
+                    copy, _ = target.create_from_pdf(entries[0].pdf.read_bytes(), 'old.pdf')
+                    copy.update('paper', lambda paper: paper['meta'].update(pages=[{'n': 1}]))
+                    migration = Migration(SimpleNamespace(lib=target, jobs=jobs))
+                    migration._save_cats = mock.Mock()
+                    migration.status = {'state': 'running', 'existing': 0, 'imported': 0, 'done': 0, 'skipped': [], 'failed': []}
+                    migration._run(Snapshot(entries, []), True, False, sync=sync, lib=target, jobs=jobs, selected=set(), overview=True)
+                    self.assertEqual(migration.status['state'], 'done')
+                    jobs.enqueue.assert_called_once()
+                    self.assertTrue(jobs.enqueue.call_args.kwargs['overview'])
+                    self.assertNotEqual(jobs.enqueue.call_args.args[0].id, copy.id)
+
+    def test_sync_remembers_the_quick_look_choice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lib = Library(root / 'library')
+            (root / 'zotero.sqlite').write_bytes(b'')
+            token = hashlib.sha256(str(lib.root).encode('utf-8')).hexdigest()
+            app = SimpleNamespace(lib=lib, jobs=None)
+            saved = {'import': {'zotero_sync': {'path': str(root), 'overview': True}}}
+            with mock.patch.object(api.prefs, 'load', return_value=saved), mock.patch.object(api.prefs, 'save') as save, \
+                 mock.patch.object(Migration, 'sync_preview', return_value={}), mock.patch.object(Migration, 'start') as start:
+                api.post(app, '/api/zotero/sync-preview', {})
+                self.assertIs(save.call_args.args[0]['import']['zotero_sync']['overview'], True)
+                api.post(app, '/api/zotero/sync', {'library_token': token})
+                self.assertIs(start.call_args.kwargs['overview'], True)
+                api.post(app, '/api/zotero/sync', {'library_token': token, 'overview': False})
+                self.assertIs(start.call_args.kwargs['overview'], False)
+                api.post(app, '/api/migrate/start', {'path': str(root)})
+                self.assertIs(start.call_args.kwargs['overview'], False)
 
 
     def test_sync_api_guards_library_switch_and_saves_source(self):

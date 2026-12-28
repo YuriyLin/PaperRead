@@ -35,7 +35,8 @@ PaperRead 啟動時會將服務位址與 PID 寫入資料目錄下的 `.server.j
 |---|---|---|---|
 | GET | `/api/version` | 無 | 返回 `{"api": 1, "version": "1.5.2"}` |
 | GET | `/api/library` | 無 | 取得文獻庫清單（每篇的標題、作者、狀態、進度等）與寫入所需的 `token` |
-| POST | `/api/import` | `X-Token`，URL 帶 `?name=<檔名>&translate=0\|1` | 上傳 PDF 二進位資料匯入文獻庫，返回 `{"id", "new", "queued"}` |
+| POST | `/api/import` | `X-Token`，URL 帶 `?name=<檔名>&translate=0\|1&overview=0\|1` | 上傳 PDF 二進位資料匯入文獻庫，返回 `{"id", "new", "queued"}`；`overview=1` 且不翻譯時，匯入後會產生速覽；論文已在庫內但還沒有速覽與譯文時也會補上，並返回 `overview: true` |
+| POST | `/api/p/{id}/overview` | `X-Token`，可帶 `{"model"}` | 依前 2 頁產生速覽，返回小任務狀態；取消用 `/api/p/{id}/overview-cancel` 並帶 `{"job"}` |
 | GET | `/api/p/{id}/part/{name}` | `{name}` 為 `paper`、`reader`、`discussion`、`layout`、`job` | 讀取指定論文的分部 JSON 資料與版本雜湊 |
 | GET | `/read/{id}` | 可帶 `#<block_id>` 錨點 | 開啟雙語閱讀介面並定位至指定段落 |
 | GET | `/open` | `?id=<id>&block=<block_id>` 或 `?sha256=<sha256>&block=<block_id>` | 依識別碼或雜湊精確跳轉至指定論文段落 |

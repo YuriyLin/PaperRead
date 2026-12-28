@@ -1,4 +1,4 @@
-/* 文獻庫批次操作：勾幾篇論文，一次放進分類、移出目前分類、切換在讀 / 未讀 / 已讀、翻譯、匯出引用、移到回收桶。
+/* 文獻庫批次操作：勾幾篇論文，一次放進分類、移出目前分類、切換在讀 / 未讀 / 已讀、產生速覽、翻譯、匯出引用、移到回收桶。
    進入：點表頭「批次操作」，或點縮圖左上角的小方框，或 Ctrl/⌘ + 點論文，或 Ctrl/⌘ + A 全選。
    多選時：點論文 = 勾上 / 取消；Shift + 點 = 連選一段；Esc 或「完成」退出；勾著的論文可以一起拖到側欄分類上。
    換分類、搜尋時已勾的都留著；表頭的全選框只管目前清單裡看得見的。 */
@@ -49,6 +49,7 @@
       (L.tag || L.view === "starred" ? tool("uncat", PR.t("移出「{name}」", { name: L.tag ? PR.catTree.leaf(L.tag) : PR.t("星標") }), "x") : "") +
       (L.view === "archived" ? tool("unarchive", PR.t("移出封存"), "archive") : tool("archive", PR.t("封存"), "archive")) +
       tool("status", PR.t("切換狀態"), "book") +
+      (pickedItems().some(L.looking) ? tool("look-stop", PR.t("停止速覽"), "stop") : tool("look", PR.t("產生速覽"), "eye", PR.t("只讀前 2 頁，先了解每篇在談什麼，再決定要不要翻譯"))) +
       tool("translate", PR.t("翻譯"), "sparkle") +
       (pickedItems().some(L.modelBusy) ? tool("stop", PR.t("停止翻譯"), "stop") : "") +
       tool("compare", PR.t("建立文獻矩陣"), "table", PR.t("用選取的論文建立文獻矩陣，逐篇抽取原文證據")) +
@@ -125,6 +126,29 @@
     L.load();
   }
 
+  /* Quick looks for papers that are ready but not translated yet: the same ones the details panel offers it for. */
+  async function lookAll(at) {
+    if (L.engine === "none") return PR.toast(PR.t("目前未啟用翻譯模型，請至「設定」選擇一個模型。"));
+    const its = pickedItems();
+    const todo = its.filter((i) => i.pages && !i.done_pages && !i.overview && !i.load_error && !busy(i) && !L.looking(i));
+    const skip = its.length - todo.length;
+    if (!todo.length) return PR.toast(PR.t("所選的論文都已有速覽、已翻譯，或還在準備"));
+    if (!(await PR.confirm({ title: PR.t("為這 {n} 篇產生速覽？", { n: todo.length }), body: PR.t("每篇只讀前 2 頁，依序產生，會使用少量模型額度。") + (skip ? PR.t("另有 {n} 篇已有速覽、已翻譯或還在準備，略過。", { n: skip }) : ""), ok: PR.t("產生速覽"), at }))) return;
+    let failed = 0;
+    for (const i of todo) await PR.api("/api/p/" + i.id + "/overview", { method: "POST", body: {} }).catch(() => failed++);
+    PR.toast(failed ? PR.t("{ok} 篇已排隊，{n} 篇未能排入（可能已有任務）", { ok: todo.length - failed, n: failed }) : PR.t("{n} 篇已排隊產生速覽", { n: todo.length }));
+    L.load();
+  }
+  async function stopLooks() {
+    let stopped = 0;
+    for (const i of pickedItems().filter(L.looking)) {
+      const r = await PR.api("/api/p/" + i.id + "/overview-cancel", { method: "POST", body: { job: L.look(i).id } }).catch(() => null);
+      if (r && r.cancelled) stopped++;
+    }
+    PR.toast(PR.t("已停止 {n} 篇速覽，已完成的會保留", { n: stopped }));
+    L.load();
+  }
+
   async function trashAll(at) {
     const its = pickedItems();
     if (!(await PR.confirm({ title: PR.t("把 {n} 篇移到回收桶？", { n: its.length }), body: PR.t("隨時可以在左側「回收桶」裡還原。"), ok: PR.t("移到回收桶"), danger: true, at }))) return;
@@ -174,6 +198,8 @@
     else if (act === "archive") archiveAll();
     else if (act === "unarchive") unarchiveAll();
     else if (act === "status") statusMenu(at);
+    else if (act === "look") lookAll(at);
+    else if (act === "look-stop") stopLooks();
     else if (act === "translate") translateAll(at);
     else if (act === "stop") PR.stopJobs(pickedItems(), at);
     else if (act === "compare") compareAll(at).catch((error) => { const message = error.message || PR.t("無法建立文獻矩陣。"); PR.toast(PR.t(message)); });
@@ -220,6 +246,7 @@
       ...(L.tag || L.view === "starred" ? [{ label: PR.t("移出「{name}」", { name: L.tag ? PR.catTree.leaf(L.tag) : PR.t("星標") }), icon: "x", fn: removeCurrent }] : []),
       ...(L.view === "archived" ? [{ label: PR.t("移出封存（還原）"), icon: "archive", fn: unarchiveAll }] : [{ label: PR.t("封存論文"), icon: "archive", fn: archiveAll }]),
       { label: PR.t("切換狀態…"), icon: "book", fn: () => statusMenu(at) },
+      pickedItems().some(L.looking) ? { label: PR.t("停止速覽"), icon: "stop", fn: stopLooks } : { label: PR.t("產生速覽"), icon: "eye", fn: () => lookAll(at) },
       { label: PR.t("翻譯"), icon: "sparkle", fn: () => translateAll(at) },
       ...(pickedItems().some(L.modelBusy) ? [{ label: PR.t("停止翻譯"), icon: "stop", fn: () => PR.stopJobs(pickedItems(), at) }] : []),
       { label: PR.t("匯出引用"), icon: "copy", fn: () => run("cite") },

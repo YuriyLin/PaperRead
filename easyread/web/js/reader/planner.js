@@ -179,14 +179,56 @@
     return '<div class="rp-map-empty"><svg viewBox="0 0 180 104" role="img" aria-label="' + PR.t("論文深度剖析示意圖") + '" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="16" width="120" height="72" rx="8" fill="var(--surface)" stroke="currentColor" stroke-width="2"/><line x1="45" y1="34" x2="105" y2="34" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><line x1="45" y1="48" x2="135" y2="48" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="45" y1="60" x2="120" y2="60" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="125" cy="34" r="5" fill="var(--accent)"/></svg><p>' + PR.t("尚未產生深度剖析報告") + '</p><span>' + PR.t("產生後會在此呈現客觀技術審計、消融對照與公式微型推導。") + '</span></div>';
   }
 
+  const VERDICTS = { supported: PR.t("充分支持"), partial: PR.t("部分支持"), leap: PR.t("存在推論跳躍") };
+  /* The authors' main claims, each with the sentences it rests on; a click goes to the passage. */
+  function claimsHtml(claims) {
+    if (!Array.isArray(claims) || !claims.length) return "";
+    const line = (text) => (PR.md ? PR.md(String(text || "")) : PR.esc(text));
+    const quote = (ev) => {
+      const found = ev.check === "found";
+      return '<li><button type="button" class="rp-claim-quote' + (found ? "" : " is-unchecked") + '" data-claim-go="' + PR.esc(ev.block_id || "") + '"' +
+        '><span class="rp-claim-where">' +
+        (ev.page ? PR.t("第 {page} 頁", { page: PR.esc(ev.page) }) : PR.t("原文")) + (found ? "" : " · " + PR.t("引句待核對")) + "</span><q>" + PR.esc(ev.quote || "") + "</q>" +
+        (found ? "" : '<span class="rp-claim-warn">' + PR.t("原文中找不到這句，可能被改寫過，請前往該段確認。") + "</span>") + "</button></li>";
+    };
+    const tally = Object.keys(VERDICTS).map((v) => [v, claims.filter((c) => c.verdict === v).length]).filter(([, n]) => n)
+      .map(([v, n]) => '<span class="rp-claim-verdict is-' + v + '">' + VERDICTS[v] + " " + n + "</span>").join("");
+    return '<section class="rp-claims"><h2>' + PR.t("主張與證據") + '</h2><div class="rp-claims-tally">' + tally + '</div><p class="rp-claims-note">' +
+      PR.t("由 AI 依論文內容判定，引句已和原文比對；點選引句可前往該段。") + "</p><ol>" + claims.map((c) =>
+      '<li class="rp-claim"><div class="rp-claim-verdict is-' + PR.esc(c.verdict) + '">' + (VERDICTS[c.verdict] || "") + '</div><p class="rp-claim-text">' + line(c.claim) + "</p>" +
+      (c.reason ? '<p class="rp-claim-reason">' + line(c.reason) + "</p>" : "") +
+      ((c.evidence || []).length ? '<ul class="rp-claim-quotes">' + c.evidence.map(quote).join("") + "</ul>" : '<p class="rp-claim-none">' + PR.t("沒有附上原文依據") + "</p>") + "</li>").join("") + "</ol></section>";
+  }
+  /* Claims first, then the report; the report's own title would repeat the heading above it. */
+  function reportHtml(report) {
+    const claims = claimsHtml(report.claims), md = report.markdown || "";
+    const body = claims ? md.replace(/^\s*# [^\n]*\n+/, "") : md;
+    return claims + (PR.mdBlocks ? PR.mdBlocks(body) : PR.esc(body));
+  }
+  function goToClaim(event) {
+    const button = event.target.closest("[data-claim-go]");
+    if (!button) return false;
+    if (document.getElementById("b-" + button.dataset.claimGo)) {
+      PR.$("#deepReportDlg")?.classList.remove("open");
+      if (window.innerWidth <= 760) PR.openSide(null);  // the panel covers the whole page there
+      PR.jumpTo("b-" + button.dataset.claimGo);
+    } else PR.toast(PR.t("找不到這段原文，論文可能已重新整理過。"));
+    return true;
+  }
+
   function displayDeepReport(box, data) {
     const view = box.querySelector("#rp-deep-report"); if (!view) return;
     const expandBtn = box.querySelector("#rp-deep-expand");
-    const md = data.markdown || "";
     view.replaceChildren();
     const content = document.createElement("div");
     content.className = "rp-deep-preview markdown";
-    content.innerHTML = PR.mdBlocks ? PR.mdBlocks(md) : PR.esc(md);
+    content.innerHTML = reportHtml(data);
+    if (!data.claims?.length) {
+      const hint = document.createElement("p");
+      hint.className = "rp-claims-note";
+      hint.textContent = PR.t("這份報告沒有「主張與證據」清單，重新產生後會加上。");
+      content.prepend(hint);
+    }
     view.append(content);
     const note = document.createElement("small");
     note.className = "rp-map-meta";
@@ -218,12 +260,7 @@
         const res = await PR.api(API + "/paper/" + id + "/deep-analysis/tasks", { method: "POST", body: { force: true } });
         if (res.task) handledDeepTaskSig = taskSig(res.task);
         PR.researchTaskMonitor?.track(res.task, true);
-        if (res.task && res.task.state === "completed" && res.task.result) {
-          lastGeneratedReport = res.task.result;
-          displayDeepReport(box, res.task.result);
-          hasRenderedDeep = true;
-          if (button) { button.disabled = false; button.removeAttribute("aria-busy"); button.textContent = defaultLabel; }
-        }
+        if (res.task && res.task.state === "completed") return await renderDeepAnalysis(box, false);
       } catch (error) {
         if (button) { button.disabled = false; button.removeAttribute("aria-busy"); button.textContent = defaultLabel; }
         view.innerHTML = '<div class="rp-map-error"><span>' + PR.esc(error.message) + '</span><button class="btn sm line" data-rp-deep-retry>' + PR.t("重試") + '</button></div>';
@@ -282,12 +319,12 @@
     dlgBox.innerHTML = '<div class="deep-modal-head"><div class="deep-modal-title"><b>' + PR.t("論文深度剖析報告") + '</b><span>' + PR.esc(title) + '</span></div><div class="deep-modal-actions">' +
       '<button type="button" class="btn sm line" id="deepModalCopy">' + PR.t("複製 Markdown") + '</button>' +
       '<button type="button" class="btn icon line" id="deepModalClose" aria-label="' + PR.t("關閉") + '">×</button></div></div>' +
-      '<div class="deep-modal-body markdown">' + (PR.mdBlocks ? PR.mdBlocks(report.markdown) : PR.esc(report.markdown)) + '</div>';
+      '<div class="deep-modal-body markdown">' + reportHtml(report) + '</div>';
     dlg.classList.add("open");
     dlg.querySelector("#deepModalClose").onclick = () => dlg.classList.remove("open");
-    dlg.onclick = (e) => { if (e.target === dlg) dlg.classList.remove("open"); };
+    dlg.onclick = (e) => { if (e.target === dlg) dlg.classList.remove("open"); else goToClaim(e); };
     dlg.querySelector("#deepModalCopy").onclick = async () => {
-      await navigator.clipboard.writeText(report.markdown);
+      await navigator.clipboard.writeText(report.full_markdown || report.markdown);
       PR.toast(PR.t("已複製 Markdown 內容至剪貼簿！"));
     };
   }
@@ -396,6 +433,7 @@
       const viewBtn = event.target.closest("[data-rp-view]");
       if (viewBtn) { setRpView(box, viewBtn.dataset.rpView); return; }
       if (event.target.closest("[data-rp-popout]")) { openPopout(box); return; }
+      if (goToClaim(event)) return;
       if (event.target.closest("[data-rp-map-retry]")) renderMindmap(box, true);
       if (event.target.closest("[data-rp-deep-retry]")) renderDeepAnalysis(box, true);
       const statusButton = event.target.closest("[data-rp-status]");

@@ -31,3 +31,5 @@
 .zt-sync-box .field { margin: 0; }
 .zt-icon-btn { flex: none; width: 34px; padding: 0; justify-content: center; }
 #bulkDlg .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+.zt-opt + .hint { margin: -6px 0 10px 24px; color: var(--ink-2); }

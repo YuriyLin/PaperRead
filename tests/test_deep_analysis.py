@@ -1,8 +1,10 @@
 import json
 from pathlib import Path
 import tempfile
+import time
 import unittest
-from easyread.research import deep_analysis
+from unittest.mock import patch
+from easyread.research import deep_analysis, tasks
 from easyread import store
 
 
@@ -141,3 +143,62 @@ class DeepAnalysisTest(unittest.TestCase):
         # Traditional Chinese target
         prompt_zh_tw = deep_analysis.build_audit_prompt({"target": "zh-TW"}, "Paper text")
         self.assertIn("繁體中文（臺灣習慣用語）", prompt_zh_tw)
+
+    def test_claims_are_taken_off_the_report_and_checked(self):
+        blocks = [{"id": "p1-1", "type": "para", "page": 1, "en": "Our method reaches 28.4 BLEU on the task."},
+                  {"id": "p2-1", "type": "para", "page": 2, "en": "Removing attention lowers the score by 3.1 points."}]
+        answer = """## 1. 核心假說
+正文
+
+```json
+{"example": 1}
+```
+
+---
+## 主張與證據
+```json
+{"claims":[
+ {"claim":"達到 28.4 BLEU","verdict":"supported","reason":"有結果","evidence":[{"block_id":"p2-1","quote":"Our method reaches 28.4 BLEU"}]},
+ {"claim":"注意力最重要","verdict":"leap","reason":"","evidence":[{"block_id":"p2-1","quote":"Attention is the only thing that matters."}]},
+ {"claim":"沒有依據","verdict":"partial","evidence":[]},
+ {"claim":"判定無效","verdict":"great"}, "junk"]}
+```"""
+        with tempfile.TemporaryDirectory() as directory:
+            app = fake_app(Path(directory))
+            paper_dir = Path(directory) / "paper"
+            paper_dir.mkdir()
+            (paper_dir / "paper.json").write_text(json.dumps({"meta": {"title_en": "P"}, "blocks": blocks}), encoding="utf-8")
+            with patch("easyread.engines.run", return_value=answer), \
+                    patch("easyread.chat_models.engine_cfg", return_value=({"engine": "mock"}, {"id": "m", "name": "Mock"})):
+                task = deep_analysis.start_deep_analysis_task(app, "paper")
+                deadline = time.time() + 5
+                while tasks.get(task["id"], scope=tasks.scope_id(app.lib.root))["state"] not in ("completed", "failed"):
+                    self.assertLess(time.time(), deadline)
+                    time.sleep(0.02)
+            report = deep_analysis.get_report(app.lib.ws("paper"))
+        self.assertIn('{"example": 1}', report["markdown"])
+        self.assertNotIn("claims", report["markdown"])
+        self.assertTrue(report["markdown"].endswith("```"))  # the heading and rule in front of the list went with it
+        self.assertEqual([c["verdict"] for c in report["claims"]], ["supported", "leap", "partial"])
+        first, second = report["claims"][0]["evidence"][0], report["claims"][1]["evidence"][0]
+        self.assertEqual((first["block_id"], first["page"], first["check"]), ("p1-1", 1, "found"))
+        self.assertEqual(second["check"], "missing")
+        self.assertIn("引句待核對", report["full_markdown"])
+        self.assertIn("沒有附上原文依據", report["full_markdown"])
+        self.assertTrue(report["full_markdown"].endswith(report["markdown"]))
+
+    def test_claims_go_below_the_title_of_the_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = fake_app(Path(directory))
+            paper_dir = Path(directory) / "paper"
+            paper_dir.mkdir()
+            (paper_dir / "report.json").write_text(json.dumps({"markdown": "# Report\n\n## 1\ntext", "claims": [{"claim": "c", "verdict": "leap", "reason": "", "evidence": []}]}), encoding="utf-8")
+            full = deep_analysis.get_report(app.lib.ws("paper"))["full_markdown"]
+        self.assertTrue(full.startswith("# Report\n\n## "))
+        self.assertTrue(full.endswith("## 1\ntext"))
+        self.assertEqual(full.count("# Report"), 1)
+
+    def test_report_survives_a_missing_or_broken_claim_list(self):
+        self.assertEqual(deep_analysis.split_claims("## 1\n正文"), ("## 1\n正文", []))
+        self.assertEqual(deep_analysis.split_claims('## 1\n正文\n\n```json\n{"claims":[{"claim":"cut o'), ("## 1\n正文", []))
+        self.assertEqual(len(deep_analysis.split_claims('正文\n{"claims":[{"claim":"a","verdict":"leap"}]}')[1]), 1)

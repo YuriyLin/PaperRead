@@ -48,6 +48,7 @@ class Library:
         reader = ws.load("reader") or {}
         disc = ws.load("discussion") or {}
         job = ws.load("job") or {}
+        overview = ws.load("overview")
         tr = paper.get("translation", {})
         if tr.get("done_pages") and not tr.get("gaps_checked"):  # 舊版本誤記成已譯的空頁改回沒譯（#55），每篇只查一次
             try:
@@ -82,6 +83,7 @@ class Library:
             "todo": _todo(meta.get("page_count", 0), tr),
             "parsed_blocks": len(paper.get("blocks") or []),
             "abstract": abstract,
+            "overview": overview if isinstance(overview, dict) and overview.get("about") else None,
             "meta_override": item.get("meta_override") or {},
             "tags": item.get("tags", []), "status": item.get("status", "unread"), "starred": bool(item.get("starred")),
             "archived": bool(item.get("archived")),

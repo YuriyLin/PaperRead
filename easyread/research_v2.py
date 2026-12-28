@@ -1414,7 +1414,7 @@ def get(app, path_query: str):
             mid = tail[:-len("/fill/tasks/current")].strip("/")
             return {"task": matrix.current_fill_task(_root(app), mid)}
         if "/" not in tail:
-            mat = planning_store.get_matrix(_root(app), tail)
+            mat = matrix.load(app.lib, tail)
             if not mat:
                 raise ValueError("找不到指定的文獻矩陣。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
             return {"matrix": mat, "fill_task": matrix.current_fill_task(_root(app), tail)}
@@ -2389,13 +2389,13 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
                 raise ValueError("找不到指定的文獻矩陣。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
             wants_fill = body.get("auto_fill") and new_pids is not None
             fill = matrix.try_fill(app.lib, mid, model=str(body.get("model") or "")) if wants_fill else {}
-            return {"matrix": updated, **fill}
+            return {"matrix": matrix.checked(app.lib, updated), **fill}
         if sub == "delete":
             return {"deleted": planning_store.delete_matrix(root, mid)}
         if sub == "columns":
             col = planning_store.add_matrix_column(root, mid, str(body.get("name") or ""), str(body.get("prompt_hint") or ""))
             fill = matrix.try_fill(app.lib, mid, column_ids=[col["id"]], model=str(body.get("model") or "")) if body.get("auto_fill") else {}
-            return {"column": col, "matrix": planning_store.get_matrix(root, mid), **fill}
+            return {"column": col, "matrix": matrix.load(app.lib, mid), **fill}
         if len(parts) == 4 and parts[1] == "columns" and parts[3] == "update":
             col = planning_store.update_matrix_column(
                 root, mid, parts[2],
@@ -2404,14 +2404,14 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
             )
             if not col:
                 raise ValueError("找不到指定的矩陣維度。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
-            return {"column": col, "matrix": planning_store.get_matrix(root, mid)}
+            return {"column": col, "matrix": matrix.load(app.lib, mid)}
         if len(parts) == 4 and parts[1] == "columns" and parts[3] == "delete":
             ok = planning_store.delete_matrix_column(root, mid, parts[2])
-            return {"deleted": ok, "matrix": planning_store.get_matrix(root, mid)}
+            return {"deleted": ok, "matrix": matrix.load(app.lib, mid)}
         if sub == "columns/reorder":
             cids = body.get("column_ids") if isinstance(body.get("column_ids"), list) else []
             cols = planning_store.reorder_matrix_columns(root, mid, cids)
-            return {"columns": cols, "matrix": planning_store.get_matrix(root, mid)}
+            return {"columns": cols, "matrix": matrix.load(app.lib, mid)}
         if sub == "cells":
             pid = str(body.get("paper_id") or "").strip()
             cid = str(body.get("column_id") or "").strip()
@@ -2420,6 +2420,11 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
             current = planning_store.get_matrix(root, mid)
             if not current or pid not in current["paper_ids"] or cid not in {c["id"] for c in current["columns"]}:
                 raise ValueError("找不到指定的矩陣格。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+            if isinstance(body.get("confirm_quotes"), bool):
+                cell = matrix.confirm_quotes(app.lib, mid, pid, cid, body["confirm_quotes"])
+                if not cell:
+                    raise ValueError("找不到指定的矩陣格。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+                return {"cell": cell, "matrix": matrix.load(app.lib, mid)}
             text = str(body.get("value") or "").strip()
             if len(text) > matrix.MAX_CELL_CHARS:
                 raise ValueError(tr("單格內容最多 {n} 字，請精簡後再儲存。", n=matrix.MAX_CELL_CHARS))
@@ -2449,7 +2454,7 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
                 )
             if not cell:
                 raise ValueError("找不到指定的矩陣格。")  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
-            return {"cell": cell, "matrix": planning_store.get_matrix(root, mid)}
+            return {"cell": cell, "matrix": matrix.load(app.lib, mid)}
         if sub == "fill":
             return matrix.start_fill(
                 app.lib,

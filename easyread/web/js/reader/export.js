@@ -157,7 +157,7 @@
     if (pick.deep_analysis) {
       const endpoint = "/api/research/v2/paper/" + encodeURIComponent(PR.pid) + "/deep-analysis";
       const result = await PR.api(endpoint);
-      deepAnalysis = result?.report?.markdown || "";
+      deepAnalysis = result?.report?.full_markdown || result?.report?.markdown || "";
       if (!deepAnalysis) throw new Error(PR.t("尚未產生深度剖析報告，請先在「研究脈絡」中產生報告。"));
     }
     const warning = inkWarning();

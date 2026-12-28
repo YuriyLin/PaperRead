@@ -276,3 +276,60 @@ test("Quick Peek separates questions from notes and labels recent questions", ()
   assert.ok(wsSource.includes('questions: recent.filter((n) => n.kind === "question")'));
   assert.ok(wsSource.includes('PR.t("我的問題")'));
 });
+
+test("quick look is offered before translating, reports progress, and stays readable afterwards", () => {
+  const { PR, node } = setupLibraryEnvironment();
+  const L = PR.lib;
+  PR.usageShort = () => "";
+  const paper = { id: "p1", title_en: "Paper", tags: [], notes: 0, highlights: 0, open_questions: 0, pages: 12, done_pages: 0, job: { state: "done", type: "prepare" } };
+  const html = (changes = {}, job = null, engine = "claude") => {
+    Object.assign(L, { items: [{ ...paper, ...changes }], selected: "p1", engine, overviewJobs: job ? { p1: job } : {} });
+    PR.renderDetail();
+    return node("#detail").innerHTML;
+  };
+  assert.match(html(), /data-d="overview"/);
+  assert.doesNotMatch(html({}, null, "none"), /data-d="overview"/);
+  assert.doesNotMatch(html({ pages: 0, job: { state: "running", type: "prepare" } }), /data-d="overview"/);
+  assert.doesNotMatch(html({ done_pages: 12 }), /data-d="overview"/);
+  assert.match(html({}, { id: "j1", state: "running" }), /role="status"[\s\S]*data-d="overview-cancel"/);
+  assert.match(html({}, { id: "j1", state: "running", cancelling: true }), /正在取消[\s\S]*data-d="overview-cancel" aria-disabled="true"/);
+  assert.match(html({}, { id: "j1", state: "error", message: "額度用完" }), /額度用完[\s\S]*data-d="overview"/);
+  const done = html({ done_pages: 12, overview: { about: "談稀疏路由", problem: "", pages: 2 } });
+  assert.match(done, /談稀疏路由/);
+  assert.doesNotMatch(done, /不讀了，封存/);
+  const decide = html({ overview: { about: "a", pages: 0 } });
+  assert.match(decide, /class="overview"[\s\S]*data-d="translate"[\s\S]*不讀了，封存[\s\S]*class="kv"/);
+  assert.match(decide, /只依摘要整理/);
+  assert.match(done, /前 2 頁/);
+  assert.doesNotMatch(done, /想解決的問題/);
+});
+
+test("batch quick looks skip papers that do not need one, and can be stopped", async () => {
+  const { PR, node } = setupLibraryEnvironment();
+  const L = PR.lib, calls = [];
+  L.render = () => {}; L.load = () => {}; L.engine = "claude";
+  let asked = "";
+  PR.confirm = async (o) => { asked = o.title + o.body; return true; };
+  PR.api = async (url, opts) => { calls.push([url, opts.body]); return { cancelled: true }; };
+  L.items = [
+    { id: "a", pages: 3 }, { id: "b", pages: 3, job: { state: "done" } }, { id: "looked", pages: 3, overview: { about: "x" } },
+    { id: "translated", pages: 3, done_pages: 3 }, { id: "preparing", pages: 0, job: { state: "running" } },
+  ];
+  L.items.forEach((i) => L.picked.add(i.id));
+  const press = async (b) => { const el = { dataset: { b } }; node("#batchBar").click({ target: { closest: () => el } }); await new Promise((r) => setImmediate(r)); };
+  await press("look");
+  assert.match(asked, /為這 2 篇產生速覽.*另有 3 篇/);
+  assert.deepEqual(calls.map((c) => c[0]), ["/api/p/a/overview", "/api/p/b/overview"]);
+  calls.length = 0;
+  L.overviewJobs = { a: { id: "j1", state: "running" }, b: { id: "j2", state: "queued" }, looked: { id: "j0", state: "done" } };
+  await press("look-stop");
+  assert.deepEqual(calls.map(([url, body]) => [url, body.job]), [["/api/p/a/overview-cancel", "j1"], ["/api/p/b/overview-cancel", "j2"]]);
+  assert.match(L.jobLine(L.items[0]), /正在產生速覽/);
+  assert.match(L.jobLine(L.items[1]), /速覽排隊中/);
+  L.overviewJobs = { a: { id: "j1", state: "error", message: "quota" } };
+  assert.match(L.jobLine(L.items[0]), /quota.*速覽沒有完成/);
+});
+
+test("Enter opens the selected paper, but not while a button has the focus", () => {
+  assert.match(source("library/app.js"), /e\.key === "Enter" && L\.selected && !e\.target\.closest\("button, a, summary"\)/);
+});

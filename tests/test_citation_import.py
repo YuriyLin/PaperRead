@@ -55,7 +55,7 @@ class CitationImportTest(unittest.TestCase):
         self.assertEqual(graph_for(self.lib, result['id'])['cited_by'][0]['id'], self.origin.id)
         args, kwargs = self.jobs.enqueue.call_args
         self.assertEqual(args[0].id, result['id'])
-        self.assertEqual(kwargs, {'translate_after': False, 'scope': None, 'read': False, 'model': ''})
+        self.assertEqual(kwargs, {'translate_after': False, 'scope': None, 'read': False, 'model': '', 'overview': False})
         _, again = self.request('citation-import', body)
         self.assertEqual(again['id'], result['id'])
         self.assertFalse(again['new'])

@@ -32,13 +32,14 @@ class Jobs:
         self.lib = lib
         self.bulk: queue.Queue[str] = queue.Queue()
         self.small: queue.Queue[dict] = queue.Queue()
+        self.looks: queue.Queue[dict] = queue.Queue()  # quick looks: many can wait here without holding up questions and retranslations
         self.cancels: dict[str, threading.Event] = {}
         self.small_cancels: dict[str, threading.Event] = {}
         self.recent: list[dict] = []  # 小任務的狀態，給頁面輪詢
         self.lock = threading.Lock()
         self._resume()
-        for target in (self._bulk_loop, self._small_loop):
-            threading.Thread(target=target, daemon=True).start()
+        for target, args in ((self._bulk_loop, ()), (self._small_loop, (self.small,)), (self._small_loop, (self.looks,))):
+            threading.Thread(target=target, args=args, daemon=True).start()
 
     # ---------- 整篇 ----------
     def _write(self, ws: Workspace, **fields):
@@ -54,12 +55,13 @@ class Jobs:
 
     def enqueue(self, ws: Workspace, pages: list[int] | None = None, translate_after: bool = True, scope: str | None = None,
                 read: bool = False, model: str = "", confirmed: bool = False, target: str = "", cap_check: bool = False,
-                sentence_pages=()):
+                sentence_pages=(), overview: bool = False):
         """pages=None：按 scope（all / body / range:A-B / first:N）翻譯還沒譯的頁。
         read：只讀原文，用模型把頁整理成段落、公式、表格，不翻譯；之後再翻譯時就地補中文。
         model：用「問 AI」名單裡的哪個模型（匯入時選的）；空著用設定裡的翻譯引擎。
         confirmed：只接受真正的 True；target：續跑時保留原任務的譯文語言。
-        cap_check：pages 來自系統計劃而非使用者指定，仍檢查頁數上限並跳過已完成頁。"""
+        cap_check：pages 來自系統計劃而非使用者指定，仍檢查頁數上限並跳過已完成頁；
+        overview：原頁準備好後，用前幾頁產生一份速覽（不翻譯時才用）。"""
         target = langs.valid(target) if target else langs.of_paper((ws.load("paper") or {}).get("meta"))
         def apply(job):
             if job.get("state") in ("queued", "running"):
@@ -68,7 +70,7 @@ class Jobs:
                        state="queued", message=tr("排隊中"), pages=pages, scope=scope or "all", translate=translate_after, read=read, model=model or "",
                        confirmed=confirmed is True, target=target, cap_check=cap_check is True,
                        done=0, total=0, error="", failed={}, boundary_failed=[], sentence_pages=list(sentence_pages),
-                       updated=now_iso(), usage={})
+                       overview=bool(overview and not translate_after), updated=now_iso(), usage={})
             job.pop("page_cap", None)
         with self.lock:
             ws.update("job", apply)
@@ -182,6 +184,8 @@ class Jobs:
         read = bool(job.get("read"))
         if not job.get("translate") or cfg.get("engine") == "none":
             self._write(ws, state="done", message=tr("已匯入（沒有可用的模型，先放原頁）") if read else tr("已匯入（未開啟自動翻譯）") if job.get("translate") else tr("已匯入"))
+            if job.get("overview") and cfg.get("engine") != "none":
+                self.submit_small("overview", ws.id, model=job.get("model") or "")
             return
         paper = ws.load("paper")
         all_pages = [p["n"] for p in paper["meta"]["pages"]]
@@ -255,12 +259,13 @@ class Jobs:
         job = {"id": "j" + uuid4().hex, "kind": kind, "pid": pid, "state": "queued", "message": tr("排隊中"),
                "done": 0, "total": 0, "at": now_iso(), **kw}
         with self.lock:
-            if kind == "formula-symbols":  # asking again, or from a second window, joins the lookup under way
+            if kind in ("formula-symbols", "overview"):  # asking again, or from a second window, joins the lookup under way
                 active = next((j for j in self.recent if j["kind"] == kind and j["pid"] == pid and j["state"] in ("queued", "running")
                                and (j.get("scope"), j.get("key")) == (kw.get("scope"), kw.get("key"))), None)
                 if active:
                     return self._public(active)
-            self.recent = ([job] + self.recent)[:50]
+            # Unfinished jobs always stay, or a long batch could no longer be seen or stopped
+            self.recent = [job] + [j for n, j in enumerate(self.recent) if n < 49 or j["state"] in ("queued", "running")]
         cancel_evt = self.small_cancels.setdefault(job["id"], threading.Event())
         if kind == "smart-annotate":
             try:
@@ -270,7 +275,7 @@ class Jobs:
                                          title=kw.get("title", ""), cancel_event=cancel_evt)
             except Exception:
                 pass
-        self.small.put(job)
+        (self.looks if kind == "overview" else self.small).put(job)
         return self._public(job) if kind == "formula-symbols" else job
 
     @staticmethod
@@ -285,7 +290,10 @@ class Jobs:
             if not job or job.get("state") not in ("queued", "running"):
                 return False
             self.small_cancels.setdefault(job_id, threading.Event()).set()
-            job["message"] = tr("正在取消")
+            if job.get("kind") == "overview" and job["state"] == "queued":  # nothing has started, so it is over at once
+                job["state"], job["message"] = "cancelled", tr("已取消")
+                return True
+            job["message"], job["cancelling"] = tr("正在取消"), True
             if job.get("kind") == "smart-annotate":
                 try:
                     from .research import tasks as rtasks
@@ -300,14 +308,14 @@ class Jobs:
 
     def busy(self) -> bool:
         """還有整篇翻譯或小任務沒做完（關頁自動退出時要等它們）。"""
-        if self.cancels or not self.bulk.empty() or not self.small.empty():
+        if self.cancels or not self.bulk.empty() or not self.small.empty() or not self.looks.empty():
             return True
         with self.lock:
             return any(j["state"] in ("queued", "running") for j in self.recent)
 
-    def _small_loop(self):
+    def _small_loop(self, jobs: queue.Queue):
         while True:
-            job = self.small.get()
+            job = jobs.get()
             ws = self.lib.ws(job["pid"])
             if not ws:
                 job["state"], job["message"] = "error", tr("文獻已移除，無法執行任務")
@@ -317,8 +325,12 @@ class Jobs:
                     from .research import tasks as rtasks
                     rtasks.update_external(job["id"], state="failed", phase="failed", message=job["message"])
                 continue
-            cancel = self.small_cancels.setdefault(job["id"], threading.Event())
-            job["state"], job["message"] = "running", tr("模型思考中")
+            with self.lock:
+                if job["state"] == "cancelled":  # while it was still waiting
+                    self.small_cancels.pop(job["id"], None)
+                    continue
+                cancel = self.small_cancels.setdefault(job["id"], threading.Event())
+                job["state"], job["message"] = "running", tr("模型思考中")
             if job.get("kind") == "smart-annotate":
                 try:
                     from .research import tasks as rtasks
@@ -373,6 +385,9 @@ class Jobs:
 
                     job["result"] = formula_symbols.generate(ws, job["request"], model_id=job.get("model", ""),
                                                              cancel=cancel, on_progress=on_symbols)
+                elif job["kind"] == "overview":
+                    from . import overview
+                    overview.generate(ws, engine_for(cfg, job.get("model")), cancel, usage.Meter(cfg.get("engine") or ""))
                 if cancel.is_set():
                     raise Cancelled()
                 job["state"], job["message"] = "done", tr("完成")

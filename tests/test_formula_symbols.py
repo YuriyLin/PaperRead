@@ -125,6 +125,7 @@ class FormulaSymbolsTest(unittest.TestCase):
         self.assertNotIn("request", first)
         self.assertTrue(all("request" not in j for j in jobs.small_status(self.ws.id)))
         self.assertTrue(jobs.cancel_small(first["id"]))
+        self.assertTrue(next(j for j in jobs.small_status(self.ws.id) if j["id"] == first["id"])["cancelling"])
 
     def test_a_quote_has_to_mention_the_symbol(self):
         for tex, quote, want in (("Q", "packed into matrices K and V", False), ("K", "packed into matrices K and V", True), ("Q", "$QK^T$ is scaled", True),

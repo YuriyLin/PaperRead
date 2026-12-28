@@ -70,6 +70,26 @@
     return h + "</div>";
   }
 
+  /* 速覽：只讀前幾頁，幫忙決定要不要翻譯全文。還沒翻譯時才提議，產生過的一直留著 */
+  const LOOK = [["problem", PR.t("想解決的問題")], ["approach", PR.t("怎麼做")], ["finding", PR.t("主要結果")], ["audience", PR.t("適合誰讀")]];
+  function overviewHtml(i) {
+    const o = i.overview, j = (L.overviewJobs || {})[i.id] || {};
+    const running = ["queued", "running"].includes(j.state);
+    const preparing = !i.pages && i.job && ["queued", "running"].includes(i.job.state);
+    if (!o && !running && (i.done_pages || !i.pages || preparing || L.engine === "none")) return "";
+    const line = (text) => (PR.md ? PR.md(text) : PR.esc(text));
+    const undecided = o && !running && !i.done_pages && i.pages && !["queued", "running", "confirm"].includes((i.job || {}).state);
+    let h = "<h4>" + PR.t("速覽") + '</h4><div class="overview">';
+    if (running) h += '<div class="overview-run" role="status"><span class="spin"></span> ' + (j.cancelling ? PR.t("正在取消") : j.state === "queued" ? PR.t("速覽排隊中…") : PR.t("正在讀前幾頁…")) + '<button class="btn sm line" data-d="overview-cancel"' + (j.cancelling ? ' aria-disabled="true"' : "") + ">" + PR.t("取消") + "</button></div>";
+    else if (j.state === "error") h += '<div class="err" role="alert">' + PR.t("速覽沒有完成：{msg}", { msg: PR.esc(j.message) }) + "</div>";
+    if (o) h += '<p class="overview-lead">' + line(o.about) + "</p><dl>" + LOOK.filter(([k]) => o[k]).map(([k, label]) => "<dt>" + label + "</dt><dd>" + line(o[k]) + "</dd>").join("") + "</dl>" +
+      '<p class="hint">' + (o.pages ? PR.t("只依前 {n} 頁整理，細節請以原文為準。", { n: o.pages }) : PR.t("只依摘要整理，細節請以原文為準。")) + (running || L.engine === "none" ? "" : ' <button class="linkish" data-d="overview">' + PR.t("重新產生") + "</button>") + "</p>" +
+      (undecided ? '<div class="row2">' + (L.engine === "none" ? "" : '<button class="btn sm accent" data-d="translate">' + PR.t("開始翻譯") + "</button>") +
+        (i.archived ? "" : '<button class="btn sm line" data-d="archive" title="' + PR.t("封存論文（移出看板）") + '">' + PR.t("不讀了，封存") + "</button>") + "</div>" : "");
+    else if (!running) h += '<p class="hint">' + PR.t("只讀前 2 頁，用少量額度說明這篇在談什麼、適合誰讀，再決定要不要翻譯。") + '</p><button class="btn sm line" data-d="overview">' + (j.state === "error" ? PR.t("重試") : PR.t("產生速覽")) + "</button>";
+    return h + "</div>";
+  }
+
   function pageList(ns) { // [3,4,5,9] → "3–5、9"
     const out = [];
     ns.forEach((n) => { const r = out[out.length - 1]; if (r && n === r[1] + 1) r[1] = n; else out.push([n, n]); });
@@ -89,6 +109,7 @@
       return;
     }
     if (box.contains(document.activeElement) && document.activeElement.matches("[contenteditable], input")) return; // 正在編輯，不打斷
+    const onLook = box.contains(document.activeElement) && !!document.activeElement.closest('.overview [data-d^="overview"]');
     const thumb = i.thumb ? '<div class="thumb" style="background-image:url(' + i.thumb + ')"></div>' : '<div class="thumb blank">' + PR.icon("pdf") + "</div>";
     const readLabel = i.progress > 0.02 ? PR.t("繼續閱讀 · {pct}%", { pct: Math.round(i.progress * 100) }) : PR.t("開始閱讀");
     const status = (L.statuses || [{ id: "unread", label: PR.t("待閱讀") }, { id: "reading", label: PR.t("閱讀中") }, { id: "organizing", label: PR.t("待整理") }, { id: "done", label: PR.t("已完成") }]).filter((s) => s.id !== "paused").map(({ id: k, label: l }) =>
@@ -111,6 +132,7 @@
       '<div class="cats">' + cats + '<button class="catchip add" data-d="newcat">' + PR.icon("plus", "sm") + PR.t("新分類") + "</button>" +
       '<input id="catInput" class="catchip" placeholder="' + PR.t("分類名稱，按 Enter 確定") + '" maxlength="' + (PR.catTree ? PR.catTree.MAX_PATH : 120) + '" hidden></div>' +
       '<div class="seg">' + status + "</div>" +
+      overviewHtml(i) +
       '<div class="kv"><span>' + PR.t("作者") + '</span><span contenteditable="plaintext-only" data-meta="authors">' + PR.esc(i.authors) + "</span>" +
       '<span>' + PR.t("年份") + '</span><span contenteditable="plaintext-only" data-meta="year">' + PR.esc(i.year) + "</span>" +
       '<span>' + PR.t("出處") + '</span><span contenteditable="plaintext-only" data-meta="venue">' + PR.esc(i.venue || i.arxiv) + "</span>" +
@@ -121,6 +143,7 @@
       (i.notes + i.highlights + i.open_questions ? '<p class="mine-line">' + [i.notes && PR.t("{n} 則筆記", { n: i.notes }), i.highlights && PR.t("{n} 處劃線", { n: i.highlights }), i.open_questions && PR.t("{n} 個問題待回答", { n: i.open_questions })].filter(Boolean).join(" · ") + "</p>" : "") +
       (i.abstract ? "<h4>" + PR.t("摘要") + '</h4><div class="abstract" id="abs">' + PR.esc(i.abstract.replace(/\$([^$]+)\$/g, "$1")) + '</div><button class="linkish" data-d="abs">' + PR.t("展開全文") + "</button>" : "") +
       "</div>";
+    if (onLook) PR.$('#detail .overview [data-d^="overview"]')?.focus();  // keep the keyboard where it was when the quick look redraws
   };
 
   async function saveMeta(el) {
@@ -208,6 +231,15 @@
     else if (act === "retry-failed") { if (PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return; await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: { failed: true } }); PR.toast(PR.t("正在重試")); L.load(); }
     else if (act === "retry-boundaries") { if (PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return; await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: { boundaries: true } }); PR.toast(PR.t("正在重試")); L.load(); }
     else if (act === "log") { const r = await PR.api("/api/p/" + i.id + "/log"); PR.showText(PR.t("翻譯記錄"), r.text); }
+    else if (act === "overview" || act === "overview-cancel") {
+      if (d.getAttribute("aria-disabled") === "true") return;
+      d.disabled = true;
+      try {
+        await PR.api("/api/p/" + i.id + "/" + act, { method: "POST", body: act === "overview" ? {} : { job: ((L.overviewJobs || {})[i.id] || {}).id } });
+      } catch (error) { d.disabled = false; PR.toast(PR.esc(error.message)); }
+      await L.load();
+      if (document.activeElement === document.body) PR.$('#detail [data-d^="overview"]')?.focus();  // the button pressed was drawn again
+    }
     else if (act === "pick-pages") PR.pickPages(i, d);
     else if (act === "retranslate-pages") PR.retranslatePages({ id: i.id, pages: i.pages, onDone: () => L.load() }, d);
     else if (act === "translate") { if (PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return; await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: {} }); PR.toast(PR.t("已開始翻譯")); L.load(); }

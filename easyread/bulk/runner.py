@@ -1,7 +1,7 @@
 """成批搬進文獻庫：從 Zotero 遷移、匯入整個資料夾都走這裡。在背景執行緒裡一條條做，頁面輪詢進度。
 
 來源先讀成一串條目（zotero/reader.py、bulk/folder.py），每條：讀 PDF → 建論文（同一個 PDF 已經在庫裡
-就不重建）→ 放進對應分類（可選再加「Zotero 標籤/標籤名」）→ 排隊渲染原頁。不翻譯。
+就不重建）→ 放進對應分類（可選再加「Zotero 標籤/標籤名」）→ 排隊渲染原頁。不翻譯；選了速覽時，新匯入的論文各產生一份速覽。
 沒有 PDF 的條目預設跳過；選了「聯網下載」時，有 DOI 或 arXiv 編號的去下載。
 再做一次是安全的：已經在庫裡的只補分類，不重複建。"""
 from __future__ import annotations
@@ -106,7 +106,7 @@ class Migration:
         snap, _ = read("zotero", path, base)
         lib = self.app.lib
         seen = _history(lib)
-        deleted, seen_hashes = [], set()
+        deleted, seen_hashes, new = [], set(), 0
         for entry in snap.entries:
             if not entry.pdf:
                 continue
@@ -115,15 +115,20 @@ class Migration:
                     digest = _digest_file(file)
             except OSError:
                 continue
-            if digest not in seen_hashes and _deleted(lib, digest, seen):
+            if digest in seen_hashes:
+                continue
+            seen_hashes.add(digest)
+            if _deleted(lib, digest, seen):
                 deleted.append({"sha256": digest, "title": _title(entry)})
-                seen_hashes.add(digest)
-        return {"deleted": deleted, "from_backup": snap.from_backup,
+            elif not lib.ws(digest[:12]):
+                new += 1
+        return {"deleted": deleted, "new": new, "from_backup": snap.from_backup,
                 "library_token": hashlib.sha256(str(lib.root).encode("utf-8")).hexdigest()}
 
     # ---------- 搬 ----------
     def start(self, source: str, path: str, base: str = "", with_tags: bool = True, fetch: bool = False,
-              link: bool = False, sync: bool = False, selected: list[str] | None = None, library_token: str = "") -> dict:
+              link: bool = False, sync: bool = False, selected: list[str] | None = None, library_token: str = "",
+              overview: bool = False) -> dict:
         if link and fetch:
             raise ValueError(tr("連結匯入僅支援本機 PDF 檔案"))
         if sync and (source != "zotero" or link or fetch):
@@ -138,9 +143,9 @@ class Migration:
                 raise ValueError(tr("文獻庫已變更，請重新開始同步。"))
             snap, _ = read(source, path, base)  # 讀不了就在這裡報錯，不進背景
             self.cancel.clear()
-            self.status = {"state": "running", "source": source, "link": link, "sync": sync, "from_backup": snap.from_backup, "done": 0, "total": len(snap.entries), "imported": 0, "existing": 0,
+            self.status = {"state": "running", "source": source, "link": link, "sync": sync, "overview": overview, "from_backup": snap.from_backup, "done": 0, "total": len(snap.entries), "imported": 0, "existing": 0,
                            "skipped": [], "failed": [], "message": tr("正在遷移")}
-        threading.Thread(target=self._run, args=(snap, with_tags, fetch, link, sync, lib, jobs, set(selected or [])), daemon=True).start()
+        threading.Thread(target=self._run, args=(snap, with_tags, fetch, link, sync, lib, jobs, set(selected or []), overview), daemon=True).start()
         return self.status
 
     def stop(self) -> dict:
@@ -156,7 +161,8 @@ class Migration:
             if len(self.status[key]) < 200:
                 self.status[key].append({"title": _title(e), "why": why})
 
-    def _run(self, snap: Snapshot, with_tags: bool, fetch: bool, link: bool = False, sync: bool = False, lib=None, jobs=None, selected=None):
+    def _run(self, snap: Snapshot, with_tags: bool, fetch: bool, link: bool = False, sync: bool = False, lib=None, jobs=None, selected=None,
+             overview: bool = False):
         lib, jobs = lib or self.app.lib, jobs or self.app.jobs
         tag_root = tr("Zotero 標籤")
         cats = [] if sync else [_clip(c) for c in snap.collections]
@@ -204,7 +210,7 @@ class Migration:
                 prepared = (ws.load("paper") or {}).get("meta", {}).get("pages")
                 active = (ws.load("job") or {}).get("state") in ("queued", "running")
                 if not prepared and not active:
-                    jobs.enqueue(ws, translate_after=False)
+                    jobs.enqueue(ws, translate_after=False, overview=overview)
                 self._set(**{"imported" if fresh else "existing": self.status["imported" if fresh else "existing"] + 1})
             self._save_cats(cats)
             stopped = self.cancel.is_set()

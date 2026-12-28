@@ -5,8 +5,9 @@
   const dlg = PR.$("#importDlg");
   const SCOPES = [["all", PR.t("全文")], ["body", PR.t("正文（到參考文獻為止）")], ["range", PR.t("指定頁")]];
   // 匯入後做什麼：翻譯成中文 / 只讀英文原文（模型把版面排好，不翻譯）/ 只放原頁圖
-  const AFTER = [["translate", PR.t("翻譯成"), PR.t("背景逐頁翻譯，隨時對照原文；譯成哪種語言在右邊選")],
+  const AFTER = [["translate", PR.t("翻譯"), PR.t("背景逐頁翻譯，隨時對照原文；譯成哪種語言在右邊選")],
     ["read", PR.t("讀英文原文"), PR.t("不翻譯：模型只把公式、表格、段落排好，正文就是英文，比翻譯省用量；想看譯文了隨時點「翻譯成{lang}」", { lang: PR.targetName(PR.target) })],
+    ["quick", PR.t("先看速覽"), PR.t("只讀前 2 頁，在論文詳情寫出這篇在談什麼、主要結果與適合誰讀；看完再決定要不要翻譯全文。")],
     ["none", PR.t("先不處理"), PR.t("不用模型，閱讀頁先放原頁圖片")]];
   const BULK = 5;  // 一次超過這麼多篇，先問要不要翻譯
 
@@ -38,7 +39,8 @@
         '<select class="input imp-target" id="impTarget" title="' + PR.t("譯成哪種語言") + '"' + (after === "translate" ? "" : " hidden") + ">" + PR.opt(PR.TARGETS, PR.target) + "</select></div>" +
       '<p class="hint" id="enTargetHint"' + (after === "translate" && PR.target === "en" ? "" : " hidden") + '>' + PR.t("原文若為英文，選擇「讀英文原文」即可，無需翻譯，更節省額度。") + "</p>" +
       '<p class="hint" id="originalModelHint"' + (after === "read" ? "" : " hidden") + '>' + PR.t("讀英文原文仍需可用模型整理段落、公式和表格，會消耗模型額度；只看 PDF 可選「先不處理」。") + "</p>" +
-      '<div class="imp-opts' + (after === "none" ? " dim" : "") + '" id="scopeRow"><span class="imp-lbl">' + PR.t("範圍") + '</span><div class="seg" id="scopeSeg">' + SCOPES.map(([k, l]) => '<button data-scope="' + k + '" class="' + (p.scope === k ? "on" : "") + '">' + l + "</button>").join("") + "</div>" +
+      '<p class="hint" id="quickHint"' + (after === "quick" ? "" : " hidden") + '>' + PR.t("只讀前 2 頁，在論文詳情寫出這篇在談什麼、主要結果與適合誰讀；看完再決定要不要翻譯全文。") + "</p>" +
+      '<div class="imp-opts' + (["none", "quick"].includes(after) ? " dim" : "") + '" id="scopeRow"><span class="imp-lbl">' + PR.t("範圍") + '</span><div class="seg" id="scopeSeg">' + SCOPES.map(([k, l]) => '<button data-scope="' + k + '" class="' + (p.scope === k ? "on" : "") + '">' + l + "</button>").join("") + "</div>" +
       '<span class="first-n"' + (p.scope === "range" ? "" : " hidden") + '>' + PR.t("第 {from} 到 {to} 頁", { from: '<input class="input" id="pgFrom" type="number" min="1" value="' + p.from + '">', to: '<input class="input" id="pgTo" type="number" min="1" value="' + p.to + '">' }) + "</span></div>" +
       '<div class="imp-opts' + (after === "none" ? " dim" : "") + '" id="modelRow"><span class="imp-lbl">' + PR.t("模型") + '</span><select class="input" id="impModel">' +
       '<option value="">' + PR.esc(L.engineLabel || PR.t("未設定")) + "</option></select>" +
@@ -69,7 +71,7 @@
     const from = Math.max(1, +p.from || 1), to = Math.max(1, +p.to || from);
     const scope = p.scope === "range" ? "range:" + Math.min(from, to) + "-" + Math.max(from, to) : p.scope;
     const sel = PR.$("#impModel"), tgt = PR.$("#impTarget");  // 拖進來匯入時對話方塊沒開，用設定裡的譯文語言
-    return { translate: after !== "none", read: after === "read", scope, model: after === "none" ? "" : sel ? sel.value : "",
+    return { translate: !["none", "quick"].includes(after), overview: after === "quick", read: after === "read", scope, model: after === "none" ? "" : sel ? sel.value : "",
       target: after === "translate" ? (tgt ? tgt.value : PR.target) : "" };
   }
 
@@ -86,10 +88,11 @@
     if (a && !a.disabled) {
       savePref({ after: a.dataset.after });
       PR.$$("[data-after]", dlg).forEach((b) => b.classList.toggle("on", b === a));
-      PR.$("#scopeRow").classList.toggle("dim", a.dataset.after === "none");
+      PR.$("#scopeRow").classList.toggle("dim", ["none", "quick"].includes(a.dataset.after));
       PR.$("#modelRow").classList.toggle("dim", a.dataset.after === "none");
       PR.$("#impTarget").hidden = a.dataset.after !== "translate";
       PR.$("#originalModelHint").hidden = a.dataset.after !== "read";
+      PR.$("#quickHint").hidden = a.dataset.after !== "quick";
       enHint();
     }
     const s = e.target.closest("[data-scope]");
@@ -139,17 +142,20 @@
       if (!pick) return;
       if (pick === true) o = Object.assign(o, { translate: false, read: false, model: "", target: "" });
     }
-    let last = null;
+    let last = null, started = 0, added = 0;
     for (const [k, f] of pdfs.entries()) {
       PR.toast(PR.t("正在匯入 {i}/{n}：{name}", { i: k + 1, n: pdfs.length, name: PR.esc(f.name) }), null, 60000);
       try {
-        const r = await PR.api("/api/import?translate=" + (o.translate ? 1 : 0) + "&read=" + (o.read ? 1 : 0) + "&model=" + encodeURIComponent(o.model) + "&target=" + encodeURIComponent(o.target) + "&scope=" + encodeURIComponent(o.scope) + "&name=" + encodeURIComponent(f.name), { method: "POST", body: f });
+        const r = await PR.api("/api/import?translate=" + (o.translate ? 1 : 0) + "&read=" + (o.read ? 1 : 0) + "&overview=" + (o.overview ? 1 : 0) + "&model=" + encodeURIComponent(o.model) + "&target=" + encodeURIComponent(o.target) + "&scope=" + encodeURIComponent(o.scope) + "&name=" + encodeURIComponent(f.name), { method: "POST", body: f });
         last = r.id;
-        if (!r.new) PR.toast(r.queued ? PR.t("《{name}》已重新加入準備佇列", { name: PR.esc(f.name) }) : PR.t("《{name}》已經在庫裡了", { name: PR.esc(f.name) }));
+        if (r.new || r.queued || r.overview) started++;
+        if (!r.overview) added++;
+        if (!r.new && !r.overview) PR.toast(r.queued ? PR.t("《{name}》已重新加入準備佇列", { name: PR.esc(f.name) }) : PR.t("《{name}》已經在庫裡了", { name: PR.esc(f.name) }));
       } catch (e) { PR.toast(PR.t("匯入失敗：{msg}", { msg: PR.esc(e.message) })); }
     }
     await L.load();
-    if (last) { L.select(last); PR.toast((o.read ? PR.t("已匯入 {n} 篇，背景開始整理原文", { n: pdfs.length }) : o.translate ? PR.t("已匯入 {n} 篇，背景開始翻譯", { n: pdfs.length }) : PR.t("已匯入 {n} 篇", { n: pdfs.length })), { label: PR.t("開啟"), fn: () => L.openReader(last) }, 6000); }
+    if (last) L.select(last);
+    if (started) { PR.toast((o.read ? PR.t("已匯入 {n} 篇，背景開始整理原文", { n: started }) : o.translate ? PR.t("已匯入 {n} 篇，背景開始翻譯", { n: started }) : o.overview ? (added ? PR.t("已匯入 {n} 篇，正在產生速覽", { n: started }) : PR.t("{n} 篇已在庫裡，正在產生速覽", { n: started })) : PR.t("已匯入 {n} 篇", { n: started })), { label: PR.t("開啟"), fn: () => L.openReader(last) }, 6000); }
   }
 
   async function importRef(ref) {
@@ -161,11 +167,11 @@
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> ' + PR.t("查詢中"); }
     else PR.toast('<span class="spin"></span> ' + PR.t("正在查詢並下載 {ref}", { ref: PR.esc(ref) }), null, 60000);
     try {
-      const r = await PR.api("/api/import-url", { method: "POST", body: { ref, translate: o.translate, read: o.read, model: o.model, scope: o.scope, target: o.target } });
+      const r = await PR.api("/api/import-url", { method: "POST", body: { ref, translate: o.translate, read: o.read, overview: o.overview, model: o.model, scope: o.scope, target: o.target } });
       close();
       await L.load();
       L.select(r.id);
-      PR.toast(r.new ? (o.read ? PR.t("已匯入，背景開始整理原文") : o.translate ? PR.t("已匯入，背景開始翻譯") : PR.t("已匯入")) : r.queued ? PR.t("已重新加入準備佇列") : PR.t("這篇已經在庫裡了"), { label: PR.t("開啟"), fn: () => L.openReader(r.id) }, 6000);
+      PR.toast(r.new ? (o.read ? PR.t("已匯入，背景開始整理原文") : o.translate ? PR.t("已匯入，背景開始翻譯") : o.overview ? PR.t("已匯入，正在產生速覽") : PR.t("已匯入")) : r.queued ? PR.t("已重新加入準備佇列") : r.overview ? PR.t("這篇已經在庫裡了，正在產生速覽") : PR.t("這篇已經在庫裡了"), { label: PR.t("開啟"), fn: () => L.openReader(r.id) }, 6000);
     } catch (e) {
       PR.toast(PR.t("匯入失敗：{msg}", { msg: PR.esc(e.message) }), null, 8000);
       if (btn) { btn.disabled = false; btn.textContent = PR.t("匯入"); }

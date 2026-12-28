@@ -210,6 +210,31 @@ html[data-theme="dark"] .map-container me-parent me-epd,
 .rp-deep-preview { font-size:12px; line-height:1.55; color:var(--ink-2); }
 .rp-deep-preview h2 { font-size:13px; font-weight:600; margin:10px 0 4px; color:var(--ink); }
 .rp-deep-preview p { margin:4px 0; }
+/* Claims of a report, each with the sentences it rests on */
+.rp-claims { margin:0 0 20px; }
+.markdown .rp-claims ol, .markdown .rp-claims ul { list-style:none; margin:0; padding:0; }
+.markdown .rp-claims .rp-claim { margin:0; padding:12px 0; }
+.rp-claims .rp-claim + .rp-claim { border-top:1px solid var(--rule); }
+.rp-claim-verdict { display:flex; align-items:center; gap:6px; color:var(--ink-2); font:600 12px/1.4 var(--ui); }
+.rp-claim-verdict::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--mine); flex:none; }
+.rp-claim-verdict.is-supported::before { background:var(--ok); }
+.rp-claim-verdict.is-leap::before { background:var(--danger); }
+.rp-claims-tally { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:8px; }
+.markdown .rp-claims-note { margin:4px 0 0; color:var(--ink-2); font-size:12px; }
+.markdown .rp-claims-note + ol { margin-top:12px; border-top:1px solid var(--rule); }
+.rp-claim-quote q { quotes:none; }
+.rp-claim-warn { display:block; margin-top:3px; color:var(--mine); font-size:11.5px; }
+.markdown .rp-claims .rp-claim-text { margin:4px 0 0; color:var(--ink); font-weight:600; }
+.markdown .rp-claims .rp-claim-reason { margin:2px 0 0; color:var(--ink-2); }
+.markdown .rp-claims .rp-claim-quotes { display:grid; gap:6px; margin-top:8px; }
+.markdown .rp-claims .rp-claim-quotes li { margin:0; }
+.rp-claim-quote { display:block; width:100%; padding:7px 10px; border:1px solid var(--rule); border-radius:8px; background:var(--surface); color:var(--ink-2); font:inherit; font-size:12.5px; line-height:1.55; text-align:left; cursor:pointer; overflow-wrap:anywhere; }
+.rp-claim-quote:hover { border-color:var(--accent); color:var(--ink); }
+.rp-claim-quote:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.rp-claim-where { display:block; color:var(--accent); font:600 11.5px/1.5 var(--ui); }
+.rp-claim-quote.is-unchecked { border-style:dashed; border-color:var(--mine); }
+.rp-claim-quote.is-unchecked .rp-claim-where { color:var(--mine); }
+.markdown .rp-claims .rp-claim-none { margin:6px 0 0; color:var(--mine); font-size:12px; }
 .rp-deep-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:8px; }
 #deepReportDlg .dialog.deep-dialog { width:90vw; max-width:960px; height:88vh; max-height:900px; display:flex; flex-direction:column; padding:0; border-radius:14px; overflow:hidden; background:var(--bg); border:1px solid var(--rule); box-shadow:0 12px 48px rgba(0,0,0,0.22); }
 .deep-modal-head { display:flex; align-items:center; justify-content:space-between; gap:10px; height:48px; padding:0 16px; border-bottom:1px solid var(--rule); background:var(--surface); flex:none; }

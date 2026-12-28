@@ -186,3 +186,33 @@ test("papers no longer in the library are labelled instead of showing a bare id"
   env.M.render(env.host, "", "");
   assert.ok(env.host.innerHTML.includes("已不在文獻庫的論文"));
 });
+
+test("a quote that is not in the paper is never shown as confirmed", async () => {
+  const env = setup();
+  const show = async (evidence) => {
+    env.matrix.cells.p1.c1 = cell("alpha", { evidence, structured: { summary: "s", points: [{ label: "l", text: "t", evidence_refs: evidence }] } });
+    env.matrix.cells.p2.c1 = cell("");
+    await env.M.loadList("m1");
+    await settled();
+    return env.host.innerHTML;
+  };
+  const found = { block_id: "b1", page: 4, quote: "real", check: "found" };
+  let html = await show([found]);
+  assert.match(html, /is-verified/);
+  assert.match(html, /證據均已核對/);
+  assert.doesNotMatch(html, /is-unchecked/);
+  html = await show([found, { block_id: "b2", page: 5, quote: "made up", check: "missing" }]);
+  assert.doesNotMatch(html, /is-verified|證據均已核對/);
+  assert.match(html, /1 處引句待核對/);
+  assert.match(html, /引句待核對 1 格/);
+  assert.match(html, /\[p\.4\]/);
+  assert.match(html, /is-unchecked"[^>]*>\[p\.5 \?\]/);
+  assert.match(html, /data-action="matrix-next-unchecked"/);
+  assert.match(html, /data-action="matrix-confirm-quotes"/);
+  html = await show([found, { block_id: "b2", page: 5, quote: "", check: "none" }]);
+  assert.match(html, /沒有附上引句/);
+  assert.doesNotMatch(html, /找不到，可能被改寫過/);
+  html = await show([found, { block_id: "b2", page: 5, quote: "made up", check: "confirmed" }]);
+  assert.match(html, /已由你確認/);
+  assert.doesNotMatch(html, /is-unchecked|matrix-confirm-quotes|待核對/);
+});

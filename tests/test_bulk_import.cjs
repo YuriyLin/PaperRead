@@ -211,3 +211,29 @@ test("Zotero sync with from_backup and no deleted papers skips empty review and 
   assert.equal(calls.some(x => x.url === "/api/zotero/detect"), true);
   assert.match(box.innerHTML, /\/zotero-new/);
 });
+
+test("a Zotero sync that would write many quick looks shows the number first", async () => {
+  for (const [count, quick, asks] of [[21, true, true], [20, true, false], [500, false, false]]) {
+    const handlers = {}, calls = [], box = { innerHTML: "", querySelectorAll: () => [], querySelector: () => null };
+    const dlg = { classList: { add() {}, remove() {}, contains: () => true }, querySelector: () => box, addEventListener(name, fn) { handlers[name] = fn; } };
+    const PR = {
+      $: () => dlg, esc: s => String(s), t: (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => vars?.[k] ?? ""), toast() {},
+      lib: { useServerSide() {}, load() {} }, loadPrefs: async () => ({}),
+      api: async (url, opts) => {
+        calls.push({ url, opts });
+        if (url === "/api/zotero/sync-config") return { config: { path: "/zotero", overview: quick } };
+        if (url === "/api/zotero/sync-preview") return { deleted: [], new: count, library_token: "library" };
+        return { state: "idle", sync: true };
+      },
+    };
+    vm.runInNewContext(source("library/bulk-import.js"), { window: { PR }, setTimeout() {}, clearTimeout() {} });
+    await PR.openZoteroSync();
+    const sent = () => calls.find(x => x.url === "/api/zotero/sync")?.opts.body.overview;
+    assert.equal(sent(), asks ? undefined : quick);
+    if (!asks) continue;
+    assert.match(box.innerHTML, /21 篇新論文/);
+    handlers.change({ target: { checked: false, dataset: { zo: "quick" } } });
+    await handlers.click({ target: { closest: () => ({ dataset: { z: "sync-start" } }) } });
+    assert.equal(sent(), false);
+  }
+});

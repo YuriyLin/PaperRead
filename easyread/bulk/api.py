@@ -35,19 +35,20 @@ def post(app, path: str, body: dict):
         if path.endswith("sync-preview"):
             result = _mig(app).sync_preview(where, base)
             tags = body.get("tags", saved.get("tags", True)) is not False
-            prefs.save({"import": {"zotero_sync": {"path": str(locate.resolve(where)), "base": base, "tags": tags}}})
+            overview = body.get("overview", saved.get("overview")) is True
+            prefs.save({"import": {"zotero_sync": {"path": str(locate.resolve(where)), "base": base, "tags": tags, "overview": overview}}})
             return result
         current_library = hashlib.sha256(str(app.lib.root).encode("utf-8")).hexdigest()
         if body.get("library_token") != current_library:
             raise ValueError(tr("文獻庫已變更，請重新開始同步。"))
         tags = body.get("tags", saved.get("tags", True)) is not False
-        return _mig(app).start("zotero", where, base, with_tags=tags, sync=True,
+        return _mig(app).start("zotero", where, base, with_tags=tags, sync=True, overview=body.get("overview", saved.get("overview")) is True,
                                selected=body.get("selected", []), library_token=body.get("library_token", ""))
     if path == "/api/migrate/scan":
         return _mig(app).scan(source, where, base)
     if path == "/api/migrate/start":
         return _mig(app).start(source, where, base, with_tags=body.get("tags", True) is not False,
-                               fetch=body.get("fetch") is True, link=body.get("link") is True)
+                               fetch=body.get("fetch") is True, link=body.get("link") is True, overview=body.get("overview") is True)
     if path == "/api/migrate/stop":
         return _mig(app).stop()
     return None

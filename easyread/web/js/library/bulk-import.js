@@ -5,7 +5,8 @@
   "use strict";
   const L = PR.lib;
   const dlg = PR.$("#bulkDlg"), box = dlg.querySelector(".dialog");
-  const s = { source: "zotero", step: "pick", candidates: [], path: "", base: "", scan: null, status: null, tags: true, fetch: false, link: false, busy: false, sync: false };
+  const s = { source: "zotero", step: "pick", candidates: [], path: "", base: "", scan: null, status: null, tags: true, fetch: false, link: false, quick: false, busy: false, sync: false };
+  const ASK_ABOVE = 20;  // a sync that would write more quick looks than this shows the number first
   let pollT = null;
 
   const esc = PR.esc;
@@ -18,6 +19,10 @@
   const stat = (n, label) => '<div class="zt-stat"><b>' + n + "</b><span>" + label + "</span></div>";
   const title = () => '<h2 class="zt-title">' + (s.sync ? icon("sync", "sm") + PR.t("同步 Zotero") : zotero() ? icon("upload", "sm") + PR.t("從 Zotero 遷移") : icon("folder", "sm") + PR.t("匯入整個資料夾")) + "</h2>";
 
+  /* Off until chosen: a Zotero library can hold hundreds of papers, and every quick look uses the model */
+  const quickOpt = () => (L.engine === "none" ? "" : '<label class="zt-opt"><input type="checkbox" data-zo="quick"' + (s.quick ? " checked" : "") + ">" + PR.t("為新匯入的論文產生速覽") + "</label>" +
+    '<p class="hint">' + PR.t("每篇只讀前 2 頁，會使用少量模型額度。已在庫裡的論文不會處理，可到「批次操作」產生。") + "</p>");
+
   function pickHtml() {
     const lead = s.sync
       ? PR.t("只匯入尚未存在的 PDF，不會修改 Zotero；已刪除的論文會先詢問。")
@@ -26,7 +31,7 @@
       (s.candidates.length ? '<div class="zt-paths">' + s.candidates.map((c) => '<label class="zt-path"><input type="radio" name="ztPath" value="' + esc(c.path) + '"' + (c.path === s.path ? " checked" : "") + "><span>" + esc(c.path) + "</span></label>").join("") + "</div>"
         : '<p class="hint">' + PR.t("找不到 Zotero 的資料夾。在 Zotero 的 設定 → 進階 → 檔案與資料夾 裡能看見「資料儲存位置」，請選擇該資料夾。") + "</p>") +
       '<button class="linkish zt-pick-link" data-z="other">' + icon("folder", "sm") + PR.t("選擇其他資料夾…") + "</button>" +
-      (s.sync ? '<div class="zt-sync-box"><label class="field"><span>' + PR.t("連結附件根目錄（選填）") + '</span><div class="inline"><input class="input" id="zoteroBase" value="' + esc(s.base) + '"><button class="btn zt-icon-btn" type="button" data-z="base" title="' + esc(PR.t("選擇附件目錄")) + '" aria-label="' + esc(PR.t("選擇附件目錄")) + '">' + icon("folder", "sm") + "</button></div></label></div>" : "") +
+      (s.sync ? '<div class="zt-sync-box"><label class="field"><span>' + PR.t("連結附件根目錄（選填）") + '</span><div class="inline"><input class="input" id="zoteroBase" value="' + esc(s.base) + '"><button class="btn zt-icon-btn" type="button" data-z="base" title="' + esc(PR.t("選擇附件目錄")) + '" aria-label="' + esc(PR.t("選擇附件目錄")) + '">' + icon("folder", "sm") + "</button></div></label></div>" + quickOpt() : "") +
       '<div class="actions"><button class="btn" data-z="close">' + PR.t("取消") + '</button><button class="btn accent" data-z="scan"' + (s.path && !s.busy ? "" : " disabled") + ">" + (s.busy ? '<span class="spin"></span> ' + PR.t("正在讀取") : (s.sync ? icon("sync", "sm") + PR.t("下一步") : PR.t("下一步"))) + "</button></div>";
   }
   function scanHtml() {
@@ -46,6 +51,7 @@
     }
     h += '<label class="zt-opt"><input type="checkbox" data-zo="link"' + (s.link ? " checked" : "") + ">" + PR.t("連結本機 PDF，不複製原檔案") + "</label>" +
       '<p class="hint">' + PR.t("連結僅在能存取原路徑的電腦上使用。請保留原 PDF；既有論文保留原有的儲存方式、筆記與進度。") + "</p>";
+    h += quickOpt();
     const can = c.with_pdf || (!s.link && s.fetch && c.fetchable);
     return h + '<div class="actions"><button class="btn" data-z="back">' + (zotero() ? PR.t("上一步") : PR.t("更換資料夾")) + '</button><button class="btn accent" data-z="start"' + (s.busy || !can ? " disabled" : "") + ">" + (zotero() ? PR.t("開始遷移") : PR.t("開始匯入")) + "</button></div>";
   }
@@ -57,6 +63,7 @@
       : '<p class="zt-done">' + esc(st.state === "error" ? PR.t("遷移失敗：{msg}", { msg: st.message }) : st.state === "stopped" ? PR.t("已停止，已匯入的論文保留。") : st.sync ? PR.t("同步完成。") : zotero() ? PR.t("遷移完成。") : PR.t("匯入完成。")) + "</p>") +
       '<div class="zt-stats">' + stat(st.imported || 0, PR.t("篇新匯入")) + stat(st.existing || 0, st.sync ? PR.t("篇已存在，略過") : PR.t("篇原本已在庫中，已補充分類")) +
       (zotero() ? stat((st.skipped || []).length, st.sync ? PR.t("篇已略過") : PR.t("筆沒有 PDF，已略過")) : "") + stat((st.failed || []).length, PR.t("筆未匯入")) + "</div>" +
+      (st.overview && st.imported ? '<p class="hint">' + PR.t("新匯入的論文會依序產生速覽，可在文獻庫清單查看進度。") + "</p>" : "") +
       more(PR.t("未匯入的項目"), st.failed) + more(PR.t("已略過的項目"), st.skipped) +
       (running ? '<p class="hint">' + PR.t("可關閉此視窗，遷移會在背景繼續執行。") + "</p>" : "") +
       '<div class="actions">' + (running ? '<button class="btn" data-z="stop">' + PR.t("停止") + '</button><button class="btn accent" data-z="close">' + PR.t("背景繼續") + "</button>"
@@ -68,6 +75,7 @@
       (s.scan.from_backup ? '<p class="zt-warn">' + PR.t("目前使用 Zotero 備份，資料可能不是最新。") + '</p>' : '') +
       (deleted.length ? '<p>' + PR.t("以下論文曾從 PaperRead 刪除。勾選要重新匯入的項目，其餘會略過。") + '</p>' +
       '<div class="zt-list">' + deleted.map(x => '<label class="zt-path"><input type="checkbox" data-sync-id="' + esc(x.sha256) + '"> <span>' + titleHtml(x.title) + '</span></label>').join('') + '</div>' : '') +
+      (s.scan.new ? '<p>' + PR.t("這次有 {n} 篇新論文會匯入。", { n: s.scan.new }) + '</p>' : '') + quickOpt() +
       '<div class="actions"><button class="btn" data-z="change-path">' + PR.t("更換資料夾") + '</button><button class="btn" data-z="close">' + PR.t("取消") + '</button><button class="btn accent" data-z="sync-start">' + icon("sync", "sm") + PR.t("開始同步") + "</button></div>";
     box.innerHTML = title() + (s.step === "pick" ? pickHtml() : s.step === "scan" ? scanHtml() : s.step === "review" ? review() : runHtml());
   }
@@ -97,9 +105,10 @@
 
   PR.openZotero = async function (sync = false) {
     if (await resume()) return;
-    Object.assign(s, { source: "zotero", step: "pick", scan: null, busy: false, path: "", base: "", sync });
+    Object.assign(s, { source: "zotero", step: "pick", scan: null, busy: false, path: "", base: "", quick: false, sync });
     dlg.classList.add("open");
     render();
+    if (sync) try { s.quick = (await PR.api("/api/zotero/sync-config")).config?.overview === true; } catch (e) { /* keep it off */ }
     try { s.candidates = (await PR.api("/api/zotero/detect")).candidates || []; } catch (e) { s.candidates = []; }
     if (s.candidates.length) { s.path = s.candidates[0].path; s.base = s.candidates[0].base || ""; }
     render();
@@ -109,7 +118,7 @@
     try {
       const config = (await PR.api("/api/zotero/sync-config")).config || {};
       if (!config.path) return PR.openZotero(true);
-      Object.assign(s, { source: "zotero", step: "pick", path: config.path, base: config.base || "", tags: config.tags !== false, sync: true, busy: false });
+      Object.assign(s, { source: "zotero", step: "pick", path: config.path, base: config.base || "", tags: config.tags !== false, quick: config.overview === true, sync: true, busy: false });
       dlg.classList.add("open");
       await syncPreview();
     } catch (e) { PR.toast(PR.t("無法讀取：{msg}", { msg: e.message })); }
@@ -118,7 +127,7 @@
     if (await resume()) return;
     const p = await PR.pickFolder({ title: PR.t("選擇要匯入的資料夾") });
     if (!p) return;
-    Object.assign(s, { source: "folder", path: p, scan: null, busy: false, fetch: false, sync: false });
+    Object.assign(s, { source: "folder", path: p, scan: null, busy: false, fetch: false, quick: false, sync: false });
     scan();
   };
 
@@ -136,22 +145,22 @@
   async function syncPreview() {
     s.busy = true; render();
     try {
-      s.scan = await PR.api("/api/zotero/sync-preview", { method: "POST", body: { path: s.path, base: s.base, tags: s.tags } });
-      if ((s.scan.deleted || []).length) { s.step = "review"; render(); }
+      s.scan = await PR.api("/api/zotero/sync-preview", { method: "POST", body: { path: s.path, base: s.base, tags: s.tags, overview: s.quick } });
+      if ((s.scan.deleted || []).length || (s.quick && L.engine !== "none" && s.scan.new > ASK_ABOVE)) { s.step = "review"; render(); }
       else await syncStart([]);
     } catch (e) { PR.toast(PR.t("無法讀取：{msg}", { msg: e.message }), null, 8000); }
     finally { s.busy = false; if (s.step === "pick") render(); }
   }
   async function syncStart(selected) {
     try {
-      s.status = await PR.api("/api/zotero/sync", { method: "POST", body: { path: s.path, base: s.base, tags: s.tags, selected, library_token: s.scan.library_token } });
+      s.status = await PR.api("/api/zotero/sync", { method: "POST", body: { path: s.path, base: s.base, tags: s.tags, overview: s.quick, selected, library_token: s.scan.library_token } });
       s.step = "run"; poll();
     } catch (e) { PR.toast(PR.t("無法啟動：{msg}", { msg: e.message }), null, 8000); }
   }
   async function start() {
     s.busy = true; render();
     try {
-      s.status = await PR.api("/api/migrate/start", { method: "POST", body: { source: s.source, path: s.path, tags: s.tags, fetch: s.fetch, link: s.link } });
+      s.status = await PR.api("/api/migrate/start", { method: "POST", body: { source: s.source, path: s.path, tags: s.tags, fetch: s.fetch, link: s.link, overview: s.quick } });
       s.step = "run"; poll();
     } catch (e) { PR.toast(PR.t("無法啟動：{msg}", { msg: esc(e.message) }), null, 8000); }
     s.busy = false; render();
@@ -188,7 +197,7 @@
   });
   dlg.addEventListener("change", (e) => {
     if (e.target.name === "ztPath") { s.path = e.target.value; s.base = s.candidates.find(c => c.path === s.path)?.base || ""; render(); }
-    if (e.target.dataset.zo) { s[e.target.dataset.zo] = e.target.checked; if (s.link) s.fetch = false; render(); }
+    if (e.target.dataset.zo) { s[e.target.dataset.zo] = e.target.checked; if (s.link) s.fetch = false; const checked = [...box.querySelectorAll("[data-sync-id]:checked")].map((el) => el.dataset.syncId); render(); box.querySelectorAll("[data-sync-id]").forEach((el) => { el.checked = checked.includes(el.dataset.syncId); }); box.querySelector('[data-zo="' + e.target.dataset.zo + '"]')?.focus(); }
   });
   dlg.addEventListener("input", (e) => { if (e.target.id === "zoteroBase") s.base = e.target.value; });
   dlg.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
