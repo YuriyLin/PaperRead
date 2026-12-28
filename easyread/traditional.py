@@ -7,8 +7,17 @@ from .store import dir_lock, text_hash, write_json_atomic
 
 
 def convert(text):
-    return _tw_converter().convert(text) if isinstance(text, str) else text
+    if not isinstance(text, str):
+        return text
 
+    converter = _tw_converter()
+
+    # Preserve existing Taiwanese terminology.
+    # See BYVoid/OpenCC#950.
+    return "演算法".join(
+        converter.convert(part)
+        for part in text.split("演算法")
+    )
 
 def normalize(data: dict) -> None:
     """Convert authored translation fields only; never touch English, TeX, IDs or source hashes."""
