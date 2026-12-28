@@ -47,7 +47,11 @@ def _resolved_target(meta: dict | None, ui_lang: str) -> str:
         return meta["target"]
     if meta.get("title_zh"):
         return langs.DEFAULT
-    return "en" if ui_lang == "en" else ("zh" if ui_lang == "zh" else langs.DEFAULT)
+    if ui_lang == "en":
+        return "en"
+    if ui_lang == "pt-BR":
+        return "pt-BR"
+    return "zh" if ui_lang == "zh" else langs.DEFAULT
 
 
 def _reply_rule(target: str, ui_lang: str) -> str:
@@ -56,9 +60,13 @@ def _reply_rule(target: str, ui_lang: str) -> str:
             return "Respond in English"
         if target == "zh-TW":
             return "Respond in Traditional Chinese (Taiwan); do not use Simplified Chinese"
+        if target == "pt-BR":
+            return "Respond in natural Brazilian Portuguese (Português do Brasil); avoid European Portuguese phrasing"
         return f"Respond in {langs.TARGETS[langs.valid(target)][2]}"
     if target == "en":
         return "用英文（English）回答"  # i18n-ok
+    if target == "pt-BR":
+        return "用巴西葡萄牙語（Português do Brasil），使用自然流暢的巴西學術用語，不要使用歐洲葡萄牙語用語"  # i18n-ok
     if target == langs.DEFAULT:
         return "用繁體中文（臺灣用語），不可使用簡體字"  # i18n-ok
     return "用" + langs.prompt_name(target)  # i18n-ok
@@ -118,6 +126,9 @@ Before answering, silently verify facts, values, conditions, scope, modality, an
     elif target == "en":
         target_rule = "只輸出英文（English）回答，不附雙語對照。專業名詞、縮寫、程式碼和公式可以保留必要的原文。"  # i18n-ok
         std_rule = "以簡明技術寫作原則組織英文答案，不要聲稱答案已透過詞典校驗或標準認證。"  # i18n-ok
+    elif target == "pt-BR":
+        target_rule = "只輸出自然流暢的巴西葡萄牙語（Português do Brasil）回答，不要使用歐洲葡萄牙語用語，不附中文或英文翻譯、草稿或雙語對照。專業名詞、縮寫、程式碼和公式可以保留必要的原文。"  # i18n-ok
+        std_rule = "以簡明技術寫作原則組織巴西葡萄牙語答案，保持精簡明確，但不機械套用英文詞數限制，也不聲稱符合英文標準認證。"  # i18n-ok
     else:
         lang_desc = langs.prompt_name(target)
         target_rule = f"只輸出{lang_desc}回答，不附英文答案、英文草稿或雙語對照。專業名詞、縮寫、程式碼和公式可以保留必要的原文。"  # i18n-ok

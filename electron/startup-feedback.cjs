@@ -21,10 +21,27 @@ function loginShellPath(platform = process.platform, shell = process.env.SHELL |
   });
 }
 
-function loadingUrl(zh) {
-  const title = zh ? "正在開啟 PaperRead" : "Opening PaperRead";
-  const hint = zh ? "正在準備文獻庫，請稍候…" : "Preparing your library. Please wait…";
-  const html = `<!doctype html><html lang="${zh ? "zh-TW" : "en"}"><meta charset="utf-8">
+function loadingUrl(localeOrZh) {
+  const lang = localeOrZh === true ? "zh-TW" : localeOrZh === false ? "en" : (localeOrZh || "zh-TW");
+  const copy = {
+    "pt-BR": {
+      htmlLang: "pt-BR",
+      title: "Abrindo o PaperRead",
+      hint: "Preparando sua biblioteca. Aguarde…",
+    },
+    en: {
+      htmlLang: "en",
+      title: "Opening PaperRead",
+      hint: "Preparing your library. Please wait…",
+    },
+    "zh-TW": {
+      htmlLang: "zh-TW",
+      title: "正在開啟 PaperRead",
+      hint: "正在準備文獻庫，請稍候…",
+    },
+  };
+  const { htmlLang, title, hint } = copy[lang] || copy["zh-TW"];
+  const html = `<!doctype html><html lang="${htmlLang}"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>PaperRead</title><style>
 :root{color-scheme:light dark}body{margin:0;height:100vh;display:grid;place-content:center;text-align:center;background:#f5f3ed;color:#273e3e;font:16px system-ui,sans-serif}
@@ -35,12 +52,13 @@ h1{font-size:24px;font-weight:600}p{color:#657373}.loader{width:30px;height:30px
 }
 
 /* The last lines the backend wrote to its log since it was started, with the path of the log. "" when it wrote nothing. */
-function logTail(folder, since, zh, lines = 8) {
+function logTail(folder, since, localeOrZh, lines = 8) {
   const file = path.join(folder, "easyread.log");
   try {
     if (fs.statSync(file).mtimeMs < since) return "";
     const tail = fs.readFileSync(file, "utf8").trimEnd().split(/\r?\n/).slice(-lines).map(line => line.slice(0, 300)).join("\n");
-    return `\n\n${zh ? "紀錄檔" : "Log file"}: ${file}\n${tail}`;
+    const label = localeOrZh === "pt-BR" ? "Arquivo de log" : (localeOrZh === true || localeOrZh === "zh-TW") ? "紀錄檔" : "Log file";
+    return `\n\n${label}: ${file}\n${tail}`;
   } catch (_) {
     return "";
   }

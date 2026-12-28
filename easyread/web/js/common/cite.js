@@ -56,6 +56,28 @@
     return "@" + ({ journal: "article", conference: "inproceedings", preprint: "misc" }[type]) + "{" + key + ",\n  " + fields.join(",\n  ") + "\n}";
   }
 
+  const ABNT_SUFFIX = /^(?:j[úu]nior|jr|filho|neto|sobrinho|segundo|terceiro)$/i;
+
+  function abntSplit(name) {
+    if (chinese(name)) return { family: name, given: "" };
+    const clean = text(name);
+    if (clean.includes(",")) {
+      const [last, ...rest] = clean.split(",");
+      return { family: text(last), given: text(rest.join(",")) };
+    }
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 3 && ABNT_SUFFIX.test(parts[parts.length - 1].replace(/\./g, ""))) {
+      return { family: parts.slice(-2).join(" "), given: parts.slice(0, -2).join(" ") };
+    }
+    return { family: parts[parts.length - 1] || "", given: parts.slice(0, -1).join(" ") };
+  }
+
+  function abntAuthor(name) {
+    if (chinese(name)) return name;
+    const { family, given } = abntSplit(name);
+    return family.toLocaleUpperCase("pt-BR") + (given ? ", " + given : "");
+  }
+
   PR.cite = function (i, style) {
     if (style === "bibtex") return bibtex(i, citeKey(i));
     const names = authors(i);
@@ -64,6 +86,13 @@
       const who = names.length > 20 ? formatted.slice(0, 19).join(", ") + ", … " + formatted[formatted.length - 1] :
         formatted.length > 1 ? formatted.slice(0, -1).join(", ") + ", & " + formatted[formatted.length - 1] : formatted[0] || "";
       return [who, "(" + (text(i.year) || "n.d.") + ").", sentence(title(i)), source(i) + (text(i.url) ? (source(i) ? ". " : "") + text(i.url) : "")].filter(Boolean).join(" ");
+    }
+    if (style === "abnt") {
+      const who = names.length > 3 ? abntAuthor(names[0]) + " et al." : names.map(abntAuthor).join("; ");
+      const doi = PR.normalizeDoi(i.doi);
+      const pub = sentence([source(i), text(i.year)].filter(Boolean).join(", "));
+      const access = doi ? "DOI: https://doi.org/" + doi + "." : (text(i.url) ? "Disponível em: " + text(i.url) + "." : "");
+      return [sentence(who), sentence(title(i)), pub, access].filter(Boolean).join(" ");
     }
     const who = names.slice(0, 3).map((n) => authorName(n, false)).join(", ") +
       (names.length > 3 ? (names.some(chinese) ? ", 等" : ", et al.") : ""); // i18n-ok：引用按作者語言生成，不跟隨介面語言
@@ -81,9 +110,13 @@
   };
 
   function compareAuthor(a, b, style) {
-    const first = surname(authors(a)[0] || ""), second = surname(authors(b)[0] || "");
+    const first = style === "abnt" ? abntSplit(authors(a)[0] || "").family : surname(authors(a)[0] || "");
+    const second = style === "abnt" ? abntSplit(authors(b)[0] || "").family : surname(authors(b)[0] || "");
     if (style === "gb" && !!first !== !!second) return first ? -1 : 1;
     if (style === "gb" && chinese(first) !== chinese(second)) return chinese(first) ? 1 : -1;
+    if (style === "abnt") {
+      return first.localeCompare(second, "pt-BR", { sensitivity: "base" }) || title(a).localeCompare(title(b), "pt-BR");
+    }
     return first.localeCompare(second, chinese(first) && chinese(second) ? "zh-CN-u-co-pinyin" : "en", { sensitivity: "base" }) || title(a).localeCompare(title(b), "en");
   }
 

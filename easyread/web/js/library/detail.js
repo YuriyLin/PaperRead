@@ -103,7 +103,7 @@
       '<div class="cover">' + thumb + '<div class="actions">' +
       '<a class="btn accent" href="/read/' + i.id + '">' + PR.icon("book", "sm") + readLabel + "</a>" +
       '<a class="btn line" href="/p/' + i.id + '/source.pdf" target="_blank" rel="noopener">' + PR.icon("pdf", "sm") + PR.t("開啟原 PDF") + "</a>" +
-      '<div class="act-row"><button class="btn line" data-d="cite" title="' + PR.t("複製參考文獻格式：GB/T 7714、APA、BibTeX") + '">' + PR.icon("copy", "sm") + PR.t("複製引用") + "</button>" +
+      '<div class="act-row"><button class="btn line" data-d="cite" title="' + PR.t("複製參考文獻格式：GB/T 7714、APA、ABNT、BibTeX") + '">' + PR.icon("copy", "sm") + PR.t("複製引用") + "</button>" +
       '<button class="btn icon line" data-d="star" title="' + PR.t("星標（S）") + '" style="color:' + (i.starred ? "#c9a24a" : "") + '">' + PR.icon("star", "sm").replace('class="i sm"', 'class="i sm"' + (i.starred ? ' style="fill:currentColor"' : "")) + "</button>" +
       '<button class="btn icon line' + (i.archived ? " on" : "") + '" data-d="archive" title="' + (i.archived ? PR.t("移出封存（還原）") : PR.t("封存論文（移出看板）")) + '">' + PR.icon("archive", "sm") + "</button>" +
       '<button class="btn icon line" data-d="more" title="' + PR.t("更多：匯出、開啟資料夾、回收桶") + '">' + PR.icon("more", "sm") + "</button></div></div></div>" +
@@ -195,14 +195,19 @@
     else if (act === "read") L.openReader(i.id);
     else if (act === "model-settings") PR.openSettings("chat");
     else if (act === "abs") { PR.$("#abs").classList.toggle("open"); d.textContent = PR.$("#abs").classList.contains("open") ? PR.t("收合") : PR.t("展開全文"); }
-    else if (act === "cite") PR.menu(d, [
-      { label: PR.t("GB/T 7714 · 中文論文、學位論文"), icon: "copy", fn: () => copy(PR.cite(i, "gb"), PR.t(" GB/T 7714 引用")) },
-      { label: PR.t("APA · 英文論文常用"), icon: "copy", fn: () => copy(PR.cite(i, "apa"), PR.t(" APA 引用")) },
-      { label: "BibTeX · LaTeX / Overleaf", icon: "copy", fn: () => copy(PR.cite(i, "bibtex"), " BibTeX") },
-      { label: PR.t("Zotero RDF · 保留預印本類型"), icon: "download", fn: () => PR.openCiteExport([i], i.title_en || i.title_zh, "zotero") },
-      "-",
-      { label: PR.t("標題 + 連結 · 發給別人"), icon: "link", fn: () => copy((i.title_zh ? PR.t("{a}（{b}）", { a: i.title_zh, b: i.title_en }) : i.title_en) + "\n" + (i.url || ""), PR.t("標題和連結")) },
-    ]);
+    else if (act === "cite") {
+      const abntItem = { label: PR.t("ABNT · 巴西學術規範 (NBR 6023)"), icon: "copy", fn: () => copy(PR.cite(i, "abnt"), PR.t(" ABNT 引用")) };
+      const gbItem = { label: PR.t("GB/T 7714 · 中文論文、學位論文"), icon: "copy", fn: () => copy(PR.cite(i, "gb"), PR.t(" GB/T 7714 引用")) };
+      const apaItem = { label: PR.t("APA · 英文論文常用"), icon: "copy", fn: () => copy(PR.cite(i, "apa"), PR.t(" APA 引用")) };
+      const styles = PR.lang === "pt-BR" ? [abntItem, apaItem, gbItem] : [gbItem, apaItem, abntItem];
+      PR.menu(d, [
+        ...styles,
+        { label: "BibTeX · LaTeX / Overleaf", icon: "copy", fn: () => copy(PR.cite(i, "bibtex"), " BibTeX") },
+        { label: PR.t("Zotero RDF · 保留預印本類型"), icon: "download", fn: () => PR.openCiteExport([i], i.title_en || i.title_zh, "zotero") },
+        "-",
+        { label: PR.t("標題 + 連結 · 發給別人"), icon: "link", fn: () => copy((i.title_zh ? PR.t("{a}（{b}）", { a: i.title_zh, b: i.title_en }) : i.title_en) + "\n" + (i.url || ""), PR.t("標題和連結")) },
+      ]);
+    }
     else if (act === "more") PR.rowMenu(i.id, d);
     else if (act === "cancel") { await PR.api("/api/p/" + i.id + "/cancel", { method: "POST", body: {} }); L.load(); }
     else if (act === "retry-failed") { if (PR.confirmMineruCloudUpload && !(await PR.confirmMineruCloudUpload())) return; await PR.api("/api/p/" + i.id + "/translate", { method: "POST", body: { failed: true } }); PR.toast(PR.t("正在重試")); L.load(); }

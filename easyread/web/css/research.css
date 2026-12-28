@@ -7,6 +7,10 @@ html[lang="en"] .blk-heading.appendix-start::after { content: "Appendix"; }
 html[lang="en"] .card .q::before { content: "Q  "; }
 html[lang="en"] .card .quote.lost::after { content: " (translation changed; this passage was not found)"; }
 html[lang="en"] #chatpanel.drop-ok .ch-compose::after { content: "Release to quote this passage"; }
+html[lang="pt-BR"] .blk-heading.appendix-start::after { content: "Apêndice"; letter-spacing: .12em; }
+html[lang="pt-BR"] .card .q::before { content: "P: "; }
+html[lang="pt-BR"] .card .quote.lost::after { content: " (tradução alterada, trecho não encontrado)"; }
+html[lang="pt-BR"] #chatpanel.drop-ok .ch-compose::after { content: "Solte para citar este trecho"; }
 body.rp-open #researchpanel { transform: none; }
 .research-v2-head { display:flex; align-items:center; height:50px; gap:8px; padding:0 12px 0 16px; border-bottom:1px solid var(--rule); color:var(--ink); background:var(--surface); }
 .research-v2-head b { font-size:13px; font-weight:600; }

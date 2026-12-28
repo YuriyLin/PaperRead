@@ -14,7 +14,8 @@ from pathlib import Path
 
 # 不匯入 config：config 間接匯入了很多用 tr 的模組，這裡保持沒有套件內依賴
 EN_PATH = Path(__file__).resolve().parent / "web" / "i18n" / "en.json"
-CHOICES = ("auto", "zh-TW", "en")  # an older saved "zh" falls back to zh-TW
+PT_BR_PATH = Path(__file__).resolve().parent / "web" / "i18n" / "pt-BR.json"
+CHOICES = ("auto", "zh-TW", "en", "pt-BR")  # an older saved "zh" falls back to zh-TW
 
 
 @lru_cache(maxsize=1)
@@ -29,6 +30,18 @@ def en_dict() -> dict:
         return {}
 
 
+@lru_cache(maxsize=1)
+def _pt_br_cached(mtime: float) -> dict:
+    return json.loads(PT_BR_PATH.read_text(encoding="utf-8"))
+
+
+def pt_br_dict() -> dict:
+    try:
+        return _pt_br_cached(PT_BR_PATH.stat().st_mtime)
+    except (OSError, ValueError):
+        return {}
+
+
 def _is_zh(tag: str | None) -> bool:
     tag = (tag or "").strip().lower().replace("_", "-")
     return tag.startswith("zh") or tag.startswith("chinese")
@@ -36,7 +49,11 @@ def _is_zh(tag: str | None) -> bool:
 
 def _locale(tag: str | None) -> str:
     tag = (tag or "").strip().lower().replace("_", "-")
-    return "en" if tag and not _is_zh(tag) else "zh-TW"
+    if _is_zh(tag):
+        return "zh-TW"
+    if tag.startswith(("pt", "portuguese")):
+        return "pt-BR"
+    return "en" if tag else "zh-TW"
 
 
 @lru_cache(maxsize=1)
@@ -53,7 +70,12 @@ def system_lang() -> str:
         try:
             import ctypes
             lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
-            return "zh-TW" if (lang_id & 0x3FF) == 0x04 else "en"
+            primary = lang_id & 0x3FF
+            if primary == 0x04:
+                return "zh-TW"
+            if primary == 0x16:
+                return "pt-BR"
+            return "en"
         except (AttributeError, OSError):
             pass
     if sys.platform == "darwin":
@@ -70,6 +92,8 @@ def choice() -> str:
     forced = os.environ.get("EASYREAD_LANG")  # 測試、排查問題時暫時指定，優先於設定
     if _is_zh(forced):  # "zh" was a choice of its own before; it still has to win over the settings
         return "zh-TW"
+    if forced and forced.strip().lower().replace("_", "-") in ("pt-br", "pt"):
+        return "pt-BR"
     if forced == "en":
         return forced
     from . import prefs
@@ -84,8 +108,11 @@ def lang() -> str:
 
 def tr(text: str, /, **kw) -> str:
     """Translate one interface string, keeping Chinese content and variables intact."""
-    if lang() == "en":
+    current = lang()
+    if current == "en":
         text = en_dict().get(text) or text
+    elif current == "pt-BR":
+        text = pt_br_dict().get(text) or text
     return text.format(**kw) if kw else text
 
 
@@ -105,14 +132,15 @@ def _tw_converter():
 
 
 def inject(page: str, language: str | None = None) -> str:
-    """回傳頁面時寫上語言，英文時把詞典也塞進去，前端同步就能用。"""
+    """回傳頁面時寫上語言，英文或葡萄牙語時把詞典也塞進去，前端同步就能用。"""
     picked = choice() if language is None else language  # 設定裡的「介面語言」要顯示目前選的是哪項
     language = language or lang()
     from . import config, langs  # 用到時再匯入，見檔案開頭
     target = langs.valid(config.load().get("target"))  # 設定裡的譯文語言：按鈕文字、沒譯過的論文用它
-    html_lang = "en" if language == "en" else "zh-TW"
+    html_lang = "en" if language == "en" else "pt-BR" if language == "pt-BR" else "zh-TW"
     page = page.replace('<html lang="zh-TW">', f'<html lang="{html_lang}" data-lang-choice="{picked}" data-target="{target}">', 1)
-    if language == "en":
-        payload = json.dumps(en_dict(), ensure_ascii=False).replace("<", "\\u003c")
+    if language in ("en", "pt-BR"):
+        dictionary = pt_br_dict() if language == "pt-BR" else en_dict()
+        payload = json.dumps(dictionary, ensure_ascii=False).replace("<", "\\u003c")
         page = page.replace("</title>", f'</title>\n<script id="pr-i18n" type="application/json">{payload}</script>', 1)
     return page

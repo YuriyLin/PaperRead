@@ -7,7 +7,7 @@ from pathlib import Path
 from pathlib import PurePosixPath, PureWindowsPath
 from urllib.parse import quote
 
-from .. import config, prefs
+from .. import config, i18n, prefs
 from ..i18n import tr
 
 
@@ -23,6 +23,18 @@ KINDS = {
 # New multi-file Obsidian export layout.  The legacy folders above remain
 # readable for compatibility with existing Research OS notes.
 EXPORT_FOLDERS = ("01-論文分析", "02-心智圖", "03-閱讀標註", "04-論文深度剖析", "05-跨論文比較", "06-論文摘要")
+PT_BR_EXPORT_FOLDERS = (
+    "01-Analise-de-Artigos",
+    "02-Mapas-Mentais",
+    "03-Anotacoes-de-Leitura",
+    "04-Analise-Profunda",
+    "05-Comparacao-entre-Artigos",
+    "06-Resumos-de-Artigos",
+)
+
+
+def vault_export_folders(lang: str | None = None) -> tuple[str, ...]:
+    return PT_BR_EXPORT_FOLDERS if (lang or i18n.lang()) == "pt-BR" else EXPORT_FOLDERS
 
 
 def state_dir() -> Path:
@@ -96,7 +108,7 @@ def set_vault(raw: str, folders=None) -> Path:
     if path == config.HOME.resolve() or path == config.library_dir().resolve():
         raise ValueError(tr("請選擇 Obsidian Vault 資料夾，不可選 PaperRead 資料目錄。"))
     prefs.save({"research": {"vault": str(path), "folders": selected_folders}})
-    for name in {*KINDS.values(), *EXPORT_FOLDERS}:
+    for name in {*KINDS.values(), *vault_export_folders()}:
         (path / "Research" / name).mkdir(parents=True, exist_ok=True)
     return path
 
@@ -151,6 +163,8 @@ def markdown_path(root: Path, kind: str, title: str, identity: str) -> Path:
     folder = KINDS.get(kind)
     if not folder:
         raise ValueError(tr("不支援的研究筆記類型。"))
+    if kind == "comparison" and i18n.lang() == "pt-BR":
+        folder = "05-Comparacao-entre-Artigos"
     safe = re.sub(r"[<>:\"/\\|?*\x00-\x1f]", "-", title).strip(" .-")[:100] or kind.title()
     if safe.upper() in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}:
         safe = "_" + safe

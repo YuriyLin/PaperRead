@@ -141,3 +141,13 @@ class DeepAnalysisTest(unittest.TestCase):
         # Traditional Chinese target
         prompt_zh_tw = deep_analysis.build_audit_prompt({"target": "zh-TW"}, "Paper text")
         self.assertIn("繁體中文（臺灣習慣用語）", prompt_zh_tw)
+
+        # Brazilian Portuguese target
+        prompt_pt = deep_analysis.build_audit_prompt({"target": "pt-BR"}, "Paper text", focus="Ablações")
+        self.assertIn("português do Brasil", prompt_pt)
+        self.assertIn("## 1. Hipóteses centrais e alinhamento com as evidências", prompt_pt)
+        self.assertIn("## 6. Análise aprofundada do foco solicitado", prompt_pt)
+        from unittest import mock
+        with mock.patch("easyread.i18n.lang", return_value="pt-BR"):
+            prompt_pt_fallback = deep_analysis.build_audit_prompt({}, "Paper text")
+        self.assertIn("português do Brasil", prompt_pt_fallback)

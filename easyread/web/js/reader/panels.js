@@ -153,8 +153,8 @@
   if (stickerSpan) stickerSpan.textContent = PR.t("貼紙");
   /* 設定裡關掉的功能：頂欄按鈕也藏起來 */
   PR.updateKeyTitles = function () {
-    const isEn = PR.lang === "en";
-    const fmt = (base, k) => (k ? (isEn ? base + " (" + k + ")" : base + "（" + k + "）") : base); // i18n-ok
+    const isLatin = PR.lang === "en" || PR.lang === "pt-BR";
+    const fmt = (base, k) => (k ? (isLatin ? base + " (" + k + ")" : base + "（" + k + "）") : base); // i18n-ok
     const set = (sel, base, k) => {
       const el = PR.$(sel);
       if (el) el.title = fmt(base, k);
@@ -170,11 +170,11 @@
     set('[data-act="research"]', PR.t("研究"), PR.keyOf("research"));
 
     const ku = PR.keyOf("fontUp"), kd = PR.keyOf("fontDown");
-    const fontK = [ku, kd].filter(Boolean).join(isEn ? " / " : "、"); // i18n-ok
+    const fontK = [ku, kd].filter(Boolean).join(isLatin ? " / " : "、"); // i18n-ok
     const fontAdj = fontK ? fontK + " " + PR.t("調字級") : "";
     const elSettings = PR.$('[data-act="settings"]');
     if (elSettings) {
-      elSettings.title = fontAdj ? (isEn ? PR.t("字級、內文寬度、字型") + " (" + fontAdj + ")" : PR.t("字級、內文寬度、字型") + "（" + fontAdj + "）") : PR.t("字級、內文寬度、字型"); // i18n-ok
+      elSettings.title = fontAdj ? (isLatin ? PR.t("字級、內文寬度、字型") + " (" + fontAdj + ")" : PR.t("字級、內文寬度、字型") + "（" + fontAdj + "）") : PR.t("字級、內文寬度、字型"); // i18n-ok
     }
 
     set('[data-pv="prev"]', PR.t("上一頁"), PR.keyOf("pagePrev"));

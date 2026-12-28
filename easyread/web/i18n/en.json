@@ -312,7 +312,9 @@
   "處理中": "Processing",
   "複製": "Duplicate",
   "複製 BibTeX": "Copy BibTeX",
-  "複製參考文獻格式：GB/T 7714、APA、BibTeX": "Copy citation: GB/T 7714, APA, BibTeX",
+  "複製參考文獻格式：GB/T 7714、APA、ABNT、BibTeX": "Copy citation: GB/T 7714, APA, ABNT, BibTeX",
+  "ABNT · 巴西學術規範 (NBR 6023)": "ABNT · Brazilian academic standard (NBR 6023)",
+  " ABNT 引用": " ABNT citation",
   "無法複製，請手動選取文字。": "Couldn't copy. Please select it manually",
   "複製引用": "Copy citation",
   "複製段落連結（貼進筆記軟體）": "Copy paragraph link (for your notes app)",
@@ -2731,5 +2733,7 @@
   "下載 multilingual-e5-small 並在背景補算本機向量，與 FTS5 混合排序。可改用其他下載網址：": "Download multilingual-e5-small and build local vectors in the background for hybrid ranking with FTS5. You can use another download address:",
   "模型下載網址（選填）": "Model download address (optional)",
   "模型下載網址必須以 http:// 或 https:// 開頭。": "The model download address must start with http:// or https://.",
-  "PaperRead 正在關閉，請重新開啟後再修改": "PaperRead is closing. Reopen it before making changes."
+  "PaperRead 正在關閉，請重新開啟後再修改": "PaperRead is closing. Reopen it before making changes.",
+  "葡萄牙語（巴西）": "Portuguese (Brazil)",
+  "書目資料": "Bibliography"
 }

@@ -52,7 +52,7 @@
   };
   const candidateFor = (work) => S.candidates.find((c) => samePaper(c.paper, work));
   const savedFor = (work) => S.saved.find((item) => samePaper(item.metadata || {}, work));
-  const dateText = (v) => v ? new Date(v + "T00:00:00").toLocaleDateString(PR.lang === "en" ? "en-US" : "zh-TW", { month: "numeric", day: "numeric" }) : "";
+  const dateText = (v) => v ? new Date(v + "T00:00:00").toLocaleDateString(PR.localeTag ? PR.localeTag() : (PR.lang === "en" ? "en-US" : PR.lang === "pt-BR" ? "pt-BR" : "zh-TW"), { month: "numeric", day: "numeric" }) : "";
   const dayIso = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
   const escAttr = (v) => esc(v).replace(/'/g, "&#39;");
   const btn = (label, action, cls = "line", attrs = "") => '<button class="btn sm ' + cls + '" data-action="' + action + '" ' + attrs + '>' + label + "</button>";
@@ -292,7 +292,8 @@
   function renderSourceFilter() {
     const selected = new Set(S.venueSelected.map((s) => s.id));
     const types = { conference: "會議", journal: "期刊", "book series": "書籍系列", repository: "典藏庫", "ebook platform": "電子書平臺" }; // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
-    const choices = S.venueOptions.map((s) => '<label class="rw-source-option"><input type="checkbox" data-source-choice="' + escAttr(s.id) + '"' + (selected.has(s.id) ? " checked" : "") + '><span>' + esc(s.name) + '<small>' + esc((s.matched_queries || []).join(" / ")) + ' · ' + esc(PR.t(types[s.type] || s.type || "來源類型未提供")) + ' · ' + esc(PR.t("OpenAlex 收錄 {n} 篇", { n: s.works_count == null ? PR.t("未提供") : s.works_count.toLocaleString() })) + '</small></span></label>').join(""); // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
+    const loc = PR.localeTag ? PR.localeTag() : undefined;
+    const choices = S.venueOptions.map((s) => '<label class="rw-source-option"><input type="checkbox" data-source-choice="' + escAttr(s.id) + '"' + (selected.has(s.id) ? " checked" : "") + '><span>' + esc(s.name) + '<small>' + esc((s.matched_queries || []).join(" / ")) + ' · ' + esc(PR.t(types[s.type] || s.type || "來源類型未提供")) + ' · ' + esc(PR.t("OpenAlex 收錄 {n} 篇", { n: s.works_count == null ? PR.t("未提供") : s.works_count.toLocaleString(loc) })) + '</small></span></label>').join(""); // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
     return '<div class="rw-source-filter"><label for="rw-venue-query">出版來源</label><input id="rw-venue-query" value="' + escAttr(S.venueQuery) + '" placeholder="ICCV、ECCV、CVPR"><button type="button" class="btn sm line" data-action="search-sources"' + (S.venueBusy ? " disabled" : "") + '>' + PR.t(S.venueBusy ? "正在查詢…" : "加入出版來源") + '</button><span class="rw-source">' + PR.t("已選 {n} 個來源", { n: S.venueSelected.length }) + '</span>' + (S.venueSelected.length ? btn("清除選取", "clear-source", "line") : "") + '</div>' + (choices ? '<div class="rw-source-options">' + choices + '</div>' : "") + (S.venueWarning ? '<div class="rw-stale">' + esc(S.venueWarning) + '</div>' : ""); // i18n-ok: 研究工作區依產品規格固定使用繁體中文。
   }
   function alreadyInLibrary(w) {
@@ -329,11 +330,12 @@
   }
   function workCard(w) {
     const key = paperKey(w), inCandidate = Boolean(candidateFor(w));
-    const citations = w.cited_by_count == null ? PR.t("引用數未提供") : PR.t("引用 {n}", { n: Number(w.cited_by_count).toLocaleString() }); // i18n-ok: Research 工作區依產品規格固定使用繁體中文。
+    const loc = PR.localeTag ? PR.localeTag() : undefined;
+    const citations = w.cited_by_count == null ? PR.t("引用數未提供") : PR.t("引用 {n}", { n: Number(w.cited_by_count).toLocaleString(loc) }); // i18n-ok: Research 工作區依產品規格固定使用繁體中文。
     const metadata = [w.authors, w.year, w.venue, citations].filter(Boolean).map(esc).join(" · ");
     const targetId = relationTargetId(w);
     const relationBtn = targetId ? btn(PR.t("關聯研究"), "explore-relation", "line", 'data-work="' + escAttr(targetId) + '" data-title="' + escAttr(w.title || "") + '" data-doi="' + escAttr(w.doi || "") + '"') : "";
-    return '<article class="rw-card rw-paper"><h3>' + titleHtml(w.title) + '</h3><div class="meta">' + metadata + '</div><div>' + (w.pdf_url ? '<span class="rw-chip oa">' + PR.t("有公開 PDF") + '</span>' : w.is_oa ? '<span class="rw-chip">' + PR.t("可公開取用，PDF 未確認") + '</span>' : '<span class="rw-chip">' + PR.t("公開 PDF 未確認") + '</span>') + (w.publication_type ? '<span class="rw-chip">' + PR.t("書目類型：") + esc(w.publication_type) + '</span>' : "") + (inCandidate ? '<span class="rw-chip">' + PR.t("候選論文") + '</span>' : "") + '</div><p class="abstract">' + esc(w.abstract || PR.t("來源未提供摘要。")) + '</p>' + (w.recommendation_reason ? '<div class="rw-source"><span>' + PR.t("推薦依據：") + '</span> ' + esc(w.recommendation_reason) + '</div>' : "") + '<div class="rw-source"><span>' + PR.t("資料來源：") + '</span> ' + esc((w.sources || [w.source || "OpenAlex"]).join(PR.lang === "en" ? ", " : "、")) /* i18n-ok */ + checkedLabel() + '</div><div class="actions">' + btn(inCandidate ? PR.t("移出候選") : PR.t("加入候選"), "candidate", inCandidate ? "line" : "accent", 'data-key="' + escAttr(key) + '"') + relationBtn + (w.url ? '<a class="btn sm line" target="_blank" rel="noopener" href="' + escAttr(w.url) + '">' + PR.t("論文來源") + '</a>' : "") + "</div></article>";
+    return '<article class="rw-card rw-paper"><h3>' + titleHtml(w.title) + '</h3><div class="meta">' + metadata + '</div><div>' + (w.pdf_url ? '<span class="rw-chip oa">' + PR.t("有公開 PDF") + '</span>' : w.is_oa ? '<span class="rw-chip">' + PR.t("可公開取用，PDF 未確認") + '</span>' : '<span class="rw-chip">' + PR.t("公開 PDF 未確認") + '</span>') + (w.publication_type ? '<span class="rw-chip">' + PR.t("書目類型：") + esc(w.publication_type) + '</span>' : "") + (inCandidate ? '<span class="rw-chip">' + PR.t("候選論文") + '</span>' : "") + '</div><p class="abstract">' + esc(w.abstract || PR.t("來源未提供摘要。")) + '</p>' + (w.recommendation_reason ? '<div class="rw-source"><span>' + PR.t("推薦依據：") + '</span> ' + esc(w.recommendation_reason) + '</div>' : "") + '<div class="rw-source"><span>' + PR.t("資料來源：") + '</span> ' + esc((w.sources || [w.source || "OpenAlex"]).join((PR.lang === "en" || PR.lang === "pt-BR") ? ", " : "、")) /* i18n-ok */ + checkedLabel() + '</div><div class="actions">' + btn(inCandidate ? PR.t("移出候選") : PR.t("加入候選"), "candidate", inCandidate ? "line" : "accent", 'data-key="' + escAttr(key) + '"') + relationBtn + (w.url ? '<a class="btn sm line" target="_blank" rel="noopener" href="' + escAttr(w.url) + '">' + PR.t("論文來源") + '</a>' : "") + "</div></article>";
   }
   function candidateStateIcon(kind) {
     const body = {
@@ -394,7 +396,7 @@
     const sep = PR.lang === "en" ? ", " : ", "; // i18n-ok: author separator
     if (normalized.length > maxCount) {
       const hasCjk = normalized.some((n) => /[\u4e00-\u9fff]/.test(n));
-      const suffix = hasCjk && PR.lang !== "en" ? " 等" : " et al."; // i18n-ok: standard bibliographic suffix
+      const suffix = hasCjk && !(PR.lang === "en" || PR.lang === "pt-BR") ? " 等" : " et al."; // i18n-ok: standard bibliographic suffix
       return normalized.slice(0, maxCount).join(sep) + suffix;
     }
     return normalized.join(sep);
@@ -705,7 +707,7 @@
       if (titles.length >= 3) break;
     }
     if (!titles.length) return "";
-    const sep = PR.lang === "en" ? ", " : "、"; // i18n-ok: punctuation
+    const sep = (PR.lang === "en" || PR.lang === "pt-BR") ? ", " : "、"; // i18n-ok: punctuation
     const total = list.length;
     return titles.join(sep) + (total > 3 ? " " + PR.t("等 {n} 篇", { n: total }) : "");
   }
@@ -726,7 +728,7 @@
       const hay = [record.title, record.preview, papers].filter(Boolean).join(" ").toLowerCase();
       return hay.includes(query);
     }).slice().sort((a, b) => {
-      if (S.reportSort === "title") return String(a.title || "").localeCompare(String(b.title || ""), PR.lang === "en" ? "en" : "zh-Hant");
+      if (S.reportSort === "title") return String(a.title || "").localeCompare(String(b.title || ""), PR.lang === "en" ? "en" : PR.lang === "pt-BR" ? "pt-BR" : "zh-Hant");
       const ta = String(a.updated || a.created || ""), tb = String(b.updated || b.created || "");
       return tb.localeCompare(ta);
     });

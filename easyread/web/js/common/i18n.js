@@ -6,12 +6,15 @@ window.PR = window.PR || {};
 
   let dict = {};
   try { dict = JSON.parse((document.getElementById("pr-i18n") || {}).textContent || "{}"); } catch (e) { dict = {}; }
-  PR.lang = document.documentElement.lang === "en" ? "en" : "zh-TW";
+  const rawLang = (document.documentElement.lang || "").toLowerCase();
+  PR.lang = rawLang === "en" ? "en" : (rawLang === "pt-br" || rawLang === "pt") ? "pt-BR" : "zh-TW";
   PR.langChoice = document.documentElement.dataset.langChoice || "zh-TW";
   PR.target = document.documentElement.dataset.target || "zh-TW";  // 譯文語言（論文翻成什麼），名字表在 util.js
+  PR.isLatin = () => PR.lang === "en" || PR.lang === "pt-BR";
+  PR.localeTag = () => PR.lang === "en" ? "en-US" : PR.lang === "pt-BR" ? "pt-BR" : "zh-TW";
 
   const fill = (s, vars) => vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : s;
-  PR.t = (zh, vars) => fill(PR.lang === "en" ? dict[zh] || zh : zh, vars);
+  PR.t = (zh, vars) => fill(PR.isLatin() ? dict[zh] || zh : zh, vars);
 
   /* 寫死在 HTML 裡的中文：按原文整句對照替換，HTML 不用改 */
   const CJK = /[一-鿿]/;
@@ -19,7 +22,7 @@ window.PR = window.PR || {};
   const USER_CONTENT = "[data-no-i18n], #paper .blk, #paper .paper-head h1, #paper .paper-head .kicker, #paper .paper-head .title-en, #paper .paper-head .byline, #paper .demo-credit, .rw-paper h3, .rw-paper .meta, .rw-paper .abstract, .rw-path-card h3, .rw-path-card .meta, .rw-path-card > div > p:not(.rw-source), .rp-node, .markdown-body";
   const isUserContent = (el) => el && el.closest && el.closest(USER_CONTENT);
   PR.translateDom = function (root) {
-    if (PR.lang !== "en") return;
+    if (!PR.isLatin()) return;
     root = root || document.body;
     if (root.nodeType === Node.TEXT_NODE) {
       if (isUserContent(root.parentElement)) return;
@@ -50,7 +53,7 @@ window.PR = window.PR || {};
       }
     }); });
   };
-  if (PR.lang === "en") {
+  if (PR.isLatin()) {
     const translatedTitle = dict[document.title];
     if (translatedTitle) document.title = translatedTitle;
     const watchDom = () => {

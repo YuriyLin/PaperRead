@@ -65,14 +65,28 @@ class LangsTest(unittest.TestCase):
 
     def test_reply_language(self):
         self.assertEqual(langs.reply_lang({"target": "de"}), "德語（Deutsch）")
+        self.assertEqual(langs.reply_lang({"target": "pt-BR"}), "葡萄牙語（巴西，Português do Brasil）")
         self.assertEqual(langs.reply_lang({"title_zh": "舊論文"}), "繁體中文（臺灣用語，zh-TW；不可使用簡體字）")
         self.assertEqual(langs.reply_language_rule({"title_zh": "舊論文"}), "用繁體中文（臺灣用語），不可使用簡體字")
         with mock.patch("easyread.i18n.lang", lambda: "en"):
             self.assertEqual(langs.reply_lang({}), "英文（English）")
             self.assertEqual(langs.reply_language_rule({}), "用英文（English）")
+        with mock.patch("easyread.i18n.lang", lambda: "pt-BR"):
+            self.assertEqual(langs.reply_lang({}), "葡萄牙語（巴西，Português do Brasil）")
+            self.assertIn("巴西葡萄牙語", langs.reply_language_rule({}))
         with mock.patch("easyread.i18n.lang", lambda: "zh"):
             self.assertEqual(langs.reply_lang({}), "中文")
             self.assertEqual(langs.reply_language_rule({}), "用中文")
+
+    def test_pt_br_target_and_prompts(self):
+        set_meta(self.ws, target="pt-BR")
+        self.assertEqual(langs.of_paper({"target": "pt-BR"}), "pt-BR")
+        for text in (prompts.translate(self.ws, [1], "text", ""),
+                     prompts_en.fill(self.ws, [1], {"p1-1": "Hello"})):
+            self.assertIn("巴西葡萄牙語", text)
+            self.assertNotIn("中文譯文", text)
+        with mock.patch.object(settings_api.config, "save", lambda patch: patch), mock.patch.object(settings_api.config, "public", lambda c: c):
+            self.assertEqual(settings_api.save_config({"target": "pt-BR"})["config"]["target"], "pt-BR")
 
     def test_prompts_en_fill_uses_simplified_example_for_zh(self):
         set_meta(self.ws, target="zh")

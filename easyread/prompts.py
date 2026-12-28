@@ -109,6 +109,10 @@ def rules(target: str = "zh", custom_prompt: str = "") -> str:
         out = _tw_prompt(RULES) + "\n- 所有譯文欄位一律使用繁體中文與臺灣學術用語；保留模型、資料集及指標的英文名稱，不可使用簡體字。"
     elif target == "zh":
         out = RULES
+    elif target == "pt-BR":
+        name = langs.prompt_name(target)
+        out = (_swap(RULES, _RULES_SWAP, target) +
+               f"\n- 譯文語言是{name}：zh、caption_zh、title_zh 這些欄位名是歷史叫法，裡面一律寫自然流暢的巴西葡萄牙語學術用語（避免歐洲葡萄牙語用語），不要寫中文；保留模型、資料集與指標的常見英文專業名稱。")
     else:
         name = langs.prompt_name(target)
         out = (_swap(RULES, _RULES_SWAP, target) +
@@ -416,6 +420,7 @@ def retranslate_table(ws: Workspace, key: str, hint: str, engine_mode: str = "te
         f"請重新解析並重排論文第 {page_n or '?'} 頁中的表格（區塊 ID：{bid}）。{see}",
         target,
     )
+    table_label = f"Tabela {b.get('num') or ''}" if target == "pt-BR" else f"表 {b.get('num') or ''}"
     table_rules = _target_prompt(
         "表格重解規則：\n"
         "- head 與 rows 必須是二維字串陣列，且每一列的欄數完全一致；若只有一欄表頭則 head 為單列二維陣列 `[[...]]`。\n"
@@ -423,7 +428,7 @@ def retranslate_table(ws: Workspace, key: str, hint: str, engine_mode: str = "te
         "- 表頭與儲存格預設保留論文原文語言（僅在下方「使用者補充指示」明確要求翻譯時才翻譯）。\n"
         "- 儲存格與圖說中的數學符號、希臘字母、上下標（例如 Refcoco_{val}、\\Delta_{RL-SFT}）請用 $TeX$ 包起來，JSON 字串內反斜線要寫兩個（如 \\\\Delta、\\\\text{}）。\n"
         + ("- 此頁目前為只讀原文模式，caption_zh 請輸出空字串 \"\"。"
-           if read_only else f"- 若有 caption_en，caption_zh 請翻成流暢的{langs.prompt_name(target)}（保留圖號「表 {b.get('num') or ''}」與術語一致）。"),
+           if read_only else f"- 若有 caption_en，caption_zh 請翻成流暢的{langs.prompt_name(target)}（保留圖號「{table_label}」與術語一致）。"),
         target,
     )
     hint_sec = (_target_prompt("使用者補充指示（請優先依此重分表格或調整）：\n", target) + hint + "\n\n") if hint else ""

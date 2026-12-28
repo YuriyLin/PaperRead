@@ -6,7 +6,7 @@ window.PR = window.PR || {};
 
   function tokens(n) {
     n = Number(n) || 0;
-    if (n < 1000) return n.toLocaleString("en-US");
+    if (n < 1000) return n.toLocaleString(PR.localeTag ? PR.localeTag() : "en-US");
     const unit = n >= 1e9 ? [1e9, "B"] : n >= 1e6 ? [1e6, "M"] : [1e3, "K"];
     return (n / unit[0]).toFixed(1).replace(/\.0$/, "") + unit[1];
   }
@@ -25,6 +25,7 @@ window.PR = window.PR || {};
     const d = new Date(ts * 1000);
     const time = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
     if (PR.lang === "en") return "Resets " + ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()] + ", " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()] + " " + d.getDate() + " " + time;
+    if (PR.lang === "pt-BR") return "Reinicia " + ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."][d.getDay()] + ", " + d.getDate() + " " + ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."][d.getMonth()] + " " + time;
     return (d.getMonth() + 1) + " 月 " + d.getDate() + " 日（週" + "日一二三四五六"[d.getDay()] + "）" + time + " 重設";  // i18n-ok
   }
 

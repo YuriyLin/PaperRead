@@ -211,12 +211,32 @@ MINDMAP_LANGUAGE_GUIDES = {
             "3. 嚴格基於所提供的文字整理，嚴禁虛構未出現的資料、資料集或實驗結果。"  # i18n-ok: model prompt content
         ),
     },
+    "pt-BR": {
+        "name": "巴西葡萄牙語（Português do Brasil）",  # i18n-ok: model prompt content
+        "branches": [
+            "`Contexto e Problema de Pesquisa`: Motivação, problema central abordado ou gargalos de métodos anteriores.",
+            "`Arquitetura Central e Fundamentos`: Estrutura geral do sistema/modelo, base teórica e módulos principais.",
+            "`Metodologia e Mecanismos-Chave`: Fluxo algorítmico, escolhas de projeto, funções de perda ou formulações matemáticas.",
+            "`Design Experimental e Benchmarks`: Benchmarks, conjuntos de dados, baselines e métricas de avaliação.",
+            "`Principais Achados e Resultados`: Conclusões experimentais, comparações com o estado da arte (SOTA) e ablações.",
+            "`Contribuições e Inovações`: Avanços científicos centrais, inovações metodológicas e valor prático.",
+            "`Limitações e Direções Futuras`: Fronteiras do método, questões em aberto e melhorias possíveis (resumir ou omitir se não citado).",
+        ],
+        "lang_rule": (
+            "1. Todos os nós (raiz, ramos principais e subnós) devem ser escritos em português do Brasil (Português do Brasil), evitando português europeu.\n"
+            "2. Preserve termos técnicos e siglas acadêmicas padrão em inglês (ex.: Transformer, Self-Attention, BLEU, Zero-shot, SOTA, FLOPs).\n"
+            "3. Baseie-se estritamente no texto fornecido; nunca invente dados, conjuntos de dados ou resultados experimentais."
+        ),
+    },
 }
 
 
 def _mindmap_language_guide(meta: dict | None) -> tuple[str, dict]:
     from . import langs
-    target_lang = langs.of_paper(meta or {})
+    meta = meta or {}
+    target_lang = langs.of_paper(meta)
+    if target_lang == "zh-TW" and not meta.get("target") and not meta.get("title_zh") and i18n.lang() == "pt-BR":
+        target_lang = "pt-BR"
     guide = MINDMAP_LANGUAGE_GUIDES.get(target_lang) or MINDMAP_LANGUAGE_GUIDES.get("zh-TW")
     return target_lang, guide
 
@@ -407,6 +427,15 @@ def _summary_worker(app):
                         "Format the summary in Markdown covering Research Problem, Methodology, Key Results, and Limitations.\n"
                         + json.dumps(papers, ensure_ascii=False)
                     )
+                elif i18n.lang() == "pt-BR":
+                    prompt = (
+                        "Resuma em português do Brasil (Português do Brasil) os abstracts de origem dos artigos candidatos abaixo. "
+                        "Baseie cada resumo exclusivamente nas informações fornecidas; não invente resultados, citações ou detalhes de publicação. "
+                        "Se faltar alguma informação, indique explicitamente 'Não informado'. "
+                        "Retorne apenas um array JSON onde cada item contém 'paper_key' e 'summary_markdown'. "
+                        "Formate em Markdown cobrindo Problema de pesquisa, Metodologia, Principais resultados e Limitações.\n"
+                        + json.dumps(papers, ensure_ascii=False)
+                    )
                 else:
                     prompt = "請使用繁體中文（臺灣用語）整理下列候選論文的來源摘要。每篇只根據該篇提供的資料，不補造結果、引用或出版資訊；缺少資訊請標示未提供。輸出 JSON 陣列，每個元素含 paper_key 與 summary_markdown，摘要以 Markdown 呈現研究問題、方法、結果與限制。\n" + json.dumps(papers, ensure_ascii=False)  # i18n-ok: prompt
                 answer = engines.run(engines.for_translation(cfg), prompt, app.lib.root, [], None, meter)
@@ -562,19 +591,34 @@ def _summary_export_document(record: dict) -> dict:
     """Convert a stored candidate summary to the shared Vault export shape."""
     paper = record.get("paper") if isinstance(record.get("paper"), dict) else {}
     paper_key = str(record.get("paper_key") or "").strip()
+    is_pt = i18n.lang() == "pt-BR"
     if not paper_key or not str(record.get("summary_markdown") or "").strip():
-        raise ValueError("找不到可匯出的摘要。")  # i18n-ok: Research workspace message is fixed Traditional Chinese.
+        raise ValueError("Nenhum resumo disponível para exportação." if is_pt else "找不到可匯出的摘要。")  # i18n-ok: Research workspace message is fixed Traditional Chinese.
     identity = "paper-summary:" + sha256(paper_key.encode("utf-8")).hexdigest()[:32]
-    title = str(paper.get("title_en") or paper.get("title") or paper.get("title_zh") or "論文摘要").strip()  # i18n-ok: Exported Markdown keeps a stable Traditional Chinese fallback.
-    bibliography = [
-        "## 書目資料", "",  # i18n-ok: Exported Markdown section heading is fixed Traditional Chinese.
-        "- English title: " + str(paper.get("title_en") or "未提供"),  # i18n-ok: Exported Markdown fallback is content, not UI.
-        "- 作者：" + str(paper.get("authors") or "未提供"),  # i18n-ok: Exported Markdown label is fixed Traditional Chinese.
-        "- 年份：" + str(paper.get("year") or "未提供"),  # i18n-ok: Exported Markdown label is fixed Traditional Chinese.
-        "- DOI: " + str(paper.get("doi") or "未提供"),  # i18n-ok: Exported Markdown fallback is content, not UI.
-    ]
-    body = "\n".join(bibliography) + "\n\n## 來源摘要整理\n\n" + str(record["summary_markdown"]).strip()  # i18n-ok: Exported Markdown section heading is fixed Traditional Chinese.
-    return {"id": identity, "kind": "summary", "paper_id": paper_key, "title": title + " - 摘要",  # i18n-ok: Exported Markdown title suffix is fixed Traditional Chinese.
+    fallback_title = "Resumo do artigo" if is_pt else "論文摘要"  # i18n-ok
+    title = str(paper.get("title_en") or paper.get("title") or paper.get("title_zh") or fallback_title).strip()
+    if is_pt:
+        missing = "Não informado"
+        bibliography = [
+            "## Referências bibliográficas", "",
+            "- English title: " + str(paper.get("title_en") or missing),
+            "- Autor(es): " + str(paper.get("authors") or missing),
+            "- Ano: " + str(paper.get("year") or missing),
+            "- DOI: " + str(paper.get("doi") or missing),
+        ]
+        body = "\n".join(bibliography) + "\n\n## Resumo estruturado da fonte\n\n" + str(record["summary_markdown"]).strip()
+        suffix = " - Resumo"
+    else:
+        bibliography = [
+            "## 書目資料", "",  # i18n-ok: Exported Markdown section heading is fixed Traditional Chinese.
+            "- English title: " + str(paper.get("title_en") or "未提供"),  # i18n-ok: Exported Markdown fallback is content, not UI.
+            "- 作者：" + str(paper.get("authors") or "未提供"),  # i18n-ok: Exported Markdown label is fixed Traditional Chinese.
+            "- 年份：" + str(paper.get("year") or "未提供"),  # i18n-ok: Exported Markdown label is fixed Traditional Chinese.
+            "- DOI: " + str(paper.get("doi") or "未提供"),  # i18n-ok: Exported Markdown fallback is content, not UI.
+        ]
+        body = "\n".join(bibliography) + "\n\n## 來源摘要整理\n\n" + str(record["summary_markdown"]).strip()  # i18n-ok: Exported Markdown section heading is fixed Traditional Chinese.
+        suffix = " - 摘要"  # i18n-ok
+    return {"id": identity, "kind": "summary", "paper_id": paper_key, "title": title + suffix,
             "filename": title, "body": body, "links": []}
 
 
@@ -2052,6 +2096,14 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
                 "Format using Markdown covering Research Problem, Methodology, Key Results, and Limitations.\n\n"
                 + json.dumps(selected, ensure_ascii=False)
             )
+        elif (body.get("lang") == "pt-BR") or (i18n.lang() == "pt-BR"):
+            prompt = (
+                "Resuma em português do Brasil (Português do Brasil) o abstract do artigo abaixo. "
+                "Baseie o resumo apenas nas informações fornecidas; não invente resultados, citações ou detalhes. "
+                "Se faltar alguma informação, indique 'Não informado', e identifique claramente eventuais inferências. "
+                "Formate em Markdown cobrindo Problema de pesquisa, Metodologia, Principais resultados e Limitações.\n\n"
+                + json.dumps(selected, ensure_ascii=False)
+            )
         else:
             prompt = "請使用繁體中文（臺灣用語）整理下列已取得的論文摘要。只能整理提供的資料；不得補造研究結果、引用或論文資訊。缺少資料請標示「未提供」，推論請明確標示。使用 Markdown，包含研究問題、方法、結果與限制。\n\n" + json.dumps(selected, ensure_ascii=False)  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         meter = usage.Meter(cfg.get("engine", ""))
@@ -2225,6 +2277,19 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
                 f"Topic: {topic or str(start_paper.get('title') or '')}\n"
                 f"Candidate papers: {json.dumps(source, ensure_ascii=False)}"
             )
+        elif (body.get("lang") == "pt-BR") or (i18n.lang() == "pt-BR"):
+            prompt = (
+                "Você é um orientador de pesquisa acadêmica. Com base na lista de artigos candidatos abaixo, planeje uma trilha de leitura progressiva (do básico ao estado da arte, cerca de 5 a 10 artigos) de acordo com o objetivo de pesquisa.\n"
+                "Regras:\n"
+                "1. Recomende apenas IDs de artigos existentes na lista. Não invente artigos ou autores.\n"
+                "2. role: deve ser exatamente um destes códigos: " + ", ".join(planning_store.PATH_ROLES) + ". Escolha o que corresponde ao papel do artigo na ordem de leitura.\n"
+                "3. reason: explique especificamente por que ler este artigo primeiro e qual conceito ou método ele fornece para os próximos.\n"
+                "4. priority: ordem de leitura (1 é o primeiro, em sequência).\n"
+                "5. Escreva em português do Brasil (Português do Brasil). Retorne apenas um array JSON padrão, com id, role, reason e priority em cada item.\n\n"
+                f"Objetivo da pesquisa: {goal or 'Construir contexto temático e dominar os fundamentos progressivamente'}\n"
+                f"Tema: {topic or str(start_paper.get('title') or '')}\n"
+                f"Artigos candidatos: {json.dumps(source, ensure_ascii=False)}"
+            )
         else:
             prompt = (
                 "你是一位學術研究導師。請根據下方已檢索到的候選論文清單，依研究目標規劃一份具備學習進階順序的閱讀路徑（由淺入深、由基礎到前沿，約 5 至 10 篇）。\n"  # i18n-ok: prompt
@@ -2294,17 +2359,31 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
         full_cfg = config.load()
         cfg, model = chat_models.engine_cfg(full_cfg, _fast_model_id(full_cfg))
         meter = usage.Meter(cfg.get("engine", ""))
+        is_pt = (body.get("lang") == "pt-BR") or (i18n.lang() == "pt-BR")
         if title or abstract:
-            prompt = (
-                "你是一位學術文獻檢索專家。請依據下方論文的標題與摘要，提煉出 3 到 5 組精簡、標準的英文學術檢索關鍵詞或主題短語（Task、Method、Domain）。\n"  # i18n-ok: prompt
-                "規則：\n"  # i18n-ok: prompt
-                "1. 請去除自創的模型代號、專有名稱字首或過於狹隘的專案簡稱（例如 Mask2Former、LLaVA、BERT-XYZ），提煉出通用學術方法與任務名詞（例如 Masked Attention Image Segmentation、Visual Instruction Tuning）。\n"  # i18n-ok: prompt
-                "2. 關鍵詞長度宜為 2 至 5 個英文單詞，適合直接在 OpenAlex 或 Google Scholar 檢索。\n"  # i18n-ok: prompt
-                "3. 保持純英文術語，每組短語務必精準聚焦在核心研究主題與方法。\n"  # i18n-ok: prompt
-                "4. 只輸出標準 JSON 陣列字串（例如 [\"Keyword 1\", \"Keyword 2\", ...]），不要有其他說明文字。\n\n"  # i18n-ok: prompt
-                f"論文標題：{title}\n"  # i18n-ok: prompt
-                f"摘要：{abstract}"  # i18n-ok: prompt
-            )
+            if is_pt:
+                prompt = (
+                    "Você é um especialista em busca bibliográfica acadêmica. Com base no título e abstract abaixo, extraia de 3 a 5 termos ou frases concisas e padronizadas de busca em inglês (Task, Method, Domain).\n"
+                    "Regras:\n"
+                    "1. Remova nomes próprios de projetos ou siglas excessivamente específicas (ex.: Mask2Former, LLaVA, BERT-XYZ) e prefira termos gerais de tarefa e método (ex.: Masked Attention Image Segmentation, Visual Instruction Tuning).\n"
+                    "2. Use expressões de 2 a 5 palavras em inglês, adequadas para OpenAlex ou Google Scholar.\n"
+                    "3. Retorne apenas um array JSON padrão de strings (ex.: [\"Keyword 1\", \"Keyword 2\"]), sem texto extra.\n\n"
+                    f"Título: {title}\n"
+                    f"Abstract: {abstract}"
+                )
+            else:
+                prompt = (
+                    "你是一位學術文獻檢索專家。請依據下方論文的標題與摘要，提煉出 3 到 5 組精簡、標準的英文學術檢索關鍵詞或主題短語（Task、Method、Domain）。\n"  # i18n-ok: prompt
+                    "規則：\n"  # i18n-ok: prompt
+                    "1. 請去除自創的模型代號、專有名稱字首或過於狹隘的專案簡稱（例如 Mask2Former、LLaVA、BERT-XYZ），提煉出通用學術方法與任務名詞（例如 Masked Attention Image Segmentation、Visual Instruction Tuning）。\n"  # i18n-ok: prompt
+                    "2. 關鍵詞長度宜為 2 至 5 個英文單詞，適合直接在 OpenAlex 或 Google Scholar 檢索。\n"  # i18n-ok: prompt
+                    "3. 保持純英文術語，每組短語務必精準聚焦在核心研究主題與方法。\n"  # i18n-ok: prompt
+                    "4. 只輸出標準 JSON 陣列字串（例如 [\"Keyword 1\", \"Keyword 2\", ...]），不要有其他說明文字。\n\n"  # i18n-ok: prompt
+                    f"論文標題：{title}\n"  # i18n-ok: prompt
+                    f"摘要：{abstract}"  # i18n-ok: prompt
+                )
+        elif is_pt:
+            prompt = "Converta o tema de pesquisa em português do usuário em 3 a 5 termos de busca concisos e editáveis em inglês para o OpenAlex. Preserve a terminologia acadêmica padrão sem expandir para temas não mencionados. Retorne apenas um array JSON de strings.\nTema: " + query
         else:
             prompt = "將使用者的繁體中文研究主題轉為 3 到 5 組精簡、可編輯的英文 OpenAlex 搜尋詞。保留標準學術術語；不擴張成未提及的研究方向。只輸出 JSON 陣列字串。\n主題：" + query  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         answer = engines.run(engines.for_translation(cfg), prompt, app.lib.root, [], None, meter)
@@ -2321,7 +2400,10 @@ def post(app, endpoint: str, body: dict, *, _cancel=None, _report=None):
         cfg, model = chat_models.engine_cfg(config.load(), body.get("model"))
         meter = usage.Meter(cfg.get("engine", ""))
         source = {"title": str(work.get("title"))[:400], "abstract": str(work.get("abstract") or "")[:5000]}
-        prompt = "請用繁體中文說明這篇論文與使用者選擇的分類可能有何關聯。只能根據提供的標題與摘要；若資料不足，直接說明不足，不要替論文補造方法或成果。這是待審閱的 AI 解讀，不是資料來源證明。\n分類：" + category + "\n論文資料：" + json.dumps(source, ensure_ascii=False)  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
+        if (body.get("lang") == "pt-BR") or (i18n.lang() == "pt-BR"):
+            prompt = "Explique em português do Brasil (Português do Brasil) como este artigo pode se relacionar com a categoria selecionada. Baseie-se apenas no título e abstract fornecidos; se os dados forem insuficientes, informe explicitamente sem inventar métodos ou resultados. Esta é uma interpretação da IA sujeita à revisão.\nCategoria: " + category + "\nDados do artigo: " + json.dumps(source, ensure_ascii=False)
+        else:
+            prompt = "請用繁體中文說明這篇論文與使用者選擇的分類可能有何關聯。只能根據提供的標題與摘要；若資料不足，直接說明不足，不要替論文補造方法或成果。這是待審閱的 AI 解讀，不是資料來源證明。\n分類：" + category + "\n論文資料：" + json.dumps(source, ensure_ascii=False)  # i18n-ok: Research 工作區訊息依產品規格固定使用繁體中文。
         answer = engines.run(engines.for_translation(cfg), prompt, app.lib.root, [], None, meter)
         return {"text": answer, "model": model.get("name", model.get("id", "")), "usage": meter.snapshot()}
     if endpoint == "/radar/ignore":

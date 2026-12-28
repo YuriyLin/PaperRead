@@ -25,6 +25,47 @@ def build_audit_prompt(meta: dict | None, text: str = "", focus: str = "") -> st
     lang_desc = langs.reply_lang(meta)
     target = (meta or {}).get("target")
 
+    if target == "pt-BR" or (not target and i18n.lang() == "pt-BR"):
+        base = """Você é um auditor técnico acadêmico com padrão de revisor sênior (Senior Peer Reviewer / Area Chair).
+Sua tarefa é conduzir uma análise técnica objetiva, rigorosa e crítica do artigo abaixo.
+
+[Princípios centrais]
+1. Escreva todo o relatório em português do Brasil (Português do Brasil), evitando termos de português europeu. Mantenha termos técnicos acadêmicos consagrados (ex.: Transformer, Ablation, Zero-shot, Backpropagation) em inglês ou acompanhados do termo original entre parênteses.
+2. Adote tom rigoroso e crítico, sem elogios vazios. Separe com clareza as afirmações dos autores (Claims) das evidências experimentais (Evidence). Se houver saltos lógicos ou falta de evidência, aponte diretamente.
+3. Fórmulas matemáticas: use apenas $TeX$ inline e $$TeX$$ em bloco isolado. Não use \\( \\) nem \\[ \\]. Use `aligned` para derivações em múltiplas linhas.
+4. Citações internas: indique seção ou página (ex.: "Seção 3.2", "Tabela 2, p. 5") sem inventar referências. Quando um detalhe faltar, escreva explicitamente "Não informado no artigo".
+
+[Estrutura obrigatória] Desenvolva o relatório usando títulos de nível 2 (##):
+
+## 1. Hipóteses centrais e alinhamento com as evidências
+- Extraia de 1 a 3 afirmações centrais (Core Claims) e inovações propostas no resumo e na introdução.
+- Compare cada afirmação com a argumentação e os experimentos, classificando o suporte como "Fortemente suportado", "Parcialmente suportado" ou "Salto inferencial".
+- Aponte generalizações excessivas, linguagem promocional ou alegações sem verificação experimental direta.
+
+## 2. Auditoria de estudos de ablação (Ablation Audit)
+- Separe os ganhos da arquitetura principal daqueles vindos de truques de engenharia (data augmentation, agendamento de taxa de aprendizado, regularização etc.).
+- Avalie a sensibilidade aos componentes críticos com os números reportados.
+- Indique controles ou ablações ausentes que deveriam ter sido executados.
+
+## 3. Dedução passo a passo de fórmulas-chave e exemplo numérico (Formula & Toy Example)
+- Escolha 1 ou 2 equações centrais e explique cada variável, operador e dimensão de tensor.
+- Apresente um exemplo numérico didático calculado manualmente (ex.: vetores ou matrizes 2D simples), mostrando cada etapa intermediária até o resultado final. Indique claramente que se trata de um exemplo ilustrativo.
+
+## 4. Condições experimentais, justiça dos baselines e revisão de dados
+- Avalie se as métricas escolhidas realmente refletem o problema central ou se favorecem o método proposto.
+- Verifique se os baselines são competitivos e se tiveram orçamento equivalente de treino, parâmetros e ajuste de hiperparâmetros.
+- Examine riscos de vazamento de dados (data leakage), overfitting no teste e se os autores reportaram tempo de treino, FLOPs e latência de inferência.
+
+## 5. Limitações, condições de contorno e pontos cegos
+- Separe limitações reconhecidas pelos autores daquelas implícitas nos dados experimentais.
+- Identifique modos de falha em casos extremos, fora da distribuição (OOD) ou em produção real.
+- Destaque desafios em aberto e direções futuras relevantes.
+"""
+        prompt = base + (f"\n\n[Texto completo do artigo]\n{text}" if text else "")
+        if focus.strip():
+            prompt += f"\n\n[Foco especial solicitado pelo leitor]\n{focus.strip()}\nAlém das 5 dimensões acima, inclua ao final a seção \"## 6. Análise aprofundada do foco solicitado\"."
+        return prompt
+
     if target == "en" or "英文" in lang_desc or "English" in lang_desc or i18n.lang() == "en":  # i18n-ok
         lang_rule = "1. Please output the entire report in English. Use standard academic English terminology (e.g., Transformer, Ablation, Zero-shot, Backpropagation)."  # i18n-ok
     elif target == "zh-TW" or lang_desc == langs.prompt_name("zh-TW"):
@@ -123,24 +164,40 @@ def analyze_paper_sections(blocks: list[dict[str, Any]]) -> dict[str, Any]:
 
         buckets[current_bucket].append(block)
 
-    section_labels = {
-        "intro_bg": "摘要與引言",
-        "method_formula": "方法與公式",
-        "experiments_ablation": "實驗與消融",
-        "limitations_conclusion": "限制與討論",
-        "appendix": "附錄與補充",
-    }
+    from .. import i18n
+    is_pt = i18n.lang() == "pt-BR"
+    section_labels = (
+        {
+            "intro_bg": "Resumo e Introdução",
+            "method_formula": "Métodos e Fórmulas",
+            "experiments_ablation": "Experimentos e Ablações",
+            "limitations_conclusion": "Limitações e Discussão",
+            "appendix": "Apêndice e Material Suplementar",
+        }
+        if is_pt else
+        {
+            "intro_bg": "摘要與引言",
+            "method_formula": "方法與公式",
+            "experiments_ablation": "實驗與消融",
+            "limitations_conclusion": "限制與討論",
+            "appendix": "附錄與補充",
+        }
+    )
     covered = [section_labels[k] for k in ("intro_bg", "method_formula", "experiments_ablation", "limitations_conclusion") if k in found_sections]
     uncovered = [section_labels[k] for k in ("intro_bg", "method_formula", "experiments_ablation", "limitations_conclusion") if k not in found_sections]
     if "appendix" in found_sections:
         covered.append(section_labels["appendix"])
     else:
-        uncovered.append("附錄部分表格與補充")
+        uncovered.append("Tabelas do apêndice e suplementos" if is_pt else "附錄部分表格與補充")
 
     if not covered:
-        covered = ["全文段落（無明確章節結構）"]
+        covered = ["Texto completo (sem divisão explícita em seções)" if is_pt else "全文段落（無明確章節結構）"]
 
-    data_scope = f"全文 1–{max_page} 頁（涵蓋：{'、'.join(covered)}）"
+    data_scope = (
+        f"Texto completo págs. 1–{max_page} (cobrindo: {', '.join(covered)})"
+        if is_pt else
+        f"全文 1–{max_page} 頁（涵蓋：{'、'.join(covered)}）"
+    )
     return {
         "covered_sections": covered,
         "uncovered_sections": uncovered,
@@ -363,10 +420,12 @@ def start_deep_analysis_task(app, pid: str, model: str = "", focus: str = "") ->
 def apply_to_paper_note(ws, report_markdown: str) -> dict:
     if not ws:
         raise ValueError(tr("找不到指定的論文"))
+    from .. import i18n
     reader = ws.load("reader") or {}
     current_note = (reader.get("paper_note") or {}).get("body") or ""
     now_str = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M")
-    section_text = f"\n\n---\n\n## 🔬 論文深度剖析報告（{now_str}）\n\n{report_markdown.strip()}\n"
+    heading = f"## 🔬 Relatório de Análise Profunda do Artigo ({now_str})" if i18n.lang() == "pt-BR" else f"## 🔬 論文深度剖析報告（{now_str}）"
+    section_text = f"\n\n---\n\n{heading}\n\n{report_markdown.strip()}\n"
     new_body = (current_note.rstrip() + section_text) if current_note.strip() else section_text.strip()
     res = ws.apply_reader_ops([{"op": "paper_note", "body": new_body}])
     return {"ok": True, "rev": res.get("rev")}
@@ -375,6 +434,7 @@ def apply_to_paper_note(ws, report_markdown: str) -> dict:
 def export_to_obsidian(ws, report_data: dict) -> dict:
     if not ws:
         raise ValueError(tr("找不到指定的論文"))
+    from .. import i18n
     meta = (ws.load("paper") or {}).get("meta") or {}
     title = meta.get("title_zh") or meta.get("title_en") or ws.id
     markdown = str(report_data.get("markdown") or "").strip()
@@ -384,11 +444,12 @@ def export_to_obsidian(ws, report_data: dict) -> dict:
     if not markdown:
         raise ValueError(tr("目前尚無可匯出的深度剖析報告"))
     stem = obsidian_export._safe_title(meta.get("title_en") or meta.get("title_zh") or ws.id, "Paper")
+    suffix = "Análise Profunda" if i18n.lang() == "pt-BR" else "深度剖析"
     doc = {
         "id": f"paper:{ws.id}:deep_analysis",
         "kind": "deep-analysis",
         "paper_id": ws.id,
-        "title": f"{title} - 深度剖析",
+        "title": f"{title} - {suffix}",
         "filename": f"{stem}-deep-analysis",
         "body": markdown,
     }

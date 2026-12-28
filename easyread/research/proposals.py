@@ -164,17 +164,26 @@ def from_topic_matrix(topic_path: str, row: dict, model: str, model_usage: dict)
     has_start, has_end = start in body, end in body
     if has_start != has_end:
         raise ValueError(tr("主題矩陣標記不完整，請先修復或移除標記後再試。"))
-    headers = ["論文", "研究問題", "方法與核心機制", "輸入與輸出", "實驗證據與條件", "限制", "我的判斷"]
+    from .. import i18n
+    is_pt = i18n.lang() == "pt-BR"
+    headers = (
+        ["Artigo", "Problema de pesquisa", "Método e mecanismo central", "Entradas e saídas", "Evidências e condições", "Limitações", "Minha avaliação"]
+        if is_pt else
+        ["論文", "研究問題", "方法與核心機制", "輸入與輸出", "實驗證據與條件", "限制", "我的判斷"]
+    )
+    missing_label = "Não informado" if is_pt else "未報告"
+    todo_label = "A preencher" if is_pt else "待自行補充"
+    matrix_heading = "## Matriz de pesquisa do tema" if is_pt else "## 主題研究矩陣"
     row_cells = row.get("cells") or {}
     paper_hash = str(row.get("sha256") or "")
     if not re.fullmatch(r"[0-9a-f]{64}", paper_hash):
         raise ValueError(tr("矩陣列缺少有效的論文 SHA-256。"))
 
     def render_row(judgment: str | None = None) -> str:
-        values = [row_cells.get("title", ""), row_cells.get("problem", "未報告"), row_cells.get("method", "未報告"),
-                  row_cells.get("io", "未報告"), row_cells.get("evidence", "未報告"), row_cells.get("limitations", "未報告"),
-                  judgment if judgment is not None else row_cells.get("judgment", "待自行補充")]
-        values[-1] = (values[-1] or "待自行補充") + f" <!-- research-os:paper-sha256:{paper_hash} -->"
+        values = [row_cells.get("title", ""), row_cells.get("problem", missing_label), row_cells.get("method", missing_label),
+                  row_cells.get("io", missing_label), row_cells.get("evidence", missing_label), row_cells.get("limitations", missing_label),
+                  judgment if judgment is not None else row_cells.get("judgment", todo_label)]
+        values[-1] = (values[-1] or todo_label) + f" <!-- research-os:paper-sha256:{paper_hash} -->"
         return "| " + " | ".join(str(value).replace("\r", " ").replace("\n", " ") for value in values) + " |"
 
     candidate_row = render_row()
@@ -185,9 +194,9 @@ def from_topic_matrix(topic_path: str, row: dict, model: str, model_usage: dict)
                              if f"research-os:paper-sha256:{paper_hash}" in line), "")
         if existing_row:
             cells = re.split(r"(?<!\\)\|", existing_row.strip().strip("|"))
-            previous_judgment = cells[6].strip() if len(cells) >= 7 else "待自行補充"
+            previous_judgment = cells[6].strip() if len(cells) >= 7 else todo_label
             previous_judgment = re.sub(r"\s*<!--\s*research-os:paper-sha256:[0-9a-f]{64}\s*-->\s*", "", previous_judgment)
-            candidate_row = render_row(previous_judgment or "待自行補充")
+            candidate_row = render_row(previous_judgment or todo_label)
             managed_lines = [line for line in managed.splitlines() if line != existing_row]
             managed = "\n".join(managed_lines).strip("\n")
         if not managed.strip():
@@ -196,7 +205,7 @@ def from_topic_matrix(topic_path: str, row: dict, model: str, model_usage: dict)
             managed = managed.rstrip() + "\n" + candidate_row
         after_body = left + start + "\n\n" + managed.strip("\r\n") + "\n\n" + end + right
     else:
-        table = ("\n\n## 主題研究矩陣\n\n" + start + "\n\n| " + " | ".join(headers) + " |\n| " +
+        table = (f"\n\n{matrix_heading}\n\n" + start + "\n\n| " + " | ".join(headers) + " |\n| " +
                  " | ".join("---" for _ in headers) + " |\n" + candidate_row + "\n\n" + end + "\n")
         after_body = body.rstrip() + table
     match = FRONTMATTER.match(before)
@@ -206,11 +215,12 @@ def from_topic_matrix(topic_path: str, row: dict, model: str, model_usage: dict)
         after += "\n"
     relative = _relative(root, destination)
     proposal = {
-        "id": str(uuid.uuid4()), "status": "pending", "kind": "matrix", "title": row.get("title") or "主題研究矩陣",
-        "task": "將一篇論文加入主題研究矩陣", "target": relative, "base_hash": sha256_text(before),
+        "id": str(uuid.uuid4()), "status": "pending", "kind": "matrix", "title": row.get("title") or ("Matriz de pesquisa do tema" if is_pt else "主題研究矩陣"),
+        "task": "Adicionar artigo à matriz de pesquisa do tema" if is_pt else "將一篇論文加入主題研究矩陣", "target": relative, "base_hash": sha256_text(before),
         "before": before, "after": after,
         "diff": "\n".join(difflib.unified_diff(before.splitlines(), after.splitlines(),
-                                                   fromfile="Obsidian 主題筆記", tofile="主題矩陣提案", lineterm="")),
+                                                   fromfile="Nota de tema no Obsidian" if is_pt else "Obsidian 主題筆記",
+                                                   tofile="Proposta de matriz do tema" if is_pt else "主題矩陣提案", lineterm="")),
         "sources": [{"title": row.get("title", ""), "sha256": paper_hash}], "model": model,
         "usage": model_usage, "created": time.time(), "vault_relative": relative,
     }
@@ -230,21 +240,32 @@ def create_topic(title: str) -> dict:
     title = re.sub(r"[\r\n\t]", " ", str(title or "")).strip()[:120]
     if not title:
         raise ValueError(tr("請輸入主題名稱。"))
-    body = ("## 主題範圍\n\n待補充。\n\n## 研究方法族群\n\n待補充。\n\n"
-            "## 代表論文\n\n待補充。\n\n## 共識與爭議\n\n待補充。\n\n"
-            "## 開放問題\n\n待補充。\n\n## 主題研究矩陣\n\n"
-            "<!-- research-os:topic-matrix:start -->\n\n"
-            "| 論文 | 研究問題 | 方法與核心機制 | 輸入與輸出 | 實驗證據與條件 | 限制 | 我的判斷 |\n"
-            "| --- | --- | --- | --- | --- | --- | --- |\n"
-            "\n<!-- research-os:topic-matrix:end -->\n")
+    from .. import i18n
+    is_pt = i18n.lang() == "pt-BR"
+    if is_pt:
+        body = ("## Escopo do tema\n\nA preencher.\n\n## Famílias de métodos\n\nA preencher.\n\n"
+                "## Artigos representativos\n\nA preencher.\n\n## Consensos e controvérsias\n\nA preencher.\n\n"
+                "## Questões em aberto\n\nA preencher.\n\n## Matriz de pesquisa do tema\n\n"
+                "<!-- research-os:topic-matrix:start -->\n\n"
+                "| Artigo | Problema de pesquisa | Método e mecanismo central | Entradas e saídas | Evidências e condições | Limitações | Minha avaliação |\n"
+                "| --- | --- | --- | --- | --- | --- | --- |\n"
+                "\n<!-- research-os:topic-matrix:end -->\n")
+    else:
+        body = ("## 主題範圍\n\n待補充。\n\n## 研究方法族群\n\n待補充。\n\n"
+                "## 代表論文\n\n待補充。\n\n## 共識與爭議\n\n待補充。\n\n"
+                "## 開放問題\n\n待補充。\n\n## 主題研究矩陣\n\n"
+                "<!-- research-os:topic-matrix:start -->\n\n"
+                "| 論文 | 研究問題 | 方法與核心機制 | 輸入與輸出 | 實驗證據與條件 | 限制 | 我的判斷 |\n"
+                "| --- | --- | --- | --- | --- | --- | --- |\n"
+                "\n<!-- research-os:topic-matrix:end -->\n")
     content = new_note("topic", title, body)
     identity = re.search(r'research_id: "([^\"]+)"', content).group(1)
     destination = markdown_path(root, "topic", title, identity)
     relative = _relative(root, destination)
     proposal = {"id": str(uuid.uuid4()), "status": "pending", "kind": "topic", "title": title,
-                "task": "建立空白 Topic 筆記範本", "target": relative, "base_hash": "", "before": "",
+                "task": "Criar modelo vazio de nota de tema" if is_pt else "建立空白 Topic 筆記範本", "target": relative, "base_hash": "", "before": "",
                 "after": content, "diff": "\n".join(difflib.unified_diff([], content.splitlines(),
-                    fromfile="/dev/null", tofile="Obsidian Topic 筆記提案", lineterm="")),
+                    fromfile="/dev/null", tofile="Proposta de nota de tema no Obsidian" if is_pt else "Obsidian Topic 筆記提案", lineterm="")),
                 "sources": [], "model": "", "usage": {}, "created": time.time(), "vault_relative": relative}
     path = _proposal_file(proposal["id"])
     path.parent.mkdir(parents=True, exist_ok=True)

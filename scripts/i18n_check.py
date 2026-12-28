@@ -18,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "easyread" / "web"
 EN = WEB / "i18n" / "en.json"
+PT_BR = WEB / "i18n" / "pt-BR.json"
 CJK = re.compile("[、-〿一-鿿！-～]")  # 漢字和全形標點
 
 # 後端裡只檢查會顯示到介面上的模組；cli（命令列）、prompts*（給模型的提示詞）不翻
@@ -138,19 +139,37 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     keys, raw = collect()
     en = json.loads(EN.read_text(encoding="utf-8"))
+    pt_br = json.loads(PT_BR.read_text(encoding="utf-8")) if PT_BR.is_file() else {}
     missing = sorted(k for k in keys if not en.get(k))
+    missing_pt = sorted(k for k in (keys | set(en)) if not pt_br.get(k))
     if "--missing" in sys.argv:
-        print(json.dumps(missing, ensure_ascii=False, indent=1))
+        print(json.dumps({"en": missing, "pt-BR": missing_pt} if missing_pt else missing, ensure_ascii=False, indent=1))
         return
+    extra_pt = sorted(set(pt_br) - set(en))
+    ph_re = re.compile(r"\{[A-Za-z0-9_]+\}")
+    bad_placeholders = sorted(
+        k for k in (set(en) & set(pt_br))
+        if sorted(ph_re.findall(en[k])) != sorted(ph_re.findall(pt_br[k]))
+    )
     unused = sorted(set(en) - keys)
     for line in raw:
         print("沒套 PR.t / tr：", line)
     for k in missing:
         print("缺英文：", k)
+    for k in missing_pt:
+        print("缺葡萄牙語（巴西）：", k)
+    for k in extra_pt:
+        print("多餘的葡萄牙語（巴西）詞條：", k)
+    for k in bad_placeholders:
+        print("葡萄牙語（巴西）佔位符不一致：", k)
     for k in unused:
         print("用不到的英文（可以刪）：", k)
-    print(f"詞條 {len(keys)}，缺英文 {len(missing)}，沒套的中文 {len(raw)}，用不到 {len(unused)}")
-    sys.exit(1 if raw or missing else 0)
+    print(
+        f"詞條 {len(keys)}，缺英文 {len(missing)}，缺 pt-BR {len(missing_pt)}，"
+        f"pt-BR 多餘 {len(extra_pt)}，佔位符不一致 {len(bad_placeholders)}，"
+        f"沒套的中文 {len(raw)}，用不到 {len(unused)}"
+    )
+    sys.exit(1 if raw or missing or missing_pt or extra_pt or bad_placeholders else 0)
 
 
 if __name__ == "__main__":

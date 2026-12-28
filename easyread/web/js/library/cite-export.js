@@ -2,7 +2,8 @@
 (function (PR) {
   "use strict";
   const L = PR.lib, dlg = PR.$("#citeExportDlg");
-  const styles = [["gb", "GB/T 7714"], ["apa", "APA"], ["bibtex", "BibTeX"], ["zotero", "Zotero RDF"]];
+  const styles = [["gb", "GB/T 7714"], ["apa", "APA"], ["abnt", "ABNT"], ["bibtex", "BibTeX"], ["zotero", "Zotero RDF"]];
+  const defaultStyle = () => (PR.lang === "pt-BR" ? "abnt" : "gb");
   // 學位論文多用順序編碼制：按正文裡第一次引用的先後編號，所以要能自己排
   const ORDERS = [["author", PR.t("按作者")], ["year", PR.t("按年份")], ["custom", PR.t("自己排（拖曳）")]];
   let items = [], style = "gb", order = "author", title = "", previousFocus = null, dragging = -1;
@@ -37,8 +38,9 @@
 
   PR.openCiteExport = function (papers, fromTitle, preferredStyle) {
     items = papers.slice(); title = fromTitle;
-    const saved = preferredStyle || PR.ls.get("easyread-cite-style", "gb");
-    style = styles.some(([key]) => key === saved) ? saved : "gb";
+    const fallback = defaultStyle();
+    const saved = preferredStyle || PR.ls.get("easyread-cite-style", fallback);
+    style = styles.some(([key]) => key === saved) ? saved : fallback;
     const savedOrder = PR.ls.get("easyread-cite-order", "author");
     order = ORDERS.some(([key]) => key === savedOrder) ? savedOrder : "author";
     sortItems();

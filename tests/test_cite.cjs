@@ -236,3 +236,30 @@ test("citation warnings use the selected UI language without altering citation m
   assert.equal(PR.cite(journal, "gb"), formatter().cite(journal, "gb"));
 });
 
+test("ABNT (NBR 6023) formats authors, Brazilian suffixes, et al., DOI/URL, and sorts properly", () => {
+  const PR = formatter();
+  const one = { ...journal, authors: "João da Silva Júnior", year: "2024", doi: "10.1000/abc", url: "https://example.org" };
+  assert.equal(
+    PR.cite(one, "abnt"),
+    "SILVA JÚNIOR, João da. Notes on Computing. Scientific Memoirs, 2024. DOI: https://doi.org/10.1000/abc."
+  );
+  const two = { ...journal, authors: "Ana Costa, Bruno Lima", doi: "", url: "https://example.org/paper" };
+  assert.match(PR.cite(two, "abnt"), /^COSTA, Ana; LIMA, Bruno\./);
+  assert.match(PR.cite(two, "abnt"), /Disponível em: https:\/\/example\.org\/paper\.$/);
+  const four = { ...journal, authors: "Ana Costa, Bruno Lima, Carlos Dias, Daniela Reis", doi: "", url: "" };
+  assert.match(PR.cite(four, "abnt"), /^COSTA, Ana et al\./);
+
+  const batch = PR.citeBatch([
+    { ...journal, authors: "Carlos Dias", title_en: "Second" },
+    { ...journal, authors: "Ana Costa", title_en: "First" },
+  ], "abnt", "author");
+  assert.ok(batch.startsWith("COSTA, Ana."));
+  assert.ok(batch.includes("\n\nDIAS, Carlos."));
+});
+
+test("export defaults to ABNT when UI language is pt-BR", () => {
+  const r = dialog();
+  r.PR.lang = "pt-BR";
+  r.PR.openCiteExport([journal], "Dissertação");
+  assert.equal(r.node("textarea").value, r.PR.citeBatch([journal], "abnt"));
+});

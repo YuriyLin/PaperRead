@@ -212,7 +212,7 @@
       if (shorts.length >= 2) break;
     }
     if (!shorts.length) return PR.t("檢視引用脈絡");
-    const sep = PR.lang === "en" ? ", " : "、"; // i18n-ok: separator
+    const sep = (PR.lang === "en" || PR.lang === "pt-BR") ? ", " : "、"; // i18n-ok: separator
     const joined = shorts.join(sep) + (list.length > 2 ? PR.t(" 等") : "");
     return PR.t("引用自 {titles}", { titles: joined });
   }

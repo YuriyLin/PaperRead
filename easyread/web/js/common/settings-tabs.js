@@ -33,7 +33,7 @@
         "</div>" + '<div class="settings-sec grid2"><label class="field"><span>' + PR.t("介面主題") + '</span><select class="input" id="themeSel">' +
         PR.opt([["auto", PR.t("跟隨系統")], ["light", PR.t("淺色")], ["dark", PR.t("深色")]], s.theme) + "</select></label>" +
         (location.protocol === "file:" ? "" : '<label class="field"><span>' + PR.t("介面語言") + '</span><select class="input" id="langSel">' +
-          PR.opt([["zh-TW", PR.t("繁體中文（臺灣）")], ["en", PR.t("英文")], ["auto", PR.t("跟隨系統")]], s.lang || PR.langChoice) + "</select></label>") +
+          PR.opt([["zh-TW", PR.t("繁體中文（臺灣）")], ["en", PR.t("英文")], ["pt-BR", PR.t("葡萄牙語（巴西）")], ["auto", PR.t("跟隨系統")]], s.lang || PR.langChoice) + "</select></label>") +
         (location.protocol === "file:" ? "" : '<label class="field"><span>' + PR.t("論文譯成") + '</span><select class="input" id="targetSel">' +
           PR.opt(PR.TARGETS, s.target || PR.target) + "</select></label>") + "</div>" +
         (location.protocol === "file:" ? "" : '<p class="set-lead">' + PR.t("新翻譯的論文用這個語言；已經譯過的論文保持原來的語言。不需要譯文的話，匯入時選「讀英文原文」。") + "</p>") +
