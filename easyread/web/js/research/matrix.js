@@ -647,7 +647,7 @@
           const summaryLine = struct.summary ? '<div class="rw-m-summary">' + inlineMd(struct.summary, true) + "</div>" : "";
           const pointsList = Array.isArray(struct.points) && struct.points.length
             ? '<ul class="rw-m-points">' + struct.points.slice(0, 3).map((pt) => {
-                const ptLabel = pt?.label ? '<strong class="rw-m-pt-label">' + esc(cleanDisplayPunctuation(pt.label)) + "</strong>" + (PR.lang === "en" ? ": " : "：") : ""; // i18n-ok: punctuation
+                const ptLabel = pt?.label ? '<strong class="rw-m-pt-label">' + esc(cleanDisplayPunctuation(pt.label)) + "</strong>" + ((PR.lang === "en" || PR.lang === "pt-BR") ? ": " : "：") : ""; // i18n-ok: punctuation
                 const cites = renderInlineCites(pid, pt?.evidence_refs || []);
                 return "<li>" + ptLabel + inlineMd(pt?.text || "", true) + (cites ? " " + cites : "") + "</li>";
               }).join("") + "</ul>"

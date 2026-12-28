@@ -20,7 +20,7 @@ class I18nTest(unittest.TestCase):
         i18n.system_lang.cache_clear()
 
     def test_system_lang_from_electron(self):
-        for tag, want in (("zh-CN", "zh-TW"), ("zh-TW", "zh-TW"), ("zh-HK", "zh-TW"), ("zh-Hant", "zh-TW"), ("en-US", "en"), ("de", "en"), ("ja", "en")):
+        for tag, want in (("zh-CN", "zh-TW"), ("zh-TW", "zh-TW"), ("zh-HK", "zh-TW"), ("zh-Hant", "zh-TW"), ("pt-BR", "pt-BR"), ("pt_BR", "pt-BR"), ("pt-PT", "pt-BR"), ("pt", "pt-BR"), ("en-US", "en"), ("de", "en"), ("ja", "en")):
             i18n.system_lang.cache_clear()
             with mock.patch.dict(os.environ, {"EASYREAD_SYSTEM_LANG": tag}):
                 self.assertEqual(i18n.system_lang(), want, tag)
@@ -30,6 +30,10 @@ class I18nTest(unittest.TestCase):
         env["LANG"] = "de_DE.UTF-8"
         with mock.patch.dict(os.environ, env, clear=True):
             self.assertEqual(i18n.system_lang(), "en")
+        i18n.system_lang.cache_clear()
+        env["LANG"] = "pt_BR.UTF-8"
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(i18n.system_lang(), "pt-BR")
 
     def test_choice_overrides_system(self):
         with mock.patch.object(i18n, "system_lang", lambda: "zh"), mock.patch.object(i18n, "choice", lambda: "en"):
@@ -39,9 +43,13 @@ class I18nTest(unittest.TestCase):
 
     def test_tr(self):
         fake = {"已匯入 {n} 篇": "Imported {n} papers"}
-        with mock.patch.object(i18n, "en_dict", lambda: fake):
+        fake_pt = {"已匯入 {n} 篇": "{n} artigos importados"}
+        with mock.patch.object(i18n, "en_dict", lambda: fake), mock.patch.object(i18n, "pt_br_dict", lambda: fake_pt):
             with mock.patch.object(i18n, "lang", lambda: "en"):
                 self.assertEqual(i18n.tr("已匯入 {n} 篇", n=3), "Imported 3 papers")
+                self.assertEqual(i18n.tr("詞典裡沒有"), "詞典裡沒有")
+            with mock.patch.object(i18n, "lang", lambda: "pt-BR"):
+                self.assertEqual(i18n.tr("已匯入 {n} 篇", n=3), "3 artigos importados")
                 self.assertEqual(i18n.tr("詞典裡沒有"), "詞典裡沒有")
             with mock.patch.object(i18n, "lang", lambda: "zh"):
                 self.assertEqual(i18n.tr("已匯入 {n} 篇", n=3), "已匯入 3 篇")
@@ -70,7 +78,7 @@ class I18nTest(unittest.TestCase):
     def test_forced_language_wins_without_reading_the_settings(self):
         from easyread import prefs
         with mock.patch.object(prefs, "load", side_effect=AssertionError("settings were read")):
-            for forced, want in (("zh", "zh-TW"), ("zh-TW", "zh-TW"), ("en", "en")):
+            for forced, want in (("zh", "zh-TW"), ("zh-TW", "zh-TW"), ("en", "en"), ("pt-BR", "pt-BR"), ("pt_BR", "pt-BR")):
                 with mock.patch.dict(os.environ, {"EASYREAD_LANG": forced}):
                     self.assertEqual(i18n.choice(), want)
 
@@ -82,6 +90,12 @@ class I18nTest(unittest.TestCase):
         self.assertIn('<html lang="en"', out)
         self.assertIn('id="pr-i18n"', out)
         self.assertNotIn("Settings</script>", out)  # 詞典裡的 < 要轉義，不能提前結束 script
+        with mock.patch.object(i18n, "pt_br_dict", lambda: {"設定": "Configurações</script>"}):
+            out_pt = i18n.inject(page, "pt-BR")
+        self.assertIn('<html lang="pt-BR"', out_pt)
+        self.assertIn('id="pr-i18n"', out_pt)
+        self.assertIn("Configurações\\u003c/script>", out_pt)
+        self.assertNotIn("Configurações</script>", out_pt)
 
     def test_inject_keeps_traditional_html_and_sets_locale(self):
         page = ('<html lang="zh-TW"><head><title>設定</title></head><body>'

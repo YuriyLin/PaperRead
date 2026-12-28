@@ -2731,5 +2731,6 @@
   "下載 multilingual-e5-small 並在背景補算本機向量，與 FTS5 混合排序。可改用其他下載網址：": "Download multilingual-e5-small and build local vectors in the background for hybrid ranking with FTS5. You can use another download address:",
   "模型下載網址（選填）": "Model download address (optional)",
   "模型下載網址必須以 http:// 或 https:// 開頭。": "The model download address must start with http:// or https://.",
-  "PaperRead 正在關閉，請重新開啟後再修改": "PaperRead is closing. Reopen it before making changes."
+  "PaperRead 正在關閉，請重新開啟後再修改": "PaperRead is closing. Reopen it before making changes.",
+  "葡萄牙語（巴西）": "Portuguese (Brazil)"
 }

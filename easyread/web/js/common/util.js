@@ -20,7 +20,7 @@ window.PR = window.PR || {};
   };
 
   /* 譯文語言的名字跟著介面語言寫：中文介面「日語」，英文介面「Japanese」 */
-  PR.TARGETS = [["zh-TW", PR.t("繁體中文（臺灣）")], ["zh", PR.t("簡體中文")], ["ja", PR.t("日語")], ["ko", PR.t("韓語")], ["es", PR.t("西班牙語")], ["fr", PR.t("法語")], ["de", PR.t("德語")]];
+  PR.TARGETS = [["zh-TW", PR.t("繁體中文（臺灣）")], ["zh", PR.t("簡體中文")], ["ja", PR.t("日語")], ["ko", PR.t("韓語")], ["es", PR.t("西班牙語")], ["fr", PR.t("法語")], ["de", PR.t("德語")], ["pt-BR", PR.t("葡萄牙語（巴西）")]];
   PR.targetName = (code) => (PR.TARGETS.find(([k]) => k === code) || PR.TARGETS[0])[1];
 
   function splitShort(text, isZh) {
@@ -103,7 +103,7 @@ window.PR = window.PR || {};
     if (s < 3600) return PR.t("{n} 分鐘前", { n: Math.floor(s / 60) });
     if (s < 86400) return PR.t("{n} 小時前", { n: Math.floor(s / 3600) });
     if (s < 86400 * 30) return PR.t("{n} 天前", { n: Math.floor(s / 86400) });
-    return new Date(iso).toLocaleDateString(PR.lang === "en" ? "en-US" : "zh-TW");
+    return new Date(iso).toLocaleDateString(PR.localeTag ? PR.localeTag() : (PR.lang === "en" ? "en-US" : PR.lang === "pt-BR" ? "pt-BR" : "zh-TW"));
   };
 
   PR.uid = (p) => (p || "n") + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -229,7 +229,7 @@ window.PR = window.PR || {};
     if (!jobOrMsg) return "";
     const raw = typeof jobOrMsg === "string" ? jobOrMsg : (jobOrMsg.message || "");
     const read = typeof jobOrMsg === "object" && jobOrMsg ? !!jobOrMsg.read : false;
-    const isEn = PR.lang === "en";
+    const isEn = PR.lang === "en", isPt = PR.lang === "pt-BR";
     if (!raw) {
       if (typeof jobOrMsg === "object" && jobOrMsg && jobOrMsg.state === "queued") return PR.t("排隊中");
       return PR.t("處理中");
@@ -238,12 +238,12 @@ window.PR = window.PR || {};
     const direct = PR.t(trimmed);
     if (direct !== trimmed) return direct;
 
-    const pageMatch = trimmed.match(/^(正在(?:翻譯|翻譯)|正在整理原文|Translating|Processing original)\s*(.*)$/);
+    const pageMatch = trimmed.match(/^(正在(?:翻譯|翻譯)|正在整理原文|Translating|Processing original|Traduzindo|Processando original)\s*(.*)$/);
     if (pageMatch) {
       const verbRaw = pageMatch[1];
       const rest = pageMatch[2].trim();
       const isRead = read || verbRaw.includes("整理") || verbRaw.includes("original"); // i18n-ok: message keyword parsing
-      const verb = isEn ? (isRead ? "Processing original" : "Translating") : (isRead ? PR.t("正在整理原文") : PR.t("正在翻譯"));
+      const verb = isEn ? (isRead ? "Processing original" : "Translating") : isPt ? (isRead ? "Processando original" : "Traduzindo") : (isRead ? PR.t("正在整理原文") : PR.t("正在翻譯"));
       if (!rest) return verb;
 
       const ranges = [];
@@ -259,12 +259,16 @@ window.PR = window.PR || {};
           const formattedRanges = ranges.map(r => r.b ? `${r.a}–${r.b}` : `${r.a}`).join(", ");
           const pageWord = ranges.length > 1 || ranges.some(r => r.b) ? "pages" : "page";
           return `${verb} ${pageWord} ${formattedRanges}`;
+        } else if (isPt) {
+          const formattedRanges = ranges.map(r => r.b ? `${r.a}–${r.b}` : `${r.a}`).join(", ");
+          const pageWord = ranges.length > 1 || ranges.some(r => r.b) ? "páginas" : "página";
+          return `${verb}${isRead ? " — " : " "}${pageWord} ${formattedRanges}`;
         } else {
           const formattedRanges = ranges.map(r => r.b ? PR.t("第 {a}–{b} 頁", { a: r.a, b: r.b }) : PR.t("第 {page} 頁", { page: r.a })).join(PR.t("、"));
           return verb + formattedRanges;
         }
       }
-      return isEn ? `${verb} ${rest}` : `${verb}${rest}`;
+      return (isEn || isPt) ? `${verb} ${rest}` : `${verb}${rest}`;
     }
 
     return trimmed;
